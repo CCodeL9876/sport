@@ -2,7 +2,7 @@
 // ein Token zurück (el-token), danach wird die PIN hier nicht mehr gespeichert. Geräte aus der Zeit davor haben noch die PIN
 // (el-profile-pin); sie wird beim nächsten Öffnen von selbst gegen ein Token getauscht und gelöscht.
 // Gibt der Server kein Token zurück (Funktion noch nicht aktualisiert), bleibt es bei Name + PIN.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC } from './config.js';
 
 const FN = `${SUPABASE_URL}/functions/v1/`;
 const get = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -38,6 +38,29 @@ async function linkPush() {
     if (sub && get('el-token')) await post('fussball', { kind: 'push-sub', endpoint: sub.endpoint, token: get('el-token') });
   } catch { /* ohne Mitteilungen */ }
 }
+// Umzug von /euroleague/ nach /sport/ (Ende 2026): Mitteilungen hängen am Service Worker der alten Adresse. Das Abo hier neu anlegen und
+// das alte erst abmelden, wenn das neue steht, sonst käme nichts oder alles doppelt. Kann weg, wenn niemand mehr von der alten Adresse kommt.
+async function movePush() {
+  try {
+    const root = new URL('./', import.meta.url), oldScope = new URL('/euroleague/', root).href;
+    if (root.href === oldScope || !navigator.serviceWorker || !get('el-token')) return;
+    const old = await navigator.serviceWorker.getRegistration(oldScope);
+    if (!old || old.scope !== oldScope) return;
+    const was = await old.pushManager?.getSubscription();
+    if (was && Notification.permission === 'granted') {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg.scope !== root.href) return;
+      const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      const res = await post('fussball', { kind: 'push-sub', endpoint: sub.endpoint, token: get('el-token') });
+      if (!res.ok) return; // beim nächsten Öffnen nochmals
+      await post('fussball', { kind: 'push-unsub', endpoint: was.endpoint, token: get('el-token') });
+      await was.unsubscribe();
+    }
+    await old.unregister();
+  } catch { /* beim nächsten Öffnen nochmals */ }
+}
+setTimeout(movePush, 3000);
 export async function login(name, pin) {
   const res = await post('euroleague', { kind: 'profile-login', session: true, device: DEVICE, gate: get('el-gate-key'), name, pin });
   if (res.ok) { keep(name, pin, res); linkPush(); }

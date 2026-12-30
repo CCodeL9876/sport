@@ -1,4 +1,6 @@
-# Sport-News Euroleague
+# Mein Sport
+
+Seit dem Umzug Ende 2026 unter `/sport/`. Das alte Repository `euroleague` enthält nur noch die Weiterleitung.
 
 Euroleague-Tagesüberblick als eigene Website: News, Resultate, Tabelle, nächste Spiele und Live-Spielstände.
 Läuft auf GitHub Pages, ohne Build-Schritt (reines HTML/CSS/JavaScript).
@@ -35,7 +37,7 @@ Ebenso Heim-/Auswärtsbilanz, Serie und die Vorschau vor einem Spiel (Form, Tabe
 ### 1. GitHub Pages
 
 Repository-Einstellungen → **Pages** → Source **Deploy from a branch**, Branch `main`, Ordner `/ (root)` → Save.
-Die Seite ist danach unter `https://ccodel9876.github.io/euroleague/` erreichbar.
+Die Seite ist danach unter `https://ccodel9876.github.io/sport/` erreichbar.
 
 ### 2. Supabase-Funktion `euroleague`
 
@@ -59,7 +61,7 @@ bleibt sie leer; mit dem Parameter erscheint ein Eingabefeld für einen gemeinsa
 1. Supabase-Dashboard → Edge Functions → `euroleague` → **Secrets** → zwei Werte setzen:
    - `GATE_KEY` – der geheime Teil der Link-URL
    - `GATE_CODE` – der Code, den alle berechtigten Personen eingeben
-2. Der Zugangslink lautet dann `https://ccodel9876.github.io/euroleague/?key=<GATE_KEY>` – den Link **und** den
+2. Der Zugangslink lautet dann `https://ccodel9876.github.io/sport/?key=<GATE_KEY>` – den Link **und** den
    Code getrennt weitergeben (z. B. Link per Nachricht, Code mündlich).
 3. Nach richtigem Code merkt sich das Gerät den Zugang (`localStorage`), der `?key=…`-Teil wird aus der
    Adressleiste entfernt.

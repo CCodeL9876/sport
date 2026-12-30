@@ -2,7 +2,7 @@
 // aktuell ist); ohne Netz kommt der letzte Stand – bei den Spieldaten mit Kopfzeile „x-offline“, damit die Seite
 // „Offline – Stand von …“ anzeigt. Logos und Spielerfotos: zuerst aus dem Zwischenspeicher (ändern sich kaum).
 
-const CACHE = 'euroleague-v239';
+const CACHE = 'sport-v240';
 const IMAGES = /^https:\/\/media-cdn\.(incrowdsports\.com|cortextech\.io)\//;
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const DATA = /\/functions\/v1\/(euroleague|fussball|basket)\b/;
@@ -14,7 +14,8 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
+    // Nur eigene Zwischenspeicher (euroleague-v… = alte Adresse); andere Projekte liegen unter derselben Domain
+    for (const name of await caches.keys()) if (name !== CACHE && /^(euroleague|sport)-v\d+$/.test(name)) await caches.delete(name);
     await self.clients.claim();
   })());
 });
