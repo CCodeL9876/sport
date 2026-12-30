@@ -702,6 +702,11 @@ function nextHtml(m, c) {
     <div class="next-foot"><button type="button" class="btn-ghost" data-act="open-next" data-r="${g.round}">Spielplan</button><div class="when num">${when}</div></div>`;
 }
 
+// Laptop, Trikot-Ansicht: Haltepunkt der linken Spalte (laptop.css, --ltop)
+const holdLeft = () => { const n = $('#left'); n.style.setProperty('--ltop', `${Math.min(14, innerHeight - n.offsetHeight - 14)}px`); };
+new ResizeObserver(holdLeft).observe($('#left'));
+addEventListener('resize', holdLeft);
+
 function renderLeft(m) {
   const left = $('#left');
   const chips = FAV.map((c) => `<button type="button" class="chip" style="--c:${favColor(c)};${kit(c)}" data-team="${c}" aria-pressed="${c === sel}" aria-label="${esc(fullName(m, c))}, ${esc(rec(m, c))}"><b>${esc(short(c))}</b><span>${esc(rec(m, c))}</span></button>`).join('');

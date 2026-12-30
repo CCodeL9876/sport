@@ -72,6 +72,7 @@ export const cutOf = (h, a) => (h[0] === W || a[0] === W ? ';--ma:45%;--mb:55%' 
 export function setMainKit(code) {
   const [a, b] = code ? kitOf(code) : ['#121212', W], st = document.documentElement.style;
   st.setProperty('--mt', !code ? W : a === W ? b : a);
+  st.setProperty('--mn', a === W ? b : a); // Streifen unter der Uhr des iPhones (weisse Schrift): nie weiss
   if (st.getPropertyValue('--mc') === a && st.getPropertyValue('--mx') === b) return false;
   st.setProperty('--mc', a); st.setProperty('--mx', b);
   try { localStorage.setItem('el-main-kit', `${a},${b}`); } catch { /* privates Fenster */ }

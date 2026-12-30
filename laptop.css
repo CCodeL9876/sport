@@ -112,11 +112,19 @@
 /* Schmalere Laptops: Teamkarten der EuroLeague untereinander, sonst haben lange Namen keinen Platz */
 @media (max-width:1399px){ :root:root .app:not([data-tab="teams"]) .teams{grid-template-columns:minmax(0,1fr);gap:10px;} }
 /* EuroLeague in der Trikot-Ansicht: Kopf in der Farbe des Hauptteams */
+:root:root:root[data-look="trikot"]:has(> body:is(.lt-el, .lt-ms)){overflow-x:clip;} /* zusammen mit body: sonst wäre die Seite breiter als das Fenster */
+:root:root:root[data-look="trikot"] :is(body.lt-el, body.lt-ms){
+  /* ohne Rahmen: die Seite füllt das Fenster, der Kopf läuft über die ganze Breite. Der Inhalt steht am selben Ort wie auf den übrigen Seiten */
+  &{padding:0 16px;background:var(--bg);overflow-x:clip;}
+  .app, .ms{min-height:100vh;border-radius:0;box-shadow:none;overflow:visible;isolation:isolate;}
+  .lt-side{border-radius:24px;}
+}
 :root[data-look="trikot"] .lt-el{
-  .lt-head{padding-bottom:0;background:var(--mc, #121212);color:var(--mx, #fff);}
+  .lt-head{padding:42px var(--lt-pad) 0;background:none;color:var(--mx, #fff);}
+  .lt-head::before{content:"";position:absolute;z-index:-1;inset:0 -100vw;background:var(--mc, #121212);}
   /* Kopf läuft in die Seite aus; die Spalten liegen darüber */
   .app > .lt-head{margin-bottom:36px;}
-  .lt-head::after{content:"";position:absolute;inset:100% 0 auto;height:150px;pointer-events:none;background:linear-gradient(var(--mc, #121212), color-mix(in srgb, var(--mc, #121212) 45%, transparent) 35%, color-mix(in srgb, var(--mc, #121212) 12%, transparent) 70%, transparent);}
+  .lt-head::after{content:"";position:absolute;inset:100% -100vw auto;height:150px;pointer-events:none;background:linear-gradient(var(--mc, #121212), color-mix(in srgb, var(--mc, #121212) 45%, transparent) 35%, color-mix(in srgb, var(--mc, #121212) 12%, transparent) 70%, transparent);}
   .app .col{position:relative;}
   .lt-areas a{border-radius:99px;}
   .lt-areas a, .lt-r2 a, .lt-r2 button{color:inherit;}
@@ -125,6 +133,12 @@
   .lt-head #profileBtn{background:var(--mx, #fff);color:var(--mc, #121212);}
   .lt-r2 [aria-current="page"]{border-bottom-color:currentColor;font-weight:800;}
   .lt-comps + .lt-views{box-shadow:inset 1px 0 0 color-mix(in srgb, currentColor 45%, transparent);}
-  .col-right{background:none;}
+  .app .col-right{background:none;border-radius:0;overflow:visible;padding-top:0;}
+  /* News bündig mit den übrigen Spalten: ihr Innenabstand liegt im Zwischenraum */
+  .app .col-right{margin:0 -24px 0 -20px;} .feed-head{padding-top:0;}
+  /* Teams links bleiben beim Scrollen stehen (--ltop setzt app.js: ist die Spalte höher als das Fenster, bleibt ihr unteres Ende sichtbar) */
+  .app:not([data-tab="teams"]) .col-left{align-self:start;position:sticky;top:var(--ltop, 14px);}
+  /* Reihen zum Schieben laufen am Rand weich aus */
+  .day-games, .vstrip-list, .nf-chips{padding-right:34px;-webkit-mask:linear-gradient(90deg, #000 calc(100% - 34px), transparent);mask:linear-gradient(90deg, #000 calc(100% - 34px), transparent);}
 }
 }

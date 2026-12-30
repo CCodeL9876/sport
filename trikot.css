@@ -348,6 +348,23 @@
   @media (min-width:821px) and (max-width:1099px){ .brand-area{border-radius:0 0 var(--r) var(--r);} }
 }
 
+/* ---------- Ränder der Seite: beim Scrollen und Ziehen schaut nichts Fremdes hervor ---------- */
+:root:root:root[data-look="trikot"]{
+  &{background:var(--bg);} &.oben{background:var(--mn, #121212);}
+  body{box-sizing:border-box;min-height:100vh;min-height:100dvh;background:var(--bg);}
+  body::before{background:var(--mn, #121212);}
+  .mtab-fb::before{display:none;}
+  /* Inhalt läuft hinter der Leiste aus, statt darunter hervorzuschauen */
+  .mtabs::before, .ms-tabs::before{content:"";position:fixed;z-index:-1;inset:auto 0 0;height:calc(104px + env(safe-area-inset-bottom, 0px));pointer-events:none;background:linear-gradient(transparent, color-mix(in srgb, var(--bg) 88%, transparent) 45%, var(--bg) 75%);}
+  .mtabs, .ms-tabs{background:none;}
+  .mtabs::after, .ms-tabs::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--panel);box-shadow:0 6px 22px rgba(0,0,0,.18), 0 0 0 1px var(--line);}
+  .mtabs, .ms-tabs{box-shadow:none;}
+  .form i{box-sizing:border-box;flex:none;}
+  /* Nächstes Spiel: Zeit links, Knopf rechts, auch in der schmalen Spalte auf einer Zeile */
+  .next-foot{flex-wrap:nowrap;} .next-foot .when{order:-1;margin-left:0;min-width:0;text-align:left;} .next-foot .btn-ghost{flex:none;padding-inline:14px;}
+  @media (max-width:820px){ .standings-table td.form-c .form{gap:2px;} .standings-table td.form-c .form i{width:12px;height:12px;font-size:0.5rem;} }
+}
+
 /* ---------- Spielbericht «Kompakt»: Kopf und Resultat sind ein Bild, darunter Karten ----------
    Markup: kitHead(), topCardsHtml() und die drei Vergleichskarten in app.js, nur in der Trikot-Ansicht */
 :root:root:root[data-look="trikot"]{

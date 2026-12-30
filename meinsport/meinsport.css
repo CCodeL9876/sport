@@ -253,7 +253,7 @@ a.msx-w:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
    Gilt nur mit dem Schalter unter «Ich»; Grundfarben und Schriften kommen aus trikot.css. --ka/--kb (Fläche/Schrift eines Teams),
    --k1/--k2 (Heim/Gast) stehen im Markup (meinsport.js, teamfarben.js), --mc/--mx = Farbe des Hauptteams */
 :root:root:root[data-look="trikot"] body[data-root]{
- &, &::before{background:var(--bg);} & {font-family:var(--font);}
+ & {background:var(--bg);font-family:var(--font);}
  .ms{background:var(--bg);padding-top:0;isolation:isolate;position:relative;}
  .ms-main{position:relative;}
  .ms-top{position:relative;color:var(--mx, #fff);background:none;margin:0 -14px;padding:calc(26px + env(safe-area-inset-top,0px)) 18px 52px;}
@@ -299,16 +299,17 @@ a.msx-w:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
  .msx-grid>.msx-w:not(.wide){color:var(--kb);background:linear-gradient(150deg,color-mix(in oklab,var(--ka),#fff 8%),var(--ka) 45%,color-mix(in oklab,var(--ka),#000 var(--kd,24%)));min-height:128px;box-shadow:inset 0 0 0 1px #8883;
   .msx-wt,small,.msx-big{color:inherit;} .msx-wt .ms-logo{width:26px;height:26px;padding:4px;box-sizing:border-box;background:#fff;border-radius:50%;}
   .msx-chip{background:var(--kb);color:var(--ka);}}
+ .msx-grid>.msx-w:not(.wide) .msx-wt span{white-space:normal;line-height:1.15;}
  /* Live-Plakat und Ticket füllen die Höhe des grössten Plakats in der Reihe */
  .msx-poster,.msx-fin,.msx-board,.msx-ticket,.msx-ticket .main{display:flex;flex-direction:column;} .msx-board,.msx-ticket,.msx-ticket .main,.msx-board .flap-row,.msx-ticket .trow{flex:1 1 auto;} .msx-flow{flex:none;}
 }
 @media(min-width:600px) and (max-width:1099px){:root:root:root[data-look="trikot"] body[data-root]{
  .msx-grid>.msx-w.wide{grid-column:1/-1;} .ms-top{padding-inline:max(18px,calc(50% - 392px));}}}
 @media(max-width:479px){:root:root:root[data-look="trikot"] body[data-root]{
- .msx-grid>.msx-w:not(.wide) .msx-wt span{white-space:normal;line-height:1.15;} .msx-tm.fav b::after{display:none;}}}
+ .msx-tm.fav b::after{display:none;}}}
 @media(min-width:1100px){:root:root:root[data-look="trikot"] body[data-root]{
- .ms{border-radius:26px;overflow:clip;} .ms-top{margin:0;padding:14px 22px 4px;}
- .ms-top::before{inset:0 0 -110px;}
+ .ms-top{margin:0;padding:42px 22px 4px;}
+ .ms-top::before{inset:0 -100vw -110px;}
  .lt-areas a,.ms-top small,.lt-logo{color:inherit;} .lt-areas a{border-radius:99px;} .lt-areas a[aria-current]{background:var(--mx, #fff);color:var(--mc, #121212);}
  .ms-top .theme-btn{border:0;border-radius:99px;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;} .ms-top #profileBtn{background:var(--mx, #fff);color:var(--mc, #121212);}
  .ms-main.lt3{padding-top:30px;} .lt-side .ms-av a{min-height:56px;} .lt-side .ms-ring{width:40px;height:40px;} .lt-side .ms-av b{font-size:1.1rem;} .msx-hero{min-height:330px;} .lt-row b{font-weight:700;}

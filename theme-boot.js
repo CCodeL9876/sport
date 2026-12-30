@@ -7,9 +7,17 @@ try {
     document.documentElement.dataset.look = 'trikot';
     var k = /^(#[0-9a-f]{6}),(#[0-9a-f]{6})$/.exec(localStorage.getItem('el-main-kit') || '');
     if (k) { document.documentElement.style.setProperty('--mc', k[1]); document.documentElement.style.setProperty('--mx', k[2]);
-      document.documentElement.style.setProperty('--mt', k[1] === '#121212' ? '#ffffff' : k[1] === '#ffffff' ? k[2] : k[1]); }
+      document.documentElement.style.setProperty('--mt', k[1] === '#121212' ? '#ffffff' : k[1] === '#ffffff' ? k[2] : k[1]);
+      document.documentElement.style.setProperty('--mn', k[1] === '#ffffff' ? k[2] : k[1]); }
   }
 } catch (e) { /* privates Fenster */ }
+
+// Beim Ziehen über den Rand hinaus zeigt der Browser den Grund der Seite: oben soll er wie der Kopf aussehen, weiter unten wie die Seite
+// (Klasse «oben», Farben in trikot.css)
+try {
+  var top0 = function () { document.documentElement.classList.toggle('oben', scrollY < 200); };
+  top0(); addEventListener('scroll', top0, { passive: true });
+} catch (e) { /* ohne */ }
 
 // Abstand zum Home-Balken: In der Home-App des iPhones kennt die Seite ihn nach einem Seitenwechsel erst einen Moment später,
 // die Leiste unten würde dann nach oben springen. Darum der zuletzt gemessene Wert (Hochformat) als Startwert (--sab).
