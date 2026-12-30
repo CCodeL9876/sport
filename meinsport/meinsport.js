@@ -3,7 +3,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { tvOf } from '../fussball/tv.js';
 import * as konto from '../profil.js';
-import { kitOf, kitOfName, kitCss, pair, cutOf, setMainKit } from '../teamfarben.js';
+import { kitOf, kitOfName, kitCss, pair, cutOf, setMainKit, plainName } from '../teamfarben.js';
 
 const EL_URL = `${SUPABASE_URL}/functions/v1/euroleague`, FB_URL = `${SUPABASE_URL}/functions/v1/fussball`, CH_URL = `${SUPABASE_URL}/functions/v1/basket`;
 const HEAD = { apikey: SUPABASE_ANON_KEY };
@@ -240,7 +240,7 @@ function teamCards(list) {
   for (const n of fbFav) {
     const k = n.toLowerCase(), mine = list.filter((g) => g.sport === 'f' && (g.h.toLowerCase() === k || g.a.toLowerCase() === k));
     const g0 = mine[0];
-    add('f', g0 ? (g0.h.toLowerCase() === k ? g0.h : g0.a) : n, n, g0 ? (g0.h.toLowerCase() === k ? g0.hl : g0.al) : '', mine);
+    add('f', g0 ? (g0.h.toLowerCase() === k ? g0.h : g0.a) : n, n, g0 ? (g0.h.toLowerCase() === k ? g0.hl : g0.al) : '', mine, document.documentElement.dataset.look === 'trikot' ? plainName(n).replace(/^(fc|sc|sv|ac|as) /, '').slice(0, 3).toUpperCase() : '');
   }
   for (const k of chFav) {
     const mine = list.filter((g) => g.sport === 'c' && (g.hk === k || g.ak === k)), g0 = mine[0], home = g0?.hk === k;
@@ -700,7 +700,7 @@ const startPage = () => { const v = store.get('el-start', 'meinsport'); return S
 // Trikot oder Klassisch: gilt für Mein Sport und EuroLeague, wirkt sofort
 function setLook(on) {
   if (on) document.documentElement.dataset.look = 'trikot'; else delete document.documentElement.dataset.look;
-  store.set('el-look', on ? 'trikot' : 'klassisch'); barColor();
+  store.set('el-look', on ? 'trikot' : 'klassisch'); barColor(); render();
 }
 // Statusleiste in der Farbe des Hauptteams (nur Trikot); sonst bleibt die Farbe aus index.html
 const barMeta = document.querySelector('meta[name="theme-color"]'), barBase = barMeta?.content;

@@ -41,6 +41,7 @@ const NAMES = {
   ajax: ['#d2122e', W], psv: ['#d8000f', W], feyenoord: ['#d3000f', W], benfica: ['#d3000f', W], porto: ['#00428c', W], sporting: ['#00713f', W], 'club brugge': ['#0067b1', W], anderlecht: ['#4f2683', W], celtic: ['#00713a', W], rangers: ['#1b458f', W],
   galatasaray: ['#a90432', '#fdb912'], fenerbahce: ['#14284b', '#fff200'], besiktas: ['#111111', W], olympiacos: ['#d20319', W], olympiakos: ['#d20319', W], panathinaikos: ['#01693d', W], shakhtar: ['#f58220', S], salzburg: ['#d3000f', W], slavia: ['#d3000f', W], 'sparta prag': ['#98132f', W], copenhagen: ['#1a4f9c', W], kopenhagen: ['#1a4f9c', W], bodo: ['#ffe600', S],
   // Schweiz
+  switzerland: ['#d3000f', W], schweiz: ['#d3000f', W],
   basel: ['#c8102e', W], lugano: ['#1b1b1b', W], luzern: ['#1e4e9c', W], sion: ['#d3000f', W], 'st gallen': ['#00703a', W], thun: ['#d3000f', W], vaduz: ['#d3101a', W], zurich: ['#0068ad', W], 'gc zurich': ['#0d3f8f', W], grasshopper: ['#0d3f8f', W],
   lausanne: ['#0058a6', W], 'lausanne ouchy': ['#1b3f8b', W], servette: ['#8b1e3f', W], 'young boys': ['#ffd500', S], aarau: ['#1b1b1b', W], rapperswil: ['#a3123a', W], 'fc wil': ['#1b1b1b', W], winterthur: ['#d3000f', W], kriens: ['#00713a', W],
   arlesheim: ['#1d3f8f', W], starwings: ['#1f3c88', '#ffe21f'], massagno: ['#3f7d1f', W], 'pully lausanne': ['#b3141b', W], 'lions de geneve': ['#b5121b', W], nyon: ['#d14410', W], fribourg: ['#0a4a94', W], neuchatel: ['#262a56', W], monthey: ['#00703c', '#ffe21f'],

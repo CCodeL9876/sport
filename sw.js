@@ -2,7 +2,7 @@
 // aktuell ist); ohne Netz kommt der letzte Stand – bei den Spieldaten mit Kopfzeile „x-offline“, damit die Seite
 // „Offline – Stand von …“ anzeigt. Logos und Spielerfotos: zuerst aus dem Zwischenspeicher (ändern sich kaum).
 
-const CACHE = 'sport-v245';
+const CACHE = 'sport-v246';
 const IMAGES = /^https:\/\/media-cdn\.(incrowdsports\.com|cortextech\.io)\//;
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const DATA = /\/functions\/v1\/(euroleague|fussball|basket)\b/;
@@ -26,9 +26,10 @@ async function networkFirst(req, markOffline) {
   const cache = await caches.open(CACHE);
   let res = null, err = null;
   // Eigene Dateien beim Server nachprüfen (no-cache): GitHub Pages lässt den Browser sie sonst 10 Min. behalten, dann läuft nach einem
-  // Update neuer Code mit alten Stilen. Seitenaufrufe (navigate) erlauben diese Angabe nicht überall
-  const opt = !markOffline && req.mode !== 'navigate' ? { cache: 'no-cache' } : undefined;
-  try { res = await fetch(req, opt); } catch (e) { err = e; }
+  // Update neuer Code mit alten Seiten oder Stilen (v245: neue Kacheln ohne trikot.css, alles eckig). Seitenaufrufe (navigate) nehmen
+  // diese Angabe nicht an, darum dort eine eigene Anfrage auf dieselbe Adresse; Weiterleitungen folgt weiterhin der Browser (manual)
+  const fresh = { cache: 'no-cache' };
+  try { res = await (markOffline ? fetch(req) : req.mode === 'navigate' ? fetch(req.url, { ...fresh, redirect: 'manual', credentials: 'same-origin' }) : fetch(req, fresh)); } catch (e) { err = e; }
   if (res && (res.ok || !markOffline || !(res.status === 402 || res.status === 429 || res.status >= 500))) {
     if (res.ok) cache.put(req, res.clone());
     return res;
