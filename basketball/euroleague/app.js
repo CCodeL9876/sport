@@ -37,6 +37,7 @@ const mainTeam = () => { const c = store.get('el-main', ''); return FAV.includes
 function applyMainKit() {
   const [a, b] = mainTeam() ? kitOf(mainTeam()) : ['#121212', '#ffffff'];
   const st = document.documentElement.style;
+  st.setProperty('--mt', !mainTeam() ? '#ffffff' : a === '#ffffff' ? b : a); // Ton des hellen Hintergrunds, wie in theme-boot.js
   if (st.getPropertyValue('--mc') === a && st.getPropertyValue('--mx') === b) return;
   st.setProperty('--mc', a); st.setProperty('--mx', b);
   store.set('el-main-kit', `${a},${b}`);
