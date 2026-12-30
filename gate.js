@@ -67,7 +67,7 @@ const LOGO_PATHS = `<path d="M271.64,232.27h0.26c0,0,96.95,47.56,164.99,62.77c3.
   l3.02-2.23l-3.71-2.64c-18.16-6.44-44.09-16.92-66.07-27.5c-39.71-20.72-70.97-46.13-70.92-74.77c0.02-2.52-2.43-2.9-3.61-2.9
   l-3.37,3.35c-12.72,32.18-19.73,67.26-19.82,103.98c-0.07,36.7,6.8,71.8,19.37,104.05L159.67,404.32z"/>`;
 
-// Ohne key (Homebildschirm-App ohne Adresszeile): zusätzliches Feld, in das man den Zugangslink einfügt
+// Ohne key (neuer Browser, Homebildschirm-App ohne Adresszeile): zusätzliches Feld, in das man den Zugangslink einfügt
 function keyFromLink(text) {
   const t = String(text || '').trim();
   try { return new URL(t).searchParams.get('key') || ''; } catch { return t; }
@@ -83,7 +83,7 @@ function showPrompt(key) {
       <svg class="gate-crest" viewBox="135 8 572 579" aria-hidden="true" focusable="false">${LOGO_PATHS}</svg>
       <h1>${needLink ? 'Zugang nötig' : 'Zugangscode'}</h1>
       <p>${needLink
-        ? 'Die Homebildschirm-App hat einen eigenen Speicher. Füge deinen Zugangslink ein (in der App im Browser: «Link für Home-App») und gib den Code ein.'
+        ? `${standalone() ? 'Die App auf dem Home-Bildschirm hat einen eigenen Speicher.' : 'Mein Sport ist nur für eingeladene Personen.'} Füge deinen Zugangslink ein und gib den Code ein. Den Link findest du dort, wo du schon angemeldet bist: EuroLeague, Profil, «Link für Home-App kopieren».`
         : 'Diese Seite ist nur für einen eingeladenen Kreis zugänglich.'}</p>
       ${needLink ? '<input id="gateLink" type="url" inputmode="url" autocomplete="off" placeholder="Zugangslink einfügen" aria-label="Zugangslink">' : ''}
       <input id="gateCode" type="password" inputmode="text" autocomplete="off" placeholder="Code eingeben" aria-label="Zugangscode">
@@ -153,7 +153,6 @@ if (unlocked()) {
   if (!key && !document.body.dataset.root) { try { sessionStorage.setItem('el-next', location.pathname); } catch { /* privates Fenster */ } location.replace(document.body.dataset.up || '../'); }
   else if (key) showPrompt(key);
   else if (sessionStorage.getItem('el-gate-relogin') === '1') { sessionStorage.removeItem('el-gate-relogin'); showRelinkNotice('Abgemeldet'); }
-  // Als Homebildschirm-App gespeichert, aber (noch) nicht angemeldet: Link + Code direkt hier eingeben lassen –
-  // hier ist man sicher keine zufällige Besucherin. Sonst (fremder Besuch im Browser ohne Link): Seite bleibt leer.
-  else if (standalone()) showPrompt(null);
+  // Ohne Schlüssel (neuer Browser, neue Homebildschirm-App): Link + Code direkt hier eingeben lassen, statt eine leere Seite zu zeigen
+  else showPrompt(null);
 }

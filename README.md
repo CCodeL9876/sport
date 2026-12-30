@@ -55,7 +55,7 @@ Seite (`ALLOWED_ORIGINS` oben in der Datei). Sie speichert nichts und hält Spie
 ### 3. Zugriffsschutz (`gate.js`)
 
 Die Seite ist für einen eingeladenen Kreis gedacht, kein öffentliches Angebot: Ohne einen geheimen Link-Parameter
-bleibt sie leer; mit dem Parameter erscheint ein Eingabefeld für einen gemeinsamen Code. Beide Werte liegen als
+fragt sie nach Zugangslink und Code («Zugang nötig»); mit dem Parameter erscheint ein Eingabefeld für einen gemeinsamen Code. Beide Werte liegen als
 **Secrets derselben Supabase-Funktion** (nicht im Repository, nicht im Quelltext):
 
 1. Supabase-Dashboard → Edge Functions → `euroleague` → **Secrets** → zwei Werte setzen:
