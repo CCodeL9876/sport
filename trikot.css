@@ -277,7 +277,7 @@
 
   /* ---------- Flächen ---------- */
   .panel, .panel.chart, .team-card, .team-hero, .qline, .brief, .hero .qline, .ts-card, .pl-wrap{border-radius:var(--r);}
-  .panel.chart, .team-card, .team-card[data-act="team"]:hover, .team-hero, .chip, .chip[aria-pressed="true"], .pc-hero{background:linear-gradient(150deg, color-mix(in oklab, var(--ka), #fff 14%), var(--ka) 45%, color-mix(in oklab, var(--ka), #000 26%));box-shadow:none;}
+  .panel.chart, .team-card, .team-card[data-act="team"]:hover, .team-hero, .chip, .chip[aria-pressed="true"], .pc-hero{background:linear-gradient(150deg, color-mix(in oklab, var(--ka), #fff 14%), var(--ka) 45%, color-mix(in oklab, var(--ka), #000 var(--kd, 26%)));box-shadow:none;}
   .chip{border-radius:16px;}
   .chip[aria-pressed="true"]{outline-width:2px;outline-offset:2px;}
   .brief-main, .brief-btn{border-radius:18px;}
@@ -346,4 +346,63 @@
   }
   @media (min-width:821px){ .duel-photo{height:240px;} }
   @media (min-width:821px) and (max-width:1099px){ .brand-area{border-radius:0 0 var(--r) var(--r);} }
+}
+
+/* ---------- Spielbericht «Kompakt»: Kopf und Resultat sind ein Bild, darunter Karten ----------
+   Markup: kitHead(), topCardsHtml() und die drei Vergleichskarten in app.js, nur in der Trikot-Ansicht */
+:root:root:root[data-look="trikot"]{
+  .box-in:has(.sb){padding-top:0;}
+  .sb{position:relative;isolation:isolate;overflow:hidden;flex:none;margin:0 -22px 4px;border-radius:0 0 32px 32px;color:#fff;}
+  .sb-bg{position:absolute;inset:0;z-index:-4;background:var(--ka);}
+  .sb-bg.a{z-index:-3;-webkit-mask:linear-gradient(90deg, transparent var(--ma, 30%), #000 var(--mb, 70%));mask:linear-gradient(90deg, transparent var(--ma, 30%), #000 var(--mb, 70%));}
+  .sb:not(.pre)::after{content:"";position:absolute;inset:auto 0 0;height:120px;z-index:-1;background:linear-gradient(transparent, #141414 62%);}
+  .sb-t{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px 0;}
+  .sb-t h2{margin:0;min-width:0;padding:7px 14px;border-radius:99px;background:var(--pill);color:#fff;font:600 0.88rem/1.3 var(--font);}
+  .sb-t h2 .live-text{color:inherit;}
+  .sb-t .box-close, .sb-t .box-close:hover{background:var(--pill);color:#fff;}
+  .sb-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 18px 6px;}
+  .sb.pre .sb-r{padding-bottom:20px;}
+  .sb-c{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:0;border:0;border-radius:18px;background:none;color:var(--kb);font:inherit;text-align:center;cursor:pointer;}
+  .sb-c .logo{width:72px;height:72px;} .sb-c b{font:800 1.4rem/1.02 var(--cond);overflow-wrap:break-word;max-width:100%;} .sb-c:hover b{text-decoration:underline;}
+  .sb-c small{font-size:0.85rem;} .sb-c em{margin-top:auto;font:800 5.4rem/0.9 var(--cond);}
+  .sb-x{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:2px 16px 4px;}
+  .sb.pre .sb-x{padding-bottom:18px;}
+  .sb-x .krimi-why, .sb-x .el-tv{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 12px;border-radius:99px;background:var(--pill);color:#fff;font-size:0.84rem;font-weight:600;}
+  .sb-x .krimi-why svg{width:16px;height:16px;fill:currentColor;}
+  .sb-q{display:grid;grid-template-columns:repeat(var(--n), minmax(0,1fr));gap:8px;padding:14px 16px 18px;}
+  .sb-q span{display:grid;gap:1px;padding:8px 4px;border-radius:18px;background:var(--ka);color:var(--kb);text-align:center;box-shadow:inset 0 0 0 1px #fff3;}
+  .sb-q .none{background:#3a3a3a;color:#fff;}
+  .sb-q small{font-size:0.76rem;} .sb-q b{font:800 1.45rem/1 var(--cond);}
+  /* Beste Spieler: Karten zum Wischen */
+  .sb-top{display:flex;flex-direction:column;gap:10px;min-width:0;}
+  .sb-n, .sb-b{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -22px;padding:2px 22px;}
+  .sb-n{gap:6px;} .sb-b{gap:10px;padding-bottom:4px;}
+  .sb-n button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--card);color:var(--text);font:600 0.9rem var(--font);cursor:pointer;}
+  .sb-n button[aria-pressed="true"]{background:var(--text);color:var(--bg);}
+  .sb-pl{position:relative;flex:0 0 172px;height:196px;box-sizing:border-box;padding:12px 14px;border-radius:24px;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;color:var(--kb);
+    background:linear-gradient(150deg, color-mix(in oklab, var(--ka), #fff 8%), var(--ka) 45%, color-mix(in oklab, var(--ka), #000 var(--kd, 26%)));}
+  .sb-pl .pimg{position:absolute;right:-8px;bottom:30px;width:auto;height:150px;z-index:-1;border-radius:0;background:none;} .sb-pl .pimg.none{display:none;}
+  .sb-pl::after{content:"";position:absolute;inset:auto 0 0;height:104px;z-index:-1;border-radius:0 0 24px 24px;background:linear-gradient(transparent, #141414 68%);pointer-events:none;}
+  .sb-pl em{font:800 2.9rem/0.9 var(--cond);} .sb-pl small{font-size:0.8rem;font-weight:600;}
+  .sb-pl b{margin-top:auto;font:700 0.98rem/1.2 var(--font);} .sb-pl b, .sb-pl b + small{color:#fff;} .sb-pl b + small{font-weight:500;}
+  .sb-pl .player-link{color:inherit;font:inherit;text-align:left;} .sb-pl .player-link::after{content:"";position:absolute;inset:0;border-radius:24px;}
+  .sb-pl .player-link:focus-visible{outline:0;} .sb-pl:has(.player-link:focus-visible){outline:3px solid var(--text);outline-offset:-3px;}
+  /* Teamvergleich in Karten, ein Balken aus beiden Farben (--w = Anteil Heim) */
+  .sb-g{display:grid;gap:12px;}
+  .sb-k{padding:14px 16px 16px;border-radius:24px;background:var(--card);}
+  .sb-k h4{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;font:800 1rem var(--font);} .sb-k h4 .logo{width:32px;height:32px;}
+  .sb-k .cmp{padding:8px 0 0;} .sb-k .cmp-v{font:600 1.35rem/1.1 var(--cond);color:var(--dim);} .sb-k .cmp-v small{font:500 0.76rem var(--font);white-space:nowrap;}
+  .sb-k .cmp-v.is-best{font-weight:800;color:var(--text);} .sb-k .cmp-l{font-size:0.88rem;}
+  .sb-k .cmp-bar{height:12px;gap:0;overflow:hidden;background:linear-gradient(90deg, color-mix(in srgb, var(--hl), #fff var(--lift)) calc(var(--w) - 7%), color-mix(in srgb, var(--al), #fff var(--lift)) calc(var(--w) + 7%));box-shadow:inset 0 0 0 1px #8886;}
+  .sb-k .cmp-bar i{visibility:hidden;}
+  @media (max-width:700px){ .sb{margin-inline:-16px;} .sb-n, .sb-b{margin-inline:-16px;padding-inline:16px;} }
+  @media (max-width:420px){ .sb-r{padding-inline:12px;} .sb-c b{font-size:1.25rem;} .sb-c em{font-size:4.6rem;} .sb-q{gap:6px;padding-inline:12px;} .sb-q b{font-size:1.3rem;} .sb-q small{font-size:0.72rem;} }
+  @media (min-width:1100px){
+    /* Mit Videos (split) braucht der Kopf wenig Höhe: Wappen, Name und Resultat in einer Zeile */
+    .box.split .sb-r{padding:0 40px 4px;} .box.split .sb-c{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;text-align:left;}
+    .box.split .sb-c .logo{grid-row:1 / 3;} .box.split .sb-c b{align-self:end;} .box.split .sb-c small{grid-column:2;align-self:start;} .box.split .sb-c em{grid-area:1 / 3 / 3;align-self:center;margin:0 26px 0 0;}
+    .box.split .sb-c.a{grid-template-columns:auto minmax(0,1fr) auto;text-align:right;} .box.split .sb-c.a .logo{grid-area:1 / 3 / 3;} .box.split .sb-c.a b, .box.split .sb-c.a small{grid-column:2;} .box.split .sb-c.a b{grid-row:1;} .box.split .sb-c.a em{grid-area:1 / 1 / 3;margin:0 0 0 26px;}
+    .box.split .sb-q{padding:8px 40px 14px;} .box.split .sb-q span{padding:5px 4px;} .box.split .sb::after{height:80px;}
+    .box.split .sb-n, .box.split .sb-b{margin-inline:0;padding-inline:0;}
+  }
 }

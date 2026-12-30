@@ -3,6 +3,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { tvOf } from '../fussball/tv.js';
 import * as konto from '../profil.js';
+import { kitOf, kitOfName, kitCss, pair, cutOf, setMainKit } from '../teamfarben.js';
 
 const EL_URL = `${SUPABASE_URL}/functions/v1/euroleague`, FB_URL = `${SUPABASE_URL}/functions/v1/fussball`, CH_URL = `${SUPABASE_URL}/functions/v1/basket`;
 const HEAD = { apikey: SUPABASE_ANON_KEY };
@@ -232,7 +233,7 @@ function teamCards(list) {
     else if (next) { tag = whenText(next.at); cls = ''; say = `nächstes Spiel ${whenText(next.at)} ${home(next) ? 'gegen' : 'bei'} ${opp(next)}`; }
     else { tag = '–'; cls = ''; say = 'im Moment kein Spiel geplant'; }
     const x = editTeams ? `<button type="button" class="ms-x" data-act="team-x" data-s="${sport}" data-k="${esc(key)}" aria-label="${esc(name)} entfernen">×</button>` : '';
-    cards.push({ rank: live ? 0 : next ? next.at : Infinity, html: `<div class="ms-av ${sport}${live ? ' live' : ''}"><a href="${esc(href)}" aria-label="${esc(`${name}: ${say}`)}" title="${esc(`${name}: ${say}`)}">
+    cards.push({ rank: live ? 0 : next ? next.at : Infinity, html: `<div class="ms-av ${sport}${live ? ' live' : ''}" style="${kitCss(kitFor(sport, key, name))}"><a href="${esc(href)}" aria-label="${esc(`${name}: ${say}`)}" title="${esc(`${name}: ${say}`)}">
       <span class="ms-ring">${crest(logo, 'lg', ab)}</span><b>${esc(name)}</b><em class="num ${cls}">${esc(tag)}</em></a>${x}</div>` });
   };
   for (const c of elFav) add('b', c, el?.teams?.[c]?.short || c, el?.teams?.[c]?.crest, list.filter((g) => g.sport === 'b' && (g.hk === c || g.ak === c)));
@@ -259,6 +260,14 @@ const TINT = { 'fc basel': '#C8102E', liverpool: '#C8102E', chelsea: '#034694', 
 const SPORT_TINT = { b: 'var(--bk)', f: 'var(--fb)', c: 'var(--ch)' };
 const favKeyOf = (g, home) => (g.sport === 'f' ? String(home ? g.h : g.a).toLowerCase() : home ? g.hk : g.ak);
 const tintOf = (g) => { const [fh, fa] = favSide(g), home = fh || !fa; return TINT[favKeyOf(g, home)] || SPORT_TINT[g.sport]; };
+// Trikot-Ansicht: Vereinsfarben als CSS-Variablen im Markup, sichtbar nur mit data-look="trikot" (meinsport.css, trikot.css)
+const kitFor = (sport, key, name) => (sport === 'b' ? kitOf(key) : kitOfName(name));
+function kitsOf(g) {
+  const [h, a] = pair(kitFor(g.sport, g.hk, g.h), kitFor(g.sport, g.ak, g.a)), cut = cutOf(h, a);
+  return { h: kitCss(h) + cut, a: kitCss(a) + cut, both: `--k1:${h[0]};--k2:${a[0]}${cut}` };
+}
+const kitOfSide = (g, home) => kitCss(home ? kitFor(g.sport, g.hk, g.h) : kitFor(g.sport, g.ak, g.a));
+const favKit = (g) => { const [fh, fa] = favSide(g); return kitOfSide(g, fh || !fa); };
 // Fallblatt-Ziffern (Countdown bis Anpfiff)
 const flapsHtml = (str) => `<span class="msx-flaps">${[...str].map((ch) => `<span class="msx-flap${ch === ':' ? ' sep' : ''}">${esc(ch)}</span>`).join('')}</span>`;
 const cdText = (at) => { const m = Math.max(0, Math.ceil((at - Date.now()) / 60000)); return m >= 24 * 60 ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -313,8 +322,9 @@ function livePoster(g, rk) {
   let i = 0;
   const tiles = (str, pad) => { const p = pad ? str.padStart(pad) : str; return `<span class="flaps">${[...p].map((ch) => { const flip = before.length && before[i] !== ch; i += 1;
     return ch === ' ' ? '' : `<span class="flap${ch === ':' ? ' sep' : ''}${flip ? ' flip' : ''}">${esc(ch)}</span>`; }).join('')}</span>`; };
-  const row1 = `<span class="flap-row">${crest(g.hl, 'flag', g.hab)}<span class="flap-name">${esc(g.h)}</span>${tiles(hs, 3)}</span>`;
-  const row2 = `<span class="flap-row">${crest(g.al, 'flag', g.aab)}<span class="flap-name">${esc(g.a)}</span>${tiles(as, 3)}</span>`;
+  const kt = kitsOf(g);
+  const row1 = `<span class="flap-row" style="${kt.h}">${crest(g.hl, 'flag', g.hab)}<span class="flap-name">${esc(g.h)}</span>${tiles(hs, 3)}</span>`;
+  const row2 = `<span class="flap-row" style="${kt.a}">${crest(g.al, 'flag', g.aab)}<span class="flap-name">${esc(g.a)}</span>${tiles(as, 3)}</span>`;
   const last = (g.goals || []).at(-1);
   const goal = !bk && last ? `Tor ${last.n || (last.s === 1 ? g.h : g.a)}${last.m !== '' && last.m != null ? ` ${last.m}'` : ''}` : '';
   const right = clock ? `<span class="flap-clock">${tiles(clock)}</span>` : goal ? `<span class="msx-goal">${esc(goal)}</span>` : '';
@@ -367,7 +377,8 @@ function ticketPoster(g) {
   const hw = g.hs > g.as, aw = g.as > g.hs;
   const d = zone(new Date(g.at), { weekday: 'short', day: 'numeric', month: 'numeric' });
   const date = `${(d.weekday || '').replace('.', '')} ${d.day}.${d.month}. · ${hhmm(g.at)}`;
-  const row = (h) => `<span class="trow${(h ? aw : hw) ? ' lose' : ''}">${crest(h ? g.hl : g.al, '', h ? g.hab : g.aab)}<b>${esc(h ? g.h : g.a)}${(h ? fh : fa) ? ' <i class="star">★</i>' : ''}</b><em class="num">${esc(h ? g.hs : g.as)}</em></span>`;
+  const kt = kitsOf(g);
+  const row = (h) => `<span class="trow${(h ? aw : hw) ? ' lose' : ''}" style="${h ? kt.h : kt.a}">${crest(h ? g.hl : g.al, '', h ? g.hab : g.aab)}<b>${esc(h ? g.h : g.a)}${(h ? fh : fa) ? ' <i class="star">★</i>' : ''}</b><em class="num">${esc(h ? g.hs : g.as)}</em></span>`;
   const sc = g.sport === 'f' && g.goals?.length ? g.goals.map((x) => { const n = String(x.n || ''), own = /\(Eigentor\)/.test(n), pen = /\(Pen\.\)/.test(n);
     return `${esc(n.replace(/\s*\(.*\)\s*$/, '').split(' ').pop() || (x.s === 1 ? g.h : g.a))}${own ? ' (ET)' : pen ? ' (P)' : ''} ${esc(x.m)}'`; }).join(' · ') : '';
   const flow = flowHtml(g);
@@ -386,9 +397,9 @@ function heroCard(g, rk) {
   const r = (home) => rk(g, home);
   const ranks = pre && r(true) && r(false) ? `${r(true).rank}. gegen ${r(false).rank}.` : '';
   const sub = goalLine(g) || (g.sport !== 'f' && live ? '' : ranks) || (pre && tvText(g) ? `${TV_ICON}${esc(tvText(g))}` : '');
-  const [fh, fa] = favSide(g);
-  const team = (home) => `<span class="msx-tm${(home ? fh : fa) ? ' fav' : ''}">${crest(home ? g.hl : g.al, 'xl', home ? g.hab : g.aab)}<b>${esc(home ? g.h : g.a)}</b></span>`;
-  return `<a class="msx-hero ${g.sport}${live ? ' live' : ''}" href="${esc(g.href)}" style="--tc:${tintOf(g)}" aria-label="${esc(`${g.h} gegen ${g.a}, ${live ? `live ${g.hs ?? 0}:${g.as ?? 0}` : pre ? whenText(g.at) : `Endstand ${g.hs}:${g.as}`}`)}">
+  const [fh, fa] = favSide(g), kt = kitsOf(g);
+  const team = (home) => `<span class="msx-tm${(home ? fh : fa) ? ' fav' : ''}" style="${home ? kt.h : kt.a}">${crest(home ? g.hl : g.al, 'xl', home ? g.hab : g.aab)}<b>${esc(home ? g.h : g.a)}</b></span>`;
+  return `<a class="msx-hero ${g.sport}${live ? ' live' : ''}" href="${esc(g.href)}" style="--tc:${tintOf(g)};${kt.both}" aria-label="${esc(`${g.h} gegen ${g.a}, ${live ? `live ${g.hs ?? 0}:${g.as ?? 0}` : pre ? whenText(g.at) : `Endstand ${g.hs}:${g.as}`}`)}">
     <span class="msx-k"><span>${left}</span><span>${esc(g.lg)} ★</span></span>
     <span class="msx-vsrow">${team(true)}${mid}${team(false)}</span>
     ${sub ? `<span class="msx-sub">${sub}</span>` : ''}</a>`;
@@ -427,6 +438,7 @@ function render() {
   const list = games(), now = Date.now(), today = dayKey(now);
   const live = list.filter((g) => g.st === 'live');
   const pill = $('#msPill');
+  barColor();
   pill.hidden = !live.length;
   pill.innerHTML = live.length ? `<i class="ms-dot"></i>${live.length} live` : '';
   $('#msDate').textContent = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
@@ -457,11 +469,11 @@ function render() {
   for (const g of upcoming.filter((x) => !heroIds.has(gkey(x))).slice(0, 3)) {
     const mins = Math.round((g.at - now) / 60000);
     const big = mins < 60 ? `${Math.max(1, mins)}′` : dayKey(g.at) === today ? hhmm(g.at) : (zone(new Date(g.at), { weekday: 'short' }).weekday || '').replace('.', '');
-    small.push(`<a class="msx-w" href="${esc(g.href)}">${head(g, mins < 60 ? `${favName(g)} · Anpfiff in` : `${favName(g)} · ${g.lg}`)}<b class="msx-big num">${esc(big)}</b><small>${esc(dayKey(g.at) === today || mins < 60 ? vsTxt(g) : `${hhmm(g.at)} ${vsTxt(g)}`)}${tvText(g) ? ` · ${esc(tvText(g))}` : ''}</small></a>`);
+    small.push(`<a class="msx-w" style="${favKit(g)}" href="${esc(g.href)}">${head(g, mins < 60 ? `${favName(g)} · Anpfiff in` : `${favName(g)} · ${g.lg}`)}<b class="msx-big num">${esc(big)}</b><small>${esc(dayKey(g.at) === today || mins < 60 ? vsTxt(g) : `${hhmm(g.at)} ${vsTxt(g)}`)}${tvText(g) ? ` · ${esc(tvText(g))}` : ''}</small></a>`);
   }
   for (const g of list.filter(hidden).reverse().slice(0, WIDGET_MAX)) {
     const wd = (zone(new Date(g.at), { weekday: 'short' }).weekday || '').replace('.', '');
-    small.push(`<div class="msx-w spoil">${head(g, `${favName(g)} · ${wd}`)}<small>Seit deinem Besuch gespielt</small><button type="button" class="msx-chip" data-act="reveal" data-k="${esc(gkey(g))}" aria-label="Resultat von ${esc(favName(g))} zeigen">Resultat zeigen</button></div>`);
+    small.push(`<div class="msx-w spoil" style="${favKit(g)}">${head(g, `${favName(g)} · ${wd}`)}<small>Seit deinem Besuch gespielt</small><button type="button" class="msx-chip" data-act="reveal" data-k="${esc(gkey(g))}" aria-label="Resultat von ${esc(favName(g))} zeigen">Resultat zeigen</button></div>`);
   }
   const doneTeams = new Set();
   for (const g of list.filter((x) => x.fav && x.st === 'ft' && x.hs != null && !hidden(x) && !heroIds.has(gkey(x)) && now - x.at < 4 * 864e5).reverse()) {
@@ -470,7 +482,7 @@ function render() {
     doneTeams.add(k);
     const us = home ? g.hs : g.as, them = home ? g.as : g.hs, res = us > them ? ['w', 'Sieg'] : us < them ? ['l', 'Niederlage'] : ['d', 'Unentschieden'];
     const wd = dayKey(g.at) === today ? 'heute' : (zone(new Date(g.at), { weekday: 'short' }).weekday || '').replace('.', '');
-    small.push(`<a class="msx-w res ${res[0]}" href="${esc(g.href)}">${head(g, `${favName(g)} · ${wd}`)}<b class="msx-big num">${esc(us)}:${esc(them)}</b><small>${res[1]} ${esc(vsTxt(g))}</small></a>`);
+    small.push(`<a class="msx-w res ${res[0]}" style="${favKit(g)}" href="${esc(g.href)}">${head(g, `${favName(g)} · ${wd}`)}<b class="msx-big num">${esc(us)}:${esc(them)}</b><small>${res[1]} ${esc(vsTxt(g))}</small></a>`);
   }
   // Tabellen deiner Teams
   const tRows = [], tSeen = new Set();
@@ -482,10 +494,10 @@ function render() {
       const r = rankOf(g, home);
       if (!r) continue;
       tSeen.add(k);
-      tRows.push({ name: home ? g.h : g.a, lg: g.lg, ...r });
+      tRows.push({ name: home ? g.h : g.a, lg: g.lg, kit: kitOfSide(g, home), ...r });
     }
   }
-  if (tRows.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Deine Tabellen</span></span><div class="msx-tbl">${tRows.sort((a, b) => a.rank - b.rank).map((r) => `<div><span class="num">${esc(r.rank)}.</span><b>${esc(r.name)}<small> · ${esc(r.lg)}</small></b>${r.mv ? `<i class="${r.mv > 0 ? 'up' : 'down'}">${r.mv > 0 ? '▲' : '▼'}</i>` : ''}<span class="num">${esc(r.rec)}</span></div>`).join('')}</div></div>`);
+  if (tRows.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Deine Tabellen</span></span><div class="msx-tbl">${tRows.sort((a, b) => a.rank - b.rank).map((r) => `<div style="${r.kit}"><span class="num">${esc(r.rank)}.</span><b>${esc(r.name)}<small> · ${esc(r.lg)}</small></b>${r.mv ? `<i class="${r.mv > 0 ? 'up' : 'down'}">${r.mv > 0 ? '▲' : '▼'}</i>` : ''}<span class="num">${esc(r.rec)}</span></div>`).join('')}</div></div>`);
   // Live-Feed (Tore, Läufe, Endstände)
   const feed = feedItems(list);
   if (feed.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Live-Feed</span></span><ul class="ms-feed">${(show.feed ? feed : feed.slice(0, WIDGET_MAX)).map((f) => `<li class="${f.sport}"><span class="num">${esc(f.tag)}</span><p>${f.html}</p></li>`).join('')}</ul>
@@ -494,7 +506,7 @@ function render() {
   const others = list.filter((g) => !heroIds.has(gkey(g)) && dayKey(g.at) === today && !(g.fav && g.st === 'pre')).sort((x, y) => (x.st === 'live' ? -1 : 0) - (y.st === 'live' ? -1 : 0) || (x.st === 'ft') - (y.st === 'ft') || x.at - y.at);
   if (others.length) {
     const row = (g) => { const sc = g.hs != null && g.st !== 'pre' && !hidden(g);
-      return `<a class="msx-row ${g.sport}" href="${esc(g.href)}"><span class="num${g.st === 'live' ? ' on' : ''}">${g.st === 'live' ? 'live' : g.st === 'ft' ? 'Ende' : hhmm(g.at)}</span><b>${esc(g.h)} – ${esc(g.a)}</b><span class="num">${sc ? `${esc(g.hs)}:${esc(g.as)}` : ''}</span></a>`; };
+      return `<a class="msx-row ${g.sport}" style="${kitsOf(g).both}" href="${esc(g.href)}"><span class="num${g.st === 'live' ? ' on' : ''}">${g.st === 'live' ? 'live' : g.st === 'ft' ? 'Ende' : hhmm(g.at)}</span><b>${esc(g.h)} – ${esc(g.a)}</b><span class="num">${sc ? `${esc(g.hs)}:${esc(g.as)}` : ''}</span></a>`; };
     wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Heute sonst</span></span><div class="msx-rows">${(show.today ? others : others.slice(0, TODAY_MAX)).map(row).join('')}</div>
       ${others.length > TODAY_MAX ? `<button type="button" class="ms-more" data-act="more-today">${show.today ? 'Weniger zeigen' : `Alle ${others.length} Spiele`}</button>` : ''}</div>`);
   }
@@ -685,13 +697,25 @@ function openPick() {
 const START_NAME = { meinsport: 'Mein Sport', basketball: 'Basketball', fussball: 'Fussball' };
 const startPage = () => { const v = store.get('el-start', 'meinsport'); return START_NAME[v] ? v : 'meinsport'; };
 
+// Trikot oder Klassisch: gilt für Mein Sport und EuroLeague, wirkt sofort
+function setLook(on) {
+  if (on) document.documentElement.dataset.look = 'trikot'; else delete document.documentElement.dataset.look;
+  store.set('el-look', on ? 'trikot' : 'klassisch'); barColor();
+}
+// Statusleiste in der Farbe des Hauptteams (nur Trikot); sonst bleibt die Farbe aus index.html
+const barMeta = document.querySelector('meta[name="theme-color"]'), barBase = barMeta?.content;
+function barColor() {
+  const main = store.get('el-main', '');
+  setMainKit(elFav.includes(main) ? main : elFav[0] || '');
+  if (barMeta) barMeta.content = document.documentElement.dataset.look === 'trikot' ? document.documentElement.style.getPropertyValue('--mc') : barBase;
+}
 const lookName = () => (store.get('el-look', '') === 'trikot' ? 'Trikot' : 'Klassisch');
 function openMe() {
   const dlg = $('#msMe');
   dlg.innerHTML = `<h2 id="msMeT">${esc(store.get('el-profile-name', 'Profil'))}</h2><p>Deine Teams gelten für Basketball und Fussball.</p>
     <button type="button" data-act="add-team">Teams wählen</button>
     <button type="button" data-act="start" id="msStart">Start der App: ${START_NAME[startPage()]}</button>
-    <button type="button" data-act="spoiler" id="msSpoiler">Spoilerschutz: ${spoilerOn() ? 'Ein' : 'Aus'}</button><button type="button" data-act="look" id="msLook">EuroLeague-Ansicht: ${lookName()}</button><button type="button" data-act="pf-open">PIN und Geräte</button><button type="button" data-act="theme">Hell oder dunkel</button><button type="button" class="x" data-act="me-close">Schliessen</button>`;
+    <button type="button" data-act="spoiler" id="msSpoiler">Spoilerschutz: ${spoilerOn() ? 'Ein' : 'Aus'}</button><button type="button" data-act="look" id="msLook">Ansicht: ${lookName()}</button><button type="button" data-act="pf-open">PIN und Geräte</button><button type="button" data-act="theme">Hell oder dunkel</button><button type="button" class="x" data-act="me-close">Schliessen</button>`;
   dlg.showModal();
 }
 function toggleTheme() {
@@ -720,7 +744,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'me-close') $('#msMe').close();
   else if (act === 'pf-open') { $('#msMe').close(); konto.openSecurity(); }
   else if (act === 'theme') toggleTheme();
-  else if (act === 'look') { store.set('el-look', lookName() === 'Trikot' ? 'klassisch' : 'trikot'); $('#msLook').textContent = `EuroLeague-Ansicht: ${lookName()}`; }
+  else if (act === 'look') { setLook(lookName() !== 'Trikot'); $('#msLook').textContent = `Ansicht: ${lookName()}`; }
   else if (act === 'spoiler') { store.set(msKey('spoiler'), spoilerOn() ? '0' : '1'); $('#msSpoiler').textContent = `Spoilerschutz: ${spoilerOn() ? 'Ein' : 'Aus'}`; saveSeen(); render(); }
   else if (act === 'reveal') { const k = e.target.closest('[data-k]').dataset.k; revealed.add(k); render(); }
   else if (act === 'add-team') { if ($('#msMe').open) $('#msMe').close(); openPick(); }

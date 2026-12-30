@@ -4,6 +4,7 @@
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC } from '../../config.js';
 import * as konto from '../../profil.js';
+import { kitOf, kitCss, pair, cutOf, setMainKit } from '../../teamfarben.js';
 
 const FAV_COLOR = { PAN: '#4CC38A', OLY: '#EE5F68', PAM: '#E8935F', ULK: '#5B7CFA' };
 const FAV_PALETTE = ['#4CC38A', '#EE5F68', '#E8935F', '#5B7CFA', '#C86DD7', '#2EC4C6', '#D4A72C', '#8E8CFF'];
@@ -13,36 +14,15 @@ function favColor(c) {
   return FAV_PALETTE[h % FAV_PALETTE.length];
 }
 // ---------- Trikot-Ansicht ----------
-// Vereinsfarben [Fläche, Schrift] aus den Wappen. Sie stehen immer als CSS-Variablen im Markup (--ka Fläche, --kb Schrift, --kl Balken/Linie);
-// sichtbar werden sie nur in der Trikot-Ansicht (trikot.css, data-look="trikot" auf <html>, Schalter im Profil-Menü).
-const KIT = { BAR: ['#a50044', '#ffffff'], PAR: ['#111111', '#ffffff'], OLY: ['#d20319', '#ffffff'], PAM: ['#ec6b23', '#111111'], BES: ['#111111', '#ffffff'],
-  VIR: ['#111111', '#ffffff'], DUB: ['#775637', '#ffffff'], ASV: ['#1b1b1b', '#ffffff'], PRS: ['#111111', '#ffffff'], MUN: ['#dc0a35', '#ffffff'],
-  PAN: ['#01693d', '#ffffff'], MAD: ['#ffffff', '#0153a0'], TEL: ['#f7d417', '#1d3676'], BAS: ['#082240', '#ffffff'], RED: ['#d8000f', '#ffffff'],
-  MIL: ['#ab1c2e', '#ffffff'], IST: ['#092c74', '#ffffff'], HTA: ['#d71921', '#ffffff'], ZAL: ['#00753a', '#ffffff'], ULK: ['#14284b', '#fff200'] };
-const kitOf = (c) => KIT[c] || ['#333333', '#ffffff'];
-const kitCss = ([a, b, l]) => `--ka:${a};--kb:${b};--kl:${l || (a === '#ffffff' ? b : a)}`;
+// Vereinsfarben aus teamfarben.js, immer als CSS-Variablen im Markup; sichtbar nur in der Trikot-Ansicht (trikot.css, data-look="trikot" auf <html>)
 const kit = (c) => kitCss(kitOf(c));
-// Spielen zwei ähnliche Farben gegeneinander, trägt der Gast das Auswärtstrikot (Weiss mit Vereinsfarbe); seine Balken sind dann grau
-const kitDist = (a, b) => Math.hypot(...[1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
 function kits(home, away) {
-  const h = kitOf(home), a = kitOf(away);
-  const g = kitDist(h[0], a[0]) < 60 ? ['#ffffff', a[0] === '#ffffff' ? a[1] : a[0], '#8a8a8a'] : a;
-  // Weiss mischt sich mit kräftigen Farben unsauber: dort nur ein kurzer Übergang (trikot.css, --ma/--mb)
-  const cut = [h[0], g[0]].includes('#ffffff') ? ';--ma:45%;--mb:55%' : '';
-  return [kitCss(h) + cut, kitCss(g) + cut];
+  const [h, a] = pair(kitOf(home), kitOf(away)), cut = cutOf(h, a);
+  return [kitCss(h) + cut, kitCss(a) + cut];
 }
 const trikot = () => document.documentElement.dataset.look === 'trikot';
 const mainTeam = () => { const c = store.get('el-main', ''); return FAV.includes(c) ? c : FAV[0] || ''; };
-// Farbe des Hauptteams für Kopf und Reiter; theme-boot.js setzt sie beim nächsten Öffnen schon vor dem Zeichnen
-function applyMainKit() {
-  const [a, b] = mainTeam() ? kitOf(mainTeam()) : ['#121212', '#ffffff'];
-  const st = document.documentElement.style;
-  st.setProperty('--mt', !mainTeam() ? '#ffffff' : a === '#ffffff' ? b : a); // Ton des hellen Hintergrunds, wie in theme-boot.js
-  if (st.getPropertyValue('--mc') === a && st.getPropertyValue('--mx') === b) return;
-  st.setProperty('--mc', a); st.setProperty('--mx', b);
-  store.set('el-main-kit', `${a},${b}`);
-  themeUi();
-}
+const applyMainKit = () => { if (setMainKit(mainTeam())) themeUi(); };
 function setLook(on) {
   if (on) document.documentElement.dataset.look = 'trikot'; else delete document.documentElement.dataset.look;
   store.set('el-look', on ? 'trikot' : 'klassisch');
@@ -1224,7 +1204,13 @@ function openBox(code, view = 'stats') {
 }
 
 // Inhalt in einen inneren Rahmen: ein Klick auf den Rand des Fensters (dialog selbst) schliesst es
-const setBox = (dlg, html) => { dlg.classList.remove('split'); dlg.innerHTML = `<div class="box-in">${html}</div>`; };
+const setBox = (dlg, html) => keepX(dlg, () => { dlg.classList.remove('split'); dlg.innerHTML = `<div class="box-in">${html}</div>`; });
+// Waagrecht geschobene Reihen (Beste Spieler, Auswahl «Nach») bleiben beim Neuzeichnen stehen
+function keepX(dlg, draw) {
+  const rows = ['.sb-b', '.sb-n'], xs = rows.map((s) => $(s, dlg)?.scrollLeft || 0);
+  draw();
+  rows.forEach((s, i) => { const n = $(s, dlg); if (n && xs[i]) n.scrollLeft = xs[i]; });
+}
 // Am Laptop: Video links, Statistik rechts. Kopf, Video und Statistik werden einzeln gezeichnet: Ein Klick in der Statistik darf das
 // laufende Video nicht anfassen (ein neu eingesetzter Player beginnt von vorne). vkey = gewähltes Video, läuft es, vorhandene Videos
 const SPLIT_MQ = matchMedia('(min-width:1100px)');
@@ -1238,11 +1224,25 @@ function setSplit(dlg, code, head, vkey, video, stats) {
   $('.bx-head', dlg).innerHTML = head;
   const v = $('.bx-vid', root), st = $('.bx-stats', root), y = st.scrollTop;
   if (v.dataset.key !== vkey) { v.innerHTML = video(); v.dataset.key = vkey; }
-  st.innerHTML = stats;
+  keepX(dlg, () => { st.innerHTML = stats; });
   st.scrollTop = y;
 }
 // Fenster breiter oder schmaler gezogen: Anordnung wechseln, aber nie während ein Video läuft (auch der Vollbild-Modus ändert die Breite)
 SPLIT_MQ.addEventListener('change', () => { if ($('#box').open && !boxState.playing) renderBox(); });
+
+// Kopf des Spielberichts in der Trikot-Ansicht: beide Teams und Viertel in einem Bild, die Viertel in der Farbe des Teams, das sie gewonnen hat
+function kitHead(m, g, kt, status) {
+  const b = boxState.data, q = b?.quarters || [], n = Math.max(4, q[0]?.length || 0, q[1]?.length || 0);
+  const team = (c, i) => `<button type="button" class="sb-c ${i ? 'a' : 'h'}" style="${kt[i]}" data-act="team" data-c="${c}">${logo(m, c)}<b>${esc(name(m, c))}</b><small>${esc(rec(m, c))}</small>${g.status === 'pre' ? '' : `<em class="num">${i ? g.as : g.hs}</em>`}</button>`;
+  const quarter = (i) => { const h = q[0]?.[i], a = q[1]?.[i], has = h != null && a != null;
+    return `<span${has && h !== a ? ` style="${kt[h > a ? 0 : 1]}"` : ' class="none"'}><small>${i < 4 ? `${i + 1}. Viertel` : `Verl.${n > 5 ? ` ${i - 3}` : ''}`}</small><b class="num">${has ? `${h}:${a}` : '–'}</b></span>`; };
+  const extra = `${isKrimi(g) ? `<span class="krimi-why">${FLAME_SVG}${esc(krimiWhy(g))}</span>` : ''}${tvWindow(g) ? tvLink('sm', g.status === 'live' ? 'Live auf EuroLeague TV' : 'Auf EuroLeague TV schauen') : ''}`;
+  return `<section class="sb ${g.status}"><i class="sb-bg" style="${kt[0]}"></i><i class="sb-bg a" style="${kt[1]}"></i>
+    <div class="sb-t"><h2 id="boxTitle"><span class="sr-only">Spielbericht, </span>Spieltag ${g.round} · ${status}</h2><button type="button" class="box-close" data-act="box-close" aria-label="Schliessen">×</button></div>
+    <div class="sb-r">${team(g.home, 0)}${team(g.away, 1)}</div>
+    ${extra ? `<div class="sb-x">${extra}</div>` : ''}
+    ${g.status === 'pre' ? '' : `<div class="sb-q" style="--n:${n}">${Array.from({ length: n }, (_, i) => quarter(i)).join('')}</div>`}</section>`;
+}
 
 function renderBox() {
   const dlg = $('#box');
@@ -1253,8 +1253,9 @@ function renderBox() {
   const status = g.status === 'live' ? `<span class="live-text"><i class="live-dot" aria-hidden="true"></i>Live${liveLabel(g) ? ` · ${esc(liveLabel(g))}` : ''}</span>`
     : g.status === 'final' ? 'Endstand' : `${esc(cap(rel(g.date)))} ${esc(g.time)}`;
   const kt = kits(g.home, g.away); // Farben für Vergleich und Verlauf (Trikot-Ansicht)
-  dlg.style.setProperty('--hl', kt[0].split('--kl:')[1]); dlg.style.setProperty('--al', kt[1].split('--kl:')[1]);
-  const head = `<div class="box-top"><h2 id="boxTitle">Spielbericht · Spieltag ${g.round}</h2><button type="button" class="box-close" data-act="box-close" aria-label="Schliessen">×</button></div>
+  const lineOf = (css) => /--kl:([^;]+)/.exec(css)[1];
+  dlg.style.setProperty('--hl', lineOf(kt[0])); dlg.style.setProperty('--al', lineOf(kt[1]));
+  const head = trikot() ? kitHead(m, g, kt, status) : `<div class="box-top"><h2 id="boxTitle">Spielbericht · Spieltag ${g.round}</h2><button type="button" class="box-close" data-act="box-close" aria-label="Schliessen">×</button></div>
     <div class="box-score">
       <button type="button" class="box-team" style="${kits(g.home, g.away)[0]}" data-act="team" data-c="${g.home}">${logo(m, g.home)}<b>${esc(name(m, g.home))}</b><small>${esc(rec(m, g.home))}</small></button>
       <div class="box-mid"><span class="num">${g.status === 'pre' ? '–:–' : `${g.hs} : ${g.as}`}</span><small>${status}</small>${isKrimi(g) ? `<small class="krimi-why">${FLAME_SVG}${esc(krimiWhy(g))}</small>` : ''}${tvWindow(g) ? tvLink('sm', g.status === 'live' ? 'Live auf EuroLeague TV' : 'Auf EuroLeague TV schauen') : ''}</div>
@@ -1289,7 +1290,7 @@ function renderBox() {
   const qn = Math.max(b.quarters[0]?.length || 0, b.quarters[1]?.length || 0);
   const qLabel = (i) => (i < 4 ? `${i + 1}.` : `V${i > 4 ? i - 3 : ''}`);
   const qRow = (code, q) => `<tr><th scope="row">${esc(short(code))}</th>${Array.from({ length: qn }, (_, i) => `<td>${q?.[i] ?? '–'}</td>`).join('')}</tr>`;
-  const quarters = qn ? `<table class="box-q num"><thead><tr><th></th>${Array.from({ length: qn }, (_, i) => `<th scope="col">${qLabel(i)}</th>`).join('')}</tr></thead>
+  const quarters = qn && !trikot() ? `<table class="box-q num"><thead><tr><th></th>${Array.from({ length: qn }, (_, i) => `<th scope="col">${qLabel(i)}</th>`).join('')}</tr></thead>
     <tbody>${qRow(g.home, b.quarters[0])}${qRow(g.away, b.quarters[1])}</tbody></table>` : '';
 
   // Teamvergleich: Balken anteilig, bessere Seite hervorgehoben (bei Ballverlusten und Fouls ist weniger besser)
@@ -1306,12 +1307,17 @@ function renderBox() {
     ['Steals', (t) => T(t).stl], ['Blocks', (t) => T(t).blk], ['Ballverluste', (t) => T(t).tov, null, true], ['Fouls', (t) => T(t).pf, null, true],
     ['Effizienz (PIR)', (t) => T(t).pir],
   ];
-  const compare = rows.map(([label, val, show, lessBetter]) => {
+  const cmpRows = rows.map(([label, val, show, lessBetter]) => {
     const a = val(th), c = val(ta), sum = Math.abs(a) + Math.abs(c) || 1;
     const better = a === c ? 0 : (a > c) !== Boolean(lessBetter) ? 1 : 2;
-    return `<div class="cmp"><span class="cmp-v${better === 1 ? ' is-best' : ''}">${show ? show(th) : a}</span><span class="cmp-l">${label}</span><span class="cmp-v away${better === 2 ? ' is-best' : ''}">${show ? show(ta) : c}</span>
+    return `<div class="cmp" style="--w:${(Math.abs(a) / sum * 100).toFixed(1)}%"><span class="cmp-v${better === 1 ? ' is-best' : ''}">${show ? show(th) : a}</span><span class="cmp-l">${label}</span><span class="cmp-v away${better === 2 ? ' is-best' : ''}">${show ? show(ta) : c}</span>
       <span class="cmp-bar" aria-hidden="true"><i style="width:${(Math.abs(a) / sum * 100).toFixed(1)}%"></i><i class="away" style="width:${(Math.abs(c) / sum * 100).toFixed(1)}%"></i></span></div>`;
-  }).join('');
+  });
+  // Trikot-Ansicht: drei Karten statt einer langen Liste
+  const cmpHead = `<div class="cmp-head"><span>${esc(short(g.home))}</span><span>${esc(short(g.away))}</span></div>`;
+  const compare = trikot()
+    ? `<div class="sb-g">${[['Würfe', 0, 4], ['Spiel', 4, 9], ['Disziplin und Wertung', 9, 12]].map(([t, x, y]) => `<section class="sb-k"><h4>${logo(m, g.home)}<span>${t}</span>${logo(m, g.away)}</h4>${cmpRows.slice(x, y).join('')}</section>`).join('')}</div>`
+    : `${cmpHead}<div class="cmp-list">${cmpRows.join('')}</div>`;
 
   // Spieler eines Teams
   const team = b.teams[boxState.team] || th;
@@ -1325,8 +1331,8 @@ function renderBox() {
       <td class="no">${esc(p.no)}</td><th scope="row" class="pl">${p.on && b.live ? '<i class="live-dot" aria-label="auf dem Feld"></i>' : ''}${rk ? `<span class="tp-rk r${rk}" aria-label="Platz ${rk}">${rk}</span>` : ''}${playerBtn(p, team.code)}${p.start ? '<small>S5</small>' : ''}</th>
       <td>${esc(p.min || '–')}</td><td class="${!rankOf.size && p.pts === top && top ? 'is-top' : ''}"><b>${p.pts}</b></td><td>${p.reb}</td><td>${p.ast}</td>
       <td>${ratio(p.fg2)}</td><td>${ratio(p.fg3)}</td><td>${ratio(p.ft)}</td><td>${p.stl}</td><td>${p.tov}</td><td>${p.blk}</td><td>${p.pf}</td><td><b>${p.pir}</b></td><td>${p.pm > 0 ? '+' : ''}${p.pm}</td></tr>`; }).join('');
-  show((sg) => `${topPlayers(b, 'pts').some((l) => l.length) ? topPlayersHtml(m, g, b, tops) : ''}${sg}${quarters}${flowHtml(m, g, b)}
-    <h3>Teamvergleich</h3><div class="cmp-head"><span>${esc(short(g.home))}</span><span>${esc(short(g.away))}</span></div><div class="cmp-list">${compare}</div>
+  show((sg) => `${topPlayers(b, 'pts').some((l) => l.length) ? (trikot() ? topCardsHtml(g, b, tops, kt) : topPlayersHtml(m, g, b, tops)) : ''}${sg}${quarters}${flowHtml(m, g, b)}
+    <h3>Teamvergleich</h3>${compare}
     <details class="ppp-info box-note small" id="pppInfo"${boxState.pppOpen ? ' open' : ''}><summary>Was heisst «Punkte pro Angriff»?</summary>
       <p>Der Wert zeigt, wie viele Punkte ein Team im Schnitt aus einem Ballbesitz macht. Ein Angriff endet mit einem Wurf, Freiwürfen oder einem Ballverlust. Holt das Team den Abpraller selbst (Offensiv-Rebound), geht derselbe Angriff weiter.</p>
       <p>Weil beide Teams etwa gleich viele Angriffe haben, zeigt der Wert ehrlicher als die Punktzahl, wer besser angreift. Ein schnelles Spiel bringt viele Punkte, aber nicht unbedingt mehr pro Angriff. Anders als die Wurfquote zählt er auch Ballverluste, Offensiv-Rebounds und Freiwürfe mit.</p>
@@ -1377,6 +1383,18 @@ function topPlayersHtml(m, g, b, tops) {
       <p class="tp-more">Steals, Blocks und +/− stehen in der Spielertabelle.</p></div></details>`;
 }
 
+// Trikot-Ansicht: dieselbe Auswahl als Karten zum Wischen, abwechselnd Heim und Gast (Beste, Zweite, Dritte)
+function topCardsHtml(g, b, tops, kt) {
+  const by = topKey(boxState.topBy), unit = TOP_BY.find((c) => c[0] === by)[2];
+  const sub = (p) => ['pts', 'reb', 'ast', 'pir'].filter((k) => k !== by).slice(0, 3).map((k) => `${p[k]} ${TOP_BY.find((c) => c[0] === k)[2]}`).join(' · ');
+  const card = (p, i) => `<div class="sb-pl" style="${kt[i]}">${playerImg({ img: (players?.players || []).find((x) => x.id && x.id === p.id)?.img || '' })}
+      <em class="num">${p[by]}</em><small>${unit}</small><b>${playerBtn(p, b.teams[i].code)}</b><small class="num">${sub(p)}</small></div>`;
+  const cards = [0, 1, 2].flatMap((r) => [0, 1].map((i) => (tops[i]?.[r] ? card(tops[i][r], i) : ''))).join('');
+  return `<section class="sb-top" aria-label="Beste Spieler"><h3>${b.live ? '<i class="live-dot" aria-hidden="true"></i>Aktuell beste Spieler' : 'Beste Spieler'}</h3>
+    <div class="sb-n" role="group" aria-label="Auswahl nach">${TOP_BY.map(([k, l]) => `<button type="button" data-act="top-by" data-by="${k}" aria-pressed="${k === by}">${l}</button>`).join('')}</div>
+    <div class="sb-b">${cards || '<p class="box-note">Noch kein Spieler in dieser Kategorie.</p>'}</div></section>`;
+}
+
 // Reiter „Videos“: gewähltes Video gross (lädt den Player von youtube-nocookie.com erst beim Antippen), die übrigen als Liste
 // Player auf Englisch (hl=en, Sprache der Videos): sonst übersetzt YouTube Untertitel, Titel und teils den Ton automatisch ins Deutsche
 function videosHtml(m, g, vids) {
@@ -1413,7 +1431,7 @@ function previewHtml(m, g) {
   const duels = m.games.filter((x) => x.status === 'final' && ((x.home === g.home && x.away === g.away) || (x.home === g.away && x.away === g.home)));
   const tops = (c) => (players?.players || []).filter((p) => p.team === c && p.gp > 0).sort((x, y) => y.pir - x.pir).slice(0, 3);
   const topList = (c) => `<div class="tops"><h4>${esc(name(m, c))}</h4>${players ? (tops(c).map((p) => `<div class="top">${playerImg(p)}<span><b>${playerBtn(p, c)}</b><small>${num1(p.pts)} Pkt · ${num1(p.reb)} Reb · ${num1(p.ast)} Ass · PIR ${num1(p.pir)}</small></span></div>`).join('') || '<p class="label">Noch keine Werte.</p>') : `<p class="label">${esc(playersError || 'Lade …')}</p>`}</div>`;
-  return `${topReasonHtml(m, g)}<h3>Vorschau</h3><div class="cmp-head"><span>${esc(short(g.home))}</span><span>${esc(short(g.away))}</span></div><div class="cmp-list">
+  return `${topReasonHtml(m, g)}<h3>Vorschau</h3><div class="cmp-head"><span>${esc(short(g.home))}</span><span>${esc(short(g.away))}</span></div><div class="cmp-list sb-k">
       ${row('Tabellenplatz', a.rank ? `${a.rank}.` : '–', b.rank ? `${b.rank}.` : '–', cmpNum(a.rank || 99, b.rank || 99, true))}
       ${row('Bilanz', esc(rec(m, g.home)), esc(rec(m, g.away)), cmpNum((a.s || 0) - (a.n || 0), (b.s || 0) - (b.n || 0)))}
       ${row('Korbdifferenz', `${(a.d || 0) > 0 ? '+' : ''}${a.d || 0}`, `${(b.d || 0) > 0 ? '+' : ''}${b.d || 0}`, cmpNum(a.d || 0, b.d || 0))}
@@ -2444,7 +2462,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'push-toggle') { profileMenuOpen = false; renderProfileMenu(); togglePush(); }
   else if (act === 'welcome-open') { profileMenuOpen = false; renderProfileMenu(); openWelcome(); }
   else if (act === 'welcome-close') closeWelcome();
-  else if (act === 'look') { setLook(!trikot()); renderProfileMenu(); }
+  else if (act === 'look') { setLook(!trikot()); renderProfileMenu(); if ($('#box').open) renderBox(); }
   else if (act === 'main-team') { store.set('el-main', t.dataset.c); applyMainKit(); renderProfileMenu(); render(); }
   else if (act === 'pf-open') { profileMenuOpen = false; renderProfileMenu(); konto.openSecurity(); }
   else if (act === 'copy-link') { profileMenuOpen = false; renderProfileMenu(); copyAccessLink(); }
