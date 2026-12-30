@@ -26,7 +26,10 @@ const kit = (c) => kitCss(kitOf(c));
 const kitDist = (a, b) => Math.hypot(...[1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
 function kits(home, away) {
   const h = kitOf(home), a = kitOf(away);
-  return [kitCss(h), kitCss(kitDist(h[0], a[0]) < 60 ? ['#ffffff', a[0] === '#ffffff' ? a[1] : a[0], '#8a8a8a'] : a)];
+  const g = kitDist(h[0], a[0]) < 60 ? ['#ffffff', a[0] === '#ffffff' ? a[1] : a[0], '#8a8a8a'] : a;
+  // Weiss mischt sich mit kräftigen Farben unsauber: dort nur ein kurzer Übergang (trikot.css, --ma/--mb)
+  const cut = [h[0], g[0]].includes('#ffffff') ? ';--ma:45%;--mb:55%' : '';
+  return [kitCss(h) + cut, kitCss(g) + cut];
 }
 const trikot = () => document.documentElement.dataset.look === 'trikot';
 const mainTeam = () => { const c = store.get('el-main', ''); return FAV.includes(c) ? c : FAV[0] || ''; };

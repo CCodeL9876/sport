@@ -32,7 +32,7 @@ Ebenso Heim-/Auswärtsbilanz, Serie und die Vorschau vor einem Spiel (Form, Tabe
 **Hell/Dunkel:** folgt dem iPhone; der Knopf oben rechts legt es fest (nur auf diesem Gerät, `theme-boot.js`).
 **Laptop (ab 1100 px):** Alle Seiten haben denselben Aufbau: 1440 px breit, Kopf quer (`kopf.js`), drei Spalten mit eigenen Teams oder Ligen links, Spielen in der Mitte, Tabelle/Torschützen/News rechts. Alle Stile dafür stehen in `laptop.css` (als letzte Datei geladen); Handy und Tablet bleiben davon unberührt. `basketball/euroleague/?news=<Nr.>` springt zu einer Meldung.
 
-**Ansicht Trikot/Klassisch:** Schalter im Profil-Menü der EuroLeague und unter «Ich» auf Mein Sport (nur auf diesem Gerät, `el-look`). `trikot.css` liegt als Schicht über `style.css` und gilt nur mit `data-look="trikot"`; bisher nur auf der EuroLeague-Seite. Vereinsfarben: `KIT` in `basketball/euroleague/app.js`, Kopf in der Farbe des Hauptteams (`el-main`).
+**Ansicht Trikot/Klassisch:** Schalter im Profil-Menü der EuroLeague und unter «Ich» auf Mein Sport (nur auf diesem Gerät, `el-look`). `trikot.css` liegt als Schicht über `style.css` und gilt nur mit `data-look="trikot"`; bisher nur auf der EuroLeague-Seite. Seit v243 weich gezeichnet («Verlauf», zweiter Teil der Datei): Zwei Teams bilden eine Fläche, der Gast blendet mit einer Maske über das Heimteam ein; bei weissen Trikots ist der Übergang kürzer (`kits()`, `--ma/--mb`). Vereinsfarben: `KIT` in `basketball/euroleague/app.js`, Kopf in der Farbe des Hauptteams (`el-main`).
 
 ## Einrichtung
 

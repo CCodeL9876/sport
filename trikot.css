@@ -1,7 +1,8 @@
 /* Trikot-Ansicht (Schalter «Ansicht» im Profil-Menü): liegt als eigene Schicht über style.css und gilt nur mit data-look="trikot"
    auf <html> (theme-boot.js, app.js setLook). Ohne das Attribut ändert diese Datei nichts ausser .tk-only.
    Farben: --mc/--mx = Hauptteam (Kopf, Reiter), --ka/--kb/--kl = Fläche, Schrift und Balken eines Teams (app.js KIT),
-   --hl/--al = Balken Heim/Gast im Spielbericht. */
+   --hl/--al = Balken Heim/Gast im Spielbericht, --ma/--mb = Beginn und Ende des Farbübergangs (app.js kits).
+   Der zweite Teil unten («Verlauf») macht daraus die weiche Fassung: runde Körper, ineinanderlaufende Farben. */
 :root:not([data-look="trikot"]) .tk-only{display:none;}
 
 /* Dunkel ist die Grundlage, Hell folgt dem Gerät oder der eigenen Wahl (wie in style.css) */
@@ -24,8 +25,6 @@
 
 :root[data-look="trikot"]{
   body{font-variant-numeric:tabular-nums;}
-  /* Keine Rundungen; rund bleiben nur Wappen, Punkte und Ränge */
-  .app, .app *:not(.logo, .live-dot, .fb-logo, .tp-rk, .nf-unread), .box, .box *:not(.logo, .live-dot, .fb-logo, .tp-rk), .mtabs, .mtabs *, .pod-mini, .pod-mini *, .toast{border-radius:0;}
   .app{box-shadow:none;}
   :focus-visible{outline:3px solid #2f7bff;outline-offset:2px;}
 
@@ -59,7 +58,6 @@
   /* Spielzeilen: Heim | Resultat | Gast */
   .games{gap:8px;}
   .game, .game.fav{padding:0;gap:0;background:none;border:0;box-shadow:none;align-items:stretch;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);}
-  .game.fav, .day-game.fav{outline:3px solid var(--text);outline-offset:1px;}
   .side{padding:8px 14px;min-height:60px;gap:10px;}
   .side .nm, .side.lose .nm{color:inherit;font:600 1.2rem/1.05 var(--cond);overflow-wrap:normal;hyphens:none;}
   .side.win .nm{font-weight:800;}
@@ -71,7 +69,6 @@
   .g-mid{justify-content:center;gap:2px;padding:4px 0;}
   .result, .result.hl, .result.open, .result.krimi, .result.top{flex-direction:column;justify-content:center;gap:1px;min-height:0;min-width:0;padding:3px 4px;border:0;background:none;color:inherit;font:800 1.4rem/1 var(--cond);text-align:center;}
   .game > .result, .game > .result.open{padding:6px 4px;background:var(--ink);color:var(--ink-x);}
-  .box .game.fav{outline:0;} /* auf der Teamseite sind alle Spiele die eigenen */
   .result .krimi-b, .result .top-b{padding:0;background:none;color:inherit;}
   .result small, .result.open small{color:inherit;font:600 0.72rem/1.2 var(--font);}
   .g-video{background:transparent;color:inherit;min-height:28px;}
@@ -251,4 +248,99 @@
     .hero .duel-pl, .hero .duel-pl.win{min-height:290px;} .duel-photo{height:206px;}
     .team-card{padding:14px 12px;} .team-card .tname{font-size:1.15rem;}
   }
+}
+
+/* ================= Verlauf: runde Körper, Farben laufen ineinander =================
+   Zwei Teams bilden immer EINE Fläche: Heim füllt sie ganz, Gast liegt darüber und blendet mit einer Maske ein. */
+:root:root:root[data-look="trikot"]{
+  --r:24px;--ink:#141414;--ink-x:#fff;--pill:rgba(12,12,12,.62);
+
+  /* ---------- Knöpfe, Reiter, Leiste ---------- */
+  .theme-btn, .ms-link, .round-btn, .box-close{border:0;border-radius:99px;background:color-mix(in srgb, currentColor 16%, transparent);}
+  .theme-btn:hover, .ms-link:hover, .round-btn:hover, .box-close:hover{background:color-mix(in srgb, currentColor 28%, transparent);}
+  .bb-menu, .profile-menu{border:0;border-radius:var(--r);box-shadow:0 14px 44px rgba(0,0,0,.32);}
+  .pm-main button{border-radius:14px;}
+  .el-seg{position:relative;padding:0 12px 10px;gap:4px;border-radius:0;}
+  .el-seg button{min-height:44px;border:0;border-radius:99px;}
+  .el-seg button[aria-current="page"]{background:var(--mx, #fff);color:var(--mc, #121212);}
+  .el-seg button[aria-current="page"] .badge{background:var(--mc, #121212);color:var(--mx, #fff);}
+  .mtabs{border-radius:99px;padding:6px;background:var(--panel);box-shadow:0 8px 30px rgba(0,0,0,.26), 0 0 0 1px var(--line);}
+  .mtabs > *{border-radius:99px;}
+  .mtabs button[aria-current="page"]{background:var(--mc, var(--text));color:var(--mx, var(--bg));box-shadow:0 0 0 1px #8884;}
+  .nf-chips button{border:0;border-radius:99px;background:var(--card);}
+  .nf-chips button[aria-pressed="true"]{background:var(--text);color:var(--bg);}
+  .btn-ghost, .btn-accent{border:0;border-radius:99px;background:var(--card-2);color:var(--text);}
+  .box .seg{border:0;border-radius:99px;padding:4px;background:var(--card);}
+  .box .seg button{border-radius:99px;}
+  .feed-tools input{border:0;border-radius:99px;background:var(--card);}
+  .feed-head button{border-radius:99px;}
+
+  /* ---------- Flächen ---------- */
+  .panel, .panel.chart, .team-card, .team-hero, .qline, .brief, .hero .qline, .ts-card, .pl-wrap{border-radius:var(--r);}
+  .panel.chart, .team-card, .team-card[data-act="team"]:hover, .team-hero, .chip, .chip[aria-pressed="true"], .pc-hero{background:linear-gradient(150deg, color-mix(in oklab, var(--ka), #fff 14%), var(--ka) 45%, color-mix(in oklab, var(--ka), #000 26%));box-shadow:none;}
+  .chip{border-radius:16px;}
+  .chip[aria-pressed="true"]{outline-width:2px;outline-offset:2px;}
+  .brief-main, .brief-btn{border-radius:18px;}
+  .form i, .standings-table td.form-c .form i{border-radius:99px;}
+  .standings-table .team-link::before{border-radius:99px;}
+  .cmp-bar, .cmp-bar i, .rn-bar, .rn-bar i{border-radius:99px;}
+  .tiles{gap:0;padding:6px;border-radius:var(--r);background:var(--card);}
+  .tile, .tile.tile-wide{border-radius:20px;background:none;}
+  .tile:hover, .tile.tile-wide:hover, .tile[aria-expanded="true"]{background:var(--card-2);box-shadow:none;}
+  .nf-dot{border-radius:50%;box-shadow:inset 0 0 0 3px var(--kl, var(--ka)), 0 0 0 1px #8884;}
+  .nf-dot .tk-only{width:30px;height:30px;margin:0;}
+  .vposter, .vstage{border-radius:18px;overflow:hidden;}
+  .vplay{border-radius:50%;} .vdur{border-radius:99px;}
+  .pc-hero{border-radius:0 0 var(--r) var(--r);} .pc-team{border-radius:99px;} .pc-stat{border-radius:18px;}
+  .box-top{border-radius:0 0 var(--r) var(--r);}
+
+  /* ---------- Zwei Teams, eine Fläche ---------- */
+  .game, .game.fav, .day-game, .day-game.fav, .score, .duel, .box-score{position:relative;overflow:hidden;isolation:isolate;border-radius:var(--r);}
+  .game::after, .day-game::after, .box-score::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;box-shadow:inset 0 0 0 1px #8884;pointer-events:none;}
+  .side, .day-game .t, .score .team, .box-team, .duel-pl, .hero .duel-pl, .hero .duel-pl.win{background:none;box-shadow:none;}
+  .side, .day-game .t, .score .team, .box-team{position:static;}
+  :is(.side, .day-game .t, .score .team, .box-team) > *{position:relative;z-index:2;}
+  :is(.side, .day-game .t, .score .team, .box-team, .duel-pl)::before{content:"";position:absolute;inset:0;z-index:0;background:var(--ka);pointer-events:none;}
+  :is(.side, .day-game .t, .score .team, .box-team, .duel-pl):last-child::before{-webkit-mask:linear-gradient(90deg, transparent var(--ma, 34%), #000 var(--mb, 66%));mask:linear-gradient(90deg, transparent var(--ma, 34%), #000 var(--mb, 66%));}
+  .g-mid, .game > .result, .game > .result.open, .day-game .mid, .day-game.done .mid, .day-game.live .mid, .box-mid{position:relative;z-index:2;margin-block:7px;border-radius:20px;background:var(--pill);color:#fff;}
+  .day-game .mid{padding-inline:12px;}
+  .g-mid .result, .g-mid .result.open{margin:0;background:none;}
+  .side{padding-inline:14px;}
+  .side:focus-visible, .box-team:focus-visible, .g-video:focus-visible{outline-offset:-4px;}
+  .box-team:hover{filter:none;} .box-team:hover b{text-decoration:underline;}
+
+  /* Spiel des Tages: Resultat und Spieler sind ein Bild, unten läuft es ins Dunkle aus */
+  .score{border-radius:var(--r) var(--r) 0 0;}
+  .duel{border-radius:0 0 var(--r) var(--r);background:#141414;}
+  .hero .duel-pl, .hero .duel-pl.win{position:relative;overflow:visible;}
+  .duel-pl:first-child::before{right:-100%;} .duel-pl:last-child::before{left:-100%;} .duel .duel-pl::before{bottom:24px;}
+  .duel-photo{z-index:1;bottom:44px;height:190px;}
+  .duel-pl::after{z-index:1;height:150px;background:linear-gradient(transparent, #141414 62%);}
+  .duel-pl > *:not(.duel-photo){z-index:2;color:#fff;}
+  .hero .qline{margin-top:10px;}
+
+  /* Live: Heim oben, Gast unten, Übergang von oben nach unten */
+  .live-hero{overflow:hidden;isolation:isolate;border-radius:var(--r);}
+  .flap-row{position:relative;box-shadow:none;}
+  .flap-row > *{position:relative;z-index:2;}
+  .flap-row + .flap-row{background:none;}
+  .flap-row + .flap-row::before{content:"";position:absolute;inset:-26px 0 0;z-index:1;background:var(--ka);-webkit-mask:linear-gradient(transparent, #000 52px);mask:linear-gradient(transparent, #000 52px);}
+  .live-hero .flap-bar{position:relative;z-index:2;}
+
+  @media (max-width:820px){
+    /* Kopf läuft in die Seite aus */
+    .el-seg::after{content:"";position:absolute;inset:100% 0 auto;height:70px;pointer-events:none;background:linear-gradient(var(--mc, #121212), color-mix(in srgb, var(--mc, #121212) 40%, transparent) 34%, transparent);}
+    .col{position:relative;background:none;}
+    .col-center, .col-left, .col-right{padding-top:56px;}
+    .game, .game.fav{grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr);}
+    .side{padding-inline:12px;}
+  }
+  @media (max-width:365px){ .side{padding-inline:8px;} .game, .game.fav{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);} }
+  /* Schmale Handys: lange Teamnamen im Spielbericht brauchen Platz neben dem Resultat */
+  @media (max-width:420px){
+    .box-score, .box.split .box-score{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);}
+    .box-team{padding:14px 6px;} .box-team b{font-size:1.1rem;} .box-mid{padding-inline:6px;} .box-mid .num{font-size:2.3rem;}
+  }
+  @media (min-width:821px){ .duel-photo{height:240px;} }
+  @media (min-width:821px) and (max-width:1099px){ .brand-area{border-radius:0 0 var(--r) var(--r);} }
 }

@@ -113,8 +113,12 @@
 @media (max-width:1399px){ :root:root .app:not([data-tab="teams"]) .teams{grid-template-columns:minmax(0,1fr);gap:10px;} }
 /* EuroLeague in der Trikot-Ansicht: Kopf in der Farbe des Hauptteams */
 :root[data-look="trikot"] .lt-el{
-  .app{border-radius:0;}
   .lt-head{padding-bottom:0;background:var(--mc, #121212);color:var(--mx, #fff);}
+  /* Kopf läuft in die Seite aus; die Spalten liegen darüber */
+  .app > .lt-head{margin-bottom:36px;}
+  .lt-head::after{content:"";position:absolute;inset:100% 0 auto;height:150px;pointer-events:none;background:linear-gradient(var(--mc, #121212), color-mix(in srgb, var(--mc, #121212) 45%, transparent) 35%, color-mix(in srgb, var(--mc, #121212) 12%, transparent) 70%, transparent);}
+  .app .col{position:relative;}
+  .lt-areas a{border-radius:99px;}
   .lt-areas a, .lt-r2 a, .lt-r2 button{color:inherit;}
   .lt-areas a:hover{background:color-mix(in srgb, currentColor 16%, transparent);}
   .lt-areas a[aria-current]{background:var(--mx, #fff);color:var(--mc, #121212);}
