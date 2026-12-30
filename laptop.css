@@ -1,0 +1,126 @@
+/* Laptop (ab 1100 px): gleicher Aufbau auf allen Seiten. Breite 1440 px, Kopf quer (kopf.js), drei Spalten:
+   eigene Teams/Ligen | Spiele | Tabelle, Torschützen, News. Darunter (Handy, Tablet) gilt nur die erste Regel.
+   Als letzte Datei geladen; «:root:root» hebt die Regeln auf die Stufe von trikot.css. */
+.lt-only{display:none;}
+@media (min-width:1100px){
+:root:root{
+  --lt-l:clamp(244px, 18.75vw, 270px);--lt-r:clamp(290px, 24.3vw, 350px);--lt-gap:20px;--lt-pad:22px;--lt-acc:var(--blue);
+  body{padding:28px 16px;background:var(--frame);}
+  body::before{background:var(--frame);}
+  .mtabs, .fb-tabs, .ms-tabs{display:none;}
+  .toast{bottom:24px;}
+  .app, .fb, .rg, .ms{max-width:1440px;min-height:calc(100vh - 56px);margin:0 auto;padding:0;background:var(--bg);border-radius:26px;overflow:clip;}
+  .rg, .ms, .fb{box-shadow:0 30px 60px rgba(38,39,70,0.22);}
+
+  /* ---------- Kopf ---------- */
+  .lt-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:14px var(--lt-pad) 0;background:var(--panel);}
+  .lt-head > .brand, .lt-head > .fb-brand, .lt-head > .fb-nav, .lt-head > .rg-views, .lt-head > .ms-link, .el-seg, .fb-seg-top{display:none;}
+  h1.lt-only{display:block;}
+  .lt-areas{display:flex;align-items:center;gap:8px;grid-area:1 / 1;}
+  .lt-logo{margin-right:16px;font-size:1.15rem;font-weight:700;letter-spacing:-0.01em;white-space:nowrap;}
+  .lt-areas a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;color:var(--dim);font-weight:600;text-decoration:none;}
+  .lt-areas a:hover{color:var(--text);background:var(--card);}
+  .lt-areas a[aria-current]{background:var(--lt-acc);color:var(--on-color);}
+  .lt-head .theme-btn{display:grid;position:static;order:0;width:44px;height:44px;}
+  .lt-head .search-btn{grid-area:1 / 2;}
+  .lt-head #themeBtn{grid-area:1 / 3;}
+  .lt-head #profileBtn{grid-area:1 / 4;background:var(--lt-acc);}
+  .lt-head .profile-menu{top:66px;right:var(--lt-pad);}
+  .lt-r2{grid-area:2 / 1 / auto / -1;display:flex;align-items:center;gap:22px;}
+  .lt-comps, .lt-views{display:flex;gap:22px;}
+  .lt-comps + .lt-views{padding-left:22px;box-shadow:inset 1px 0 0 var(--line);}
+  .lt-r2 a, .lt-r2 button{display:flex;align-items:center;min-height:46px;padding:3px 0 0;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--dim);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;}
+  .lt-r2 a:hover, .lt-r2 button:hover{color:var(--text);}
+  .lt-r2 [aria-current="page"]{color:var(--text);border-bottom-color:var(--lt-acc);}
+
+  /* ---------- EuroLeague ---------- */
+  .app{display:grid;grid-template-columns:var(--lt-l) minmax(0,1fr) var(--lt-r);grid-template-rows:auto 1fr;gap:var(--lt-gap);padding:0 var(--lt-pad) 30px;}
+  .app > .lt-head{grid-area:1 / 1 / auto / -1;margin:0 calc(-1 * var(--lt-pad));}
+  .app .col{padding:0;background:none;border:0;}
+  .app .col-left{grid-area:2 / 1;}
+  .app .col-center{grid-area:2 / 2;}
+  .app .col-right{grid-area:2 / 3;align-self:start;background:var(--panel);border-radius:20px;overflow:hidden;}
+  /* News: Meldungen gross, Teams bleiben links; Teams: Teamkarten gross, News bleiben rechts */
+  .app[data-tab="news"] .col-center, .app[data-tab="teams"] .col-center{display:none;}
+  .app[data-tab="news"] .col-right{grid-column:2 / -1;}
+  .app[data-tab="teams"] .col-left{grid-column:1 / 3;display:grid;grid-template-columns:repeat(2, minmax(0,1fr));grid-template-rows:auto auto auto 1fr;align-content:start;}
+  .app[data-tab="teams"] .col-left > .chart{grid-row:1 / 3;}
+  .app[data-tab="teams"] .col-left > :is(.sec-head, .teams){grid-column:1 / -1;align-self:start;}
+  .app[data-tab="teams"] .teams{grid-template-columns:repeat(auto-fill, minmax(200px,1fr));}
+
+  /* ---------- Fussball ---------- */
+  body.lt-fb{--lt-acc:#1F7A45;}
+  .fb{display:grid;grid-template-columns:var(--lt-l) minmax(0,1fr) var(--lt-r);grid-template-rows:auto auto 1fr auto;column-gap:var(--lt-gap);padding:0 var(--lt-pad);}
+  .fb > .lt-head{grid-area:1 / 1 / auto / -1;margin:0 calc(-1 * var(--lt-pad)) var(--lt-gap);}
+  .fb-dash{display:contents;}
+  .fb-days{position:relative;grid-area:2 / 2;padding:0 0 10px;margin-bottom:6px;border:0;}
+  .fb-list{grid-area:3 / 2;padding:0;}
+  #fbSideL{grid-area:2 / 1 / span 2;}
+  #fbSideR{grid-area:2 / 3 / span 2;}
+  .fb-foot{grid-area:4 / 1 / auto / -1;padding:20px 0;}
+
+  /* ---------- Mein Sport ---------- */
+  .ms-top{gap:8px;}
+  .ms-top > div{grid-area:2 / 1;display:flex;align-items:center;min-height:46px;}
+  .ms-top > div h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .ms-top small{font-size:0.94rem;}
+  .ms-pill{grid-area:2 / 2 / auto / -1;justify-self:end;}
+  .ms-top .icon{width:19px;height:19px;}
+
+  /* ---------- Drei Spalten auf Mein Sport, SB League und 2. Liga ---------- */
+  .ms-main.lt3, .rg-main.lt3{display:grid;grid-template-columns:var(--lt-l) minmax(0,1fr) var(--lt-r);gap:var(--lt-gap);align-items:start;max-width:none;padding:var(--lt-gap) var(--lt-pad) 30px;}
+  .lt-mid, .lt-side{display:flex;flex-direction:column;gap:16px;min-width:0;}
+  .lt-side, .fb-side{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;}
+  .lt-side > *{flex:none;}
+  .lt-c{padding:14px 16px;border-radius:18px;background:var(--card);min-height:0;gap:4px;}
+  .lt-c h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 6px;font-size:1rem;font-weight:600;}
+  .lt-c h2 small{font-size:0.8rem;font-weight:500;color:var(--dim);}
+  .lt-c .rg-src{margin-top:8px;}
+  .lt-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:0.9rem;text-align:left;text-decoration:none;}
+  h2 + .lt-row{border-top:0;}
+  button.lt-row{cursor:pointer;} button.lt-row:hover, a.lt-row:hover{background:var(--card-2);}
+  .lt-row > span:not(.logo, .num){flex:1;min-width:0;}
+  .lt-row b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lt-row.news b{white-space:normal;line-height:1.35;}
+  .lt-row small{display:block;font-size:0.8rem;color:var(--dim);}
+  .lt-row .num{flex:none;font-weight:600;}
+  .lt-row .rk{min-width:1.4em;color:var(--dim);}
+  .lt-row .st{flex:none;color:var(--faint);} .lt-row[aria-pressed="true"] .st{color:var(--gold);}
+  .lt-row.mine{margin-inline:-8px;padding-inline:8px;width:calc(100% + 16px);border-radius:10px;background:color-mix(in srgb, var(--gold) 14%, transparent);}
+  .rg-days{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;}
+  .rg-days button{flex:1 0 80px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px;padding:7px 6px;border:0;border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-size:0.9rem;font-weight:600;cursor:pointer;}
+  .rg-days small{font-size:0.8rem;font-weight:500;color:var(--dim);}
+  .rg-days button:hover{background:var(--card-2);}
+  .rg-days [aria-pressed="true"]{background:var(--text);color:var(--bg);} .rg-days [aria-pressed="true"] small{color:inherit;}
+
+  /* Mein Sport: Teams links untereinander statt als Wappen-Leiste */
+  .lt-side .ms-hrow{margin:0 0 6px;} .lt-side .ms-h{margin:0;font-size:1rem;color:var(--text);}
+  .lt-side .ms-teams{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;margin:0;padding:0;overflow:visible;}
+  .lt-side .ms-av{flex:none;border-top:1px solid var(--line);} .lt-side .ms-av:first-child{border-top:0;}
+  .lt-side .ms-av a{flex-direction:row;gap:10px;min-height:52px;padding:6px 3px;text-align:left;border-radius:10px;}
+  .lt-side .ms-av a:hover{background:var(--card-2);}
+  .lt-side .ms-ring{flex:none;width:34px;height:34px;background:var(--bg);box-shadow:0 0 0 2px var(--c);}
+  .lt-side .ms-ring .ms-logo.lg{width:23px;height:23px;} .lt-side .ms-ring .ms-logo.ab.lg{width:32px;height:32px;}
+  .lt-side .ms-av b{flex:1;font-size:0.9rem;line-height:1.3;} .lt-side .ms-av em{flex:none;font-size:0.82rem;}
+  .lt-side .ms-av:has(.ms-x) a{padding-right:38px;} .lt-side .ms-x{top:12px;right:2px;width:30px;height:30px;}
+  .lt-side .ms-add{flex:none;flex-direction:row;gap:12px;min-height:48px;padding:6px 3px;border-top:1px solid var(--line);font-size:0.88rem;}
+  .lt-side .ms-add span{width:34px;height:34px;font-size:1.1rem;}
+  .lt-side .msx-w{padding:14px 16px;border-radius:18px;} .lt-side .msx-wt{font-size:1rem;color:var(--text);}
+  .lt3 .msx-grid{grid-template-columns:repeat(auto-fill, minmax(150px,1fr));}
+  .lt3 .msx-w.wide{grid-column:1 / -1;}
+}
+/* Schmalere Laptops: Teamkarten der EuroLeague untereinander, sonst haben lange Namen keinen Platz */
+@media (max-width:1399px){ :root:root .app:not([data-tab="teams"]) .teams{grid-template-columns:minmax(0,1fr);gap:10px;} }
+/* EuroLeague in der Trikot-Ansicht: Kopf in der Farbe des Hauptteams */
+:root[data-look="trikot"] .lt-el{
+  .app{border-radius:0;}
+  .lt-head{padding-bottom:0;background:var(--mc, #121212);color:var(--mx, #fff);}
+  .lt-areas a, .lt-r2 a, .lt-r2 button{color:inherit;}
+  .lt-areas a:hover{background:color-mix(in srgb, currentColor 16%, transparent);}
+  .lt-areas a[aria-current]{background:var(--mx, #fff);color:var(--mc, #121212);}
+  .lt-head #profileBtn{background:var(--mx, #fff);color:var(--mc, #121212);}
+  .lt-r2 [aria-current="page"]{border-bottom-color:currentColor;font-weight:800;}
+  .lt-comps + .lt-views{box-shadow:inset 1px 0 0 color-mix(in srgb, currentColor 45%, transparent);}
+  .col-right{background:none;}
+}
+}

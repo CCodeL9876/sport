@@ -22,6 +22,8 @@ const dayName = (key) => {
   return new Intl.DateTimeFormat('de-CH', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(`${key}T12:00:00Z`));
 };
 
+const WIDE = matchMedia('(min-width:1100px)'); // Laptop: drei Spalten (laptop.css)
+let dayPick = ''; // Laptop: gewählter Tag in der Tagesleiste
 let data = null, error = '', view = 'spiele', onlyMine = true, timer = 0;
 const lastFlaps = new Map();
 let favs = (() => { try { const v = JSON.parse(localStorage.getItem(FAV_KEY) || 'null'); return Array.isArray(v) ? v.map(String) : CH_DEFAULT; } catch { return CH_DEFAULT; } })();
@@ -121,9 +123,13 @@ function gamesView() {
       <button type="button" data-mine="0" aria-pressed="${!onlyMine}">Alle Spiele</button></div>`);
   }
   if (onlyMine && favTeam) games = games.filter((g) => isFav(g.h) || isFav(g.a));
+  if (WIDE.matches) {
+    parts.push(dayStrip(games));
+    if (dayPick) games = games.filter((g) => g.utc && dayKey(new Date(g.utc)) === dayPick);
+  }
   const lives = games.filter((g) => g.st === 'live');
   if (lives.length) parts.push(`<div class="hero-scroll${lives.length > 1 ? ' multi' : ''}" aria-label="Live-Spiele">${lives.map(liveCard).join('')}</div>`);
-  parts.push(tilesHtml());
+  if (!WIDE.matches) parts.push(tilesHtml()); // am Laptop stehen Tabelle und Bestenliste rechts
   const today = dayKey(new Date());
   const upcoming = games.filter((g) => g.st !== 'ft' && g.st !== 'open' && (!g.utc || dayKey(new Date(g.utc)) >= today));
   const past = games.filter((g) => !upcoming.includes(g) && g.st !== 'live').reverse();
@@ -200,10 +206,47 @@ function tilesHtml() {
     ${openTile.table ? `<div class="rg-tilebox" id="rgTile-table">${tableView()}</div>` : ''}${openTile.leaders && IS_SBL ? `<div class="rg-tilebox" id="rgTile-leaders">${leadersView()}</div>` : ''}`;
 }
 
+// ---------- Laptop: Tagesleiste und Seitenspalten ----------
+const wdShort = (key) => { const n = dayName(key); return /^(Heute|Morgen|Gestern)$/.test(n) ? n : new Intl.DateTimeFormat('de-CH', { timeZone: tz, weekday: 'short' }).format(new Date(`${key}T12:00:00Z`)); };
+function dayStrip(games) {
+  const keys = [...new Set(games.filter((g) => g.utc && g.st !== 'open').map((g) => dayKey(new Date(g.utc))))].sort();
+  if (!keys.includes(dayPick)) dayPick = '';
+  if (keys.length < 2) return '';
+  const today = dayKey(new Date()), at = keys.findIndex((k) => k >= today), i = at < 0 ? keys.length : at;
+  const from = Math.max(0, Math.min(i - 2, keys.length - 7));
+  return `<div class="rg-days" role="group" aria-label="Spieltag wählen">${keys.slice(from, from + 7).map((k) => `<button type="button" data-day="${k}" aria-pressed="${k === dayPick}"><small>${esc(wdShort(k))}</small>${esc(new Intl.DateTimeFormat('de-CH', { timeZone: tz, day: 'numeric', month: 'short' }).format(new Date(`${k}T12:00:00Z`)))}</button>`).join('')}</div>`;
+}
+function sideTeams() {
+  const now = Date.now(), short = (g) => `${wdShort(dayKey(new Date(g.utc)))} ${new Intl.DateTimeFormat('de-CH', { timeZone: tz, day: 'numeric', month: 'numeric' }).format(new Date(g.utc))}`;
+  const mine = data.table.filter((r) => isFav(r.t)).map((r) => {
+    const next = data.games.filter((g) => g.st === 'pre' && g.utc && Date.parse(g.utc) > now && (g.h.c === r.t.c || g.a.c === r.t.c)).sort((a, b) => a.utc.localeCompare(b.utc))[0];
+    const home = next?.h.c === r.t.c;
+    return `<div class="lt-row">${crest(r.t)}<span><b>${esc(teamName(r.t))}</b><small>Platz ${esc(r.rank)}${next ? ` · ${esc(short(next))} ${home ? 'gegen' : 'bei'} ${esc(teamName(home ? next.a : next.h))}` : ''}</small></span><span class="num">${r.w}–${r.l}</span></div>`;
+  }).join('');
+  const all = data.table.map((r) => r.t).sort((a, b) => teamName(a).localeCompare(teamName(b), 'de')).map((t) => `<button type="button" class="lt-row" data-fav="${esc(favKey(t))}" aria-pressed="${isFav(t)}">${crest(t)}<span><b>${esc(teamName(t))}</b></span><i class="st" aria-hidden="true">${isFav(t) ? '★' : '☆'}</i></button>`).join('');
+  return (mine ? `<section class="lt-c"><h2>Deine Teams</h2>${mine}</section>` : '')
+    + (all ? `<section class="lt-c"><h2>Teams</h2>${all}<p class="rg-src">Mit dem Stern wählst du deine Teams.</p></section>` : '');
+}
+function sideTable() {
+  if (view === 'tabelle' || !data.table.length) return '';
+  const hasPts = data.table.every((r) => r.pts != null);
+  return `<section class="lt-c"><h2>Tabelle<small>${hasPts ? 'Punkte' : 'Siege–Niederlagen'}</small></h2>${data.table.map((r) => `<div class="lt-row${isFav(r.t) ? ' mine' : ''}"><span class="num rk">${esc(r.rank)}.</span>${crest(r.t)}<span><b>${esc(teamName(r.t))}</b></span><span class="num">${hasPts ? esc(r.pts) : `${r.w}–${r.l}`}</span></div>`).join('')}</section>`;
+}
+function sideLeaders() {
+  const c = IS_SBL && view !== 'spieler' && leaders?.cats?.find((x) => x.id === 'POINTS');
+  if (!c) return '';
+  return `<section class="lt-c"><h2>Beste Werfer<small>Punkte pro Spiel</small></h2>${c.rows.slice(0, 5).map((r) => `<div class="lt-row${isFav(r.t) ? ' mine' : ''}"><span class="num rk">${esc(r.rank)}.</span><span><b>${esc(r.n)}</b><small>${esc(teamName(r.t))}</small></span><span class="num">${esc(r.avg)}</span></div>`).join('')}</section>`;
+}
+
 function render() {
   const main = $('#rgMain');
   const keep = main.querySelector('.hero-scroll')?.scrollLeft || 0;
-  main.innerHTML = view === 'tabelle' ? tableView() : view === 'spieler' && IS_SBL ? leadersView() : gamesView();
+  const tops = [...main.querySelectorAll('.lt-side')].map((n) => n.scrollTop);
+  const html = view === 'tabelle' ? tableView() : view === 'spieler' && IS_SBL ? leadersView() : gamesView();
+  const wide = WIDE.matches && !!data;
+  main.classList.toggle('lt3', wide);
+  main.innerHTML = wide ? `<aside class="lt-side" aria-label="Teams">${sideTeams()}</aside><div class="lt-mid">${html}</div><aside class="lt-side" aria-label="Tabelle und Bestenliste">${sideTable()}${sideLeaders()}</aside>` : html;
+  main.querySelectorAll('.lt-side').forEach((n, i) => { n.scrollTop = tops[i] || 0; });
   const hs = main.querySelector('.hero-scroll'); if (hs) hs.scrollLeft = keep;
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false'));
 }
@@ -274,15 +317,16 @@ function gameHtml(g) {
 // Leiste unten: «Basketball» ist der aktuelle Bereich, Antippen scrollt nach oben
 document.addEventListener('click', (e) => { if (e.target.closest('[data-act="page-top"]')) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-game],[data-view],[data-mine],[data-fav],[data-close],[data-boxtab],[data-cat],[data-tile]');
+  const t = e.target.closest('[data-game],[data-view],[data-mine],[data-fav],[data-close],[data-boxtab],[data-cat],[data-tile],[data-day]');
   if (!t) { if (e.target === dlg) dlg.close(); return; }
   if (t.dataset.close !== undefined) { dlg.close(); return; }
   if (t.dataset.boxtab) { boxTab = t.dataset.boxtab; refreshGame(); return; }
   if (t.dataset.game) { if (IS_SBL) openGame(Number(t.dataset.game)); return; }
   if (t.dataset.view) { view = t.dataset.view; render(); window.scrollTo({ top: 0 }); return; }
   if (t.dataset.tile) { const k = t.dataset.tile; openTile[k] = !openTile[k]; render(); if (openTile[k]) $(`#rgTile-${k}`)?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
+  if (t.dataset.day) { dayPick = dayPick === t.dataset.day ? '' : t.dataset.day; render(); return; }
   if (t.dataset.cat) { cat = t.dataset.cat; render(); return; }
-  if (t.dataset.mine) { onlyMine = t.dataset.mine === '1'; render(); return; }
+  if (t.dataset.mine) { onlyMine = t.dataset.mine === '1'; dayPick = ''; render(); return; }
   if (t.dataset.fav !== undefined) {
     const k = t.dataset.fav;
     favs = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k].slice(-20);
@@ -297,6 +341,7 @@ document.addEventListener('keydown', (e) => {
 });
 dlg.addEventListener('close', () => { openId = 0; clearTimeout(boxTimer); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+WIDE.addEventListener('change', () => { if (data) render(); });
 // ---------- Kopf wie auf der EuroLeague-Seite: Hell/Dunkel, Profil-Kürzel ----------
 const ICON = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>' };
 const currentTheme = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');

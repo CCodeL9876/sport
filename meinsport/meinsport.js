@@ -21,6 +21,8 @@ try { sessionStorage.setItem('el-started', '1'); } catch { /* privates Fenster *
 const leaving = !store.get('el-profile-name', '');
 if (leaving) { try { sessionStorage.setItem('el-next', location.pathname); } catch { /* privates Fenster */ } location.replace('basketball/euroleague/'); }
 
+const WIDE = matchMedia('(min-width:1100px)'); // Laptop: drei Spalten
+WIDE.addEventListener('change', () => { if (el || fb) render(); loadNews(); });
 let elFav = readList('el-fav-teams'), fbFav = readList('el-fb-fav2');
 let el = null, fb = null, elFailed = false, fbFailed = false;
 // Schweizer Basketball (SB League, BVN 2. Liga Herren): Spiele aus der Funktion „basket“, Teams als „sbl:MON“ bzw. „h2l:h2l-bc-arlesheim-2“.
@@ -496,9 +498,10 @@ function render() {
     wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Heute sonst</span></span><div class="msx-rows">${(show.today ? others : others.slice(0, TODAY_MAX)).map(row).join('')}</div>
       ${others.length > TODAY_MAX ? `<button type="button" class="ms-more" data-act="more-today">${show.today ? 'Weniger zeigen' : `Alle ${others.length} Spiele`}</button>` : ''}</div>`);
   }
+  const wideOf = (n) => wide.filter((h) => h.startsWith(`<div class="msx-w wide"><span class="msx-wt"><span>${n}`)).join('');
   // Ungerade Zahl kleiner Kacheln: die letzte füllt die Zeile
   if (small.length % 2) small[small.length - 1] = small[small.length - 1].replace('class="msx-w', 'class="msx-w fill');
-  const gridHtml = small.length || wide.length ? `<div class="msx-grid">${small.join('')}${wide.join('')}</div>` : '';
+  const gridHtml = small.length || wide.length ? `<div class="msx-grid">${small.join('')}${WIDE.matches ? wideOf('Heute sonst') : wide.join('')}</div>` : '';
 
   const cards = teamCards(list);
   const teamsHtml = `<div class="ms-hrow"><h2 class="ms-h">Deine Teams</h2>${cards ? `<button type="button" class="ms-edit" data-act="edit-teams" aria-pressed="${editTeams}">${editTeams ? 'Fertig' : 'Bearbeiten'}</button>` : ''}</div>
@@ -510,10 +513,24 @@ function render() {
   const main = $('#msMain');
   const keep = [...main.querySelectorAll('[data-keep]')].map((n) => [n.dataset.keep, n.scrollLeft]);
   main.classList.add('msx');
-  main.innerHTML = `<div class="ms-col">${note}${heroHtml}${gridHtml}${teamsHtml}</div>`;
+  const tops = [...main.querySelectorAll('.lt-side')].map((n) => n.scrollTop);
+  main.classList.toggle('lt3', WIDE.matches);
+  // Laptop: Teams links, Spiele in der Mitte, Tabellen, Live-Feed und News rechts (laptop.css)
+  main.innerHTML = WIDE.matches
+    ? `<aside class="lt-side" aria-label="Deine Teams"><section class="lt-c">${teamsHtml}</section></aside><div class="lt-mid">${note}${heroHtml}${gridHtml}</div><aside class="lt-side" aria-label="Tabellen und News">${wideOf('Deine Tabellen')}${wideOf('Live-Feed')}${newsHtml()}</aside>`
+    : `<div class="ms-col">${note}${heroHtml}${gridHtml}${teamsHtml}</div>`;
+  main.querySelectorAll('.lt-side').forEach((n, i) => { n.scrollTop = tops[i] || 0; });
   for (const [k, x] of keep) { const n = main.querySelector(`[data-keep="${k}"]`); if (n) n.scrollLeft = x; }
   syncDots();
 }
+// News der EuroLeague (news.json), nur am Laptop in der rechten Spalte
+let news = null;
+async function loadNews() {
+  if (!WIDE.matches || news) return;
+  try { const d = await (await fetch('news.json', { cache: 'no-cache' })).json(); news = Array.isArray(d.items) ? d.items : []; } catch { return; }
+  if (el || fb) render();
+}
+const newsHtml = () => (news?.length ? `<section class="lt-c"><h2>News<small>EuroLeague</small></h2>${news.slice(0, 5).map((n, i) => `<a class="lt-row news" href="basketball/euroleague/?news=${i}"><span><b>${esc(n.title)}</b><small>${esc(n.tag)}</small></span></a>`).join('')}</section>` : '');
 // Punkte unter dem Plakat: zeigen, welches Spiel gerade sichtbar ist
 function syncDots() {
   const box = document.querySelector('.msx-heroes'), dots = document.querySelectorAll('.msx-dots i');
@@ -680,11 +697,19 @@ function openMe() {
 function toggleTheme() {
   const r = document.documentElement, cur = r.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   const next = cur === 'dark' ? 'light' : 'dark';
-  r.dataset.theme = next; store.set('el-theme', next);
+  r.dataset.theme = next; store.set('el-theme', next); themeIcon();
 }
+// Knopf im Kopf am Laptop: Sonne im Dunkelmodus, Mond im hellen (wie in den Bereichen)
+function themeIcon() {
+  const b = $('#themeBtn'); if (!b) return;
+  const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
+  b.querySelector('path').setAttribute('d', dark ? 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4' : 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z');
+  b.setAttribute('aria-label', dark ? 'Hellen Modus einschalten' : 'Dunklen Modus einschalten');
+}
+themeIcon();
 document.addEventListener('click', (e) => {
   // «Heute» auf «Heute»: die Seite nicht neu laden (die Leiste würde dabei springen), nur nach oben und frische Daten holen
-  if (e.target.closest?.('.ms-tabs a[aria-current="page"]')) {
+  if (e.target.closest?.('.ms-tabs a[aria-current="page"], .lt-areas a[aria-current="page"]')) {
     e.preventDefault();
     scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     refresh();
@@ -769,4 +794,8 @@ if (!leaving) {
   setupPullToRefresh();
   syncProfile();
   refresh();
+  loadNews();
 }
+// Profil-Kürzel im Kopf am Laptop (kopf.js)
+const initials = store.get('el-profile-name', '').trim().split(/\s+/).filter(Boolean);
+if ($('#profileBtn')) $('#profileBtn').textContent = (initials.length > 1 ? initials[0][0] + initials[1][0] : (initials[0] || '?').slice(0, 2)).toUpperCase();

@@ -50,6 +50,8 @@
 
   .today-head h2, .sec-head h2, .stats-head h2.rn-top, .hero-info h2, .box h3, .feed-head, .pc-body h3{color:var(--text);font-weight:800;font-size:1.2rem;letter-spacing:0;}
   .feed-head{border-bottom:0;}
+  /* Vorlesen: im Dunkeln ist die Fläche weiss, darum Schrift und Knöpfe in der Gegenfarbe */
+  .brief, .brief-main, .brief-btn{color:var(--on-color);} .brief-main, .brief-btn{background:color-mix(in srgb, currentColor 18%, transparent);}
 
   /* ---------- Trikotflächen ---------- */
   .side, .day-game .t, .flap-row, .score .team, .duel-pl, .team-card, .panel.chart, .box-team, .team-hero, .pc-hero, .tp-av{background:var(--ka);color:var(--kb);box-shadow:inset 0 0 0 1px #8884;}

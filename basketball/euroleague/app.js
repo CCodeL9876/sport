@@ -350,7 +350,7 @@ let welcomeOpen = false;
 function maybeWelcome() {
   try {
     if (localStorage.getItem(WELCOME_OFF) === '1' || sessionStorage.getItem('el-welcome-seen')) return;
-    if (params.has('game') || params.has('team') || params.has('fav')) return; // aus «Mein Sport» direkt zu etwas: nicht dazwischenfunken
+    if (params.has('game') || params.has('team') || params.has('fav') || params.has('news')) return; // aus «Mein Sport» direkt zu etwas: nicht dazwischenfunken
     sessionStorage.setItem('el-welcome-seen', '1');
   } catch { return; }
   setTimeout(() => { if (!favEdit && !document.querySelector('.fb-sheet-wrap')) openWelcome(); }, 700);
@@ -1148,7 +1148,7 @@ function render() {
 function setTab(t, scroll = true) {
   tab = t;
   $('#app').dataset.tab = t;
-  document.querySelectorAll('.el-seg [data-tab]').forEach((b) => { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('.el-seg [data-tab], .lt-views [data-tab]').forEach((b) => { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   store.set('el-tab', t);
   if (t === 'news' && news) newsBadgeAck(); else newsBadge();
   if (scroll) window.scrollTo(0, 0);
@@ -1157,7 +1157,7 @@ function setTab(t, scroll = true) {
 function showNews(i) {
   feedState.q = ''; feedState.cat = ''; $('#newsSearch').value = '';
   renderFeed();
-  setTab('news', false);
+  if (!SPLIT_MQ.matches || tab === 'news') setTab('news', false); // am Laptop stehen die News ohnehin rechts
   const card = document.getElementById(`news-${i}`);
   if (!card) return;
   card.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' });
@@ -2334,9 +2334,9 @@ async function refresh({ withNews = false } = {}) {
 document.addEventListener('click', (e) => {
   if (profileMenuOpen && !e.target.closest('#profileMenu, #profileBtn, [data-act="profile-menu"]')) { profileMenuOpen = false; renderProfileMenu(); }
   if (e.target.closest('a.el-tv')) return; // EuroLeague TV öffnen, nicht den Spielbericht
-  const t = e.target.closest('[data-act], [data-team], .el-seg [data-tab]');
+  const t = e.target.closest('[data-act], [data-team], .el-seg [data-tab], .lt-views [data-tab]');
   if (!t) return;
-  if (t.matches('.el-seg [data-tab]')) return setTab(t.dataset.tab);
+  if (t.matches('.el-seg [data-tab], .lt-views [data-tab]')) return setTab(t.dataset.tab);
   if (t.dataset.team) { sel = t.dataset.team; store.set('el-team', sel); return render(); }
   const act = t.dataset.act;
   if (act === 'toggle-table') {
@@ -2659,7 +2659,7 @@ function setupPullToRefresh() {
 }
 
 function boot() {
-  setTab(tab, false);
+  setTab(SPLIT_MQ.matches ? 'spiel' : tab, false); // Laptop: immer mit den Spielen beginnen
   setupPullToRefresh();
   refresh({ withNews: true }).then(openFromLink).then(() => loadPlayers()).then(render);
   // Willkommens-Hinweis (ersetzt den früheren Wisch-Toast)
@@ -2672,7 +2672,8 @@ function openFromLink() {
   if (game && data?.games?.some((g) => g.code === game)) openBox(game);
   else if (team && data?.teams?.[team]) openTeam(team);
   else if (params.get('fav') === '1') { favEdit = true; renderFavSheet(); }
-  if (game || team || params.has('fav')) history.replaceState(null, '', location.pathname);
+  else if (params.has('news') && news?.items?.[Number(params.get('news'))]) showNews(Number(params.get('news')));
+  if (game || team || params.has('fav') || params.has('news')) history.replaceState(null, '', location.pathname);
 }
 
 // Teamdaten (für die Logos in der Favoriten-Auswahl) schon vor der Anmeldung laden, unabhängig vom Profilstatus.
