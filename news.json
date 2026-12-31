@@ -1,7 +1,52 @@
 {
-  "issue": 91,
-  "updated": "30. Dezember 2026 · 15:22 Uhr (CH)",
+  "issue": 92,
+  "updated": "31. Dezember 2026 · 07:15 Uhr (CH)",
   "items": [
+    {
+      "tag": "Gerücht · Barcelona",
+      "title": "Sekulics Zukunft wird am Donnerstag entschieden",
+      "text": "Nach dem 75:101 bei Anadolu Efes soll an einem Krisentreffen am Donnerstag über die Zukunft von Trainer Aleksander Sekulic entschieden werden, berichtet Eurohoops unter Berufung auf SPORT. Ein Trainerwechsel gilt derzeit als wahrscheinlichstes Szenario. Mit Paolo Galbiati hat Barcelona laut Bericht noch keinen Kontakt aufgenommen.",
+      "time": "30.12.2026 · 23:24",
+      "source": "Eurohoops",
+      "url": "https://www.eurohoops.net/en/euroleague/2057837/sekulics-future-will-be-decided-in-the-coming-hours/",
+      "firstShown": "31.12.2026"
+    },
+    {
+      "tag": "Resultat · Olimpia Milano",
+      "title": "Milano gewinnt das Derby in Bologna 100:84",
+      "text": "Olimpia Milano hat bei Virtus Bologna 100:84 gewonnen und als erstes Team in der neuen Unipol Hall gesiegt. Mit neun Siegen in Serie egalisiert Milano den Klubrekord in der EuroLeague. Bester Werfer war RJ Cole mit 19 Punkten, Devon Hall kam auf 18 Punkte und 8 Assists; bei Virtus erzielte Marcus Carr 19 Punkte.",
+      "time": "30.12.2026 · 22:47",
+      "source": "Sportando",
+      "url": "https://sportando.basketball/en/olimpia-milano-cruise-past-virtus-bologna-to-extend-record-winning-streak-to-nine-games/",
+      "firstShown": "31.12.2026"
+    },
+    {
+      "tag": "Stimme · Hapoel Tel Aviv",
+      "title": "Yannay erklärt Satoranskys Abgang und stützt Scariolo",
+      "text": "Hapoel-Präsident Ofer Yannay sieht einen Zusammenhang zwischen den Abgängen von Trainer Dimitris Itoudis und Tomas Satoransky. Sergio Scariolo habe dem Team die fehlende Disziplin gebracht: «Er ist der Trainer, den wir brauchen.» Neuzugang Chris Butler bezeichnete Yannay als Schlüsselspieler, sofern er genug Spielzeit erhalte.",
+      "time": "30.12.2026 · 20:50",
+      "source": "Sportando",
+      "url": "https://sportando.basketball/en/hapoel-tel-aviv-yannay-discusses-satoranskys-departure-and-backs-scariolo/",
+      "firstShown": "31.12.2026"
+    },
+    {
+      "tag": "Resultat · Anadolu Efes",
+      "title": "Efes überrollt Barcelona 101:75",
+      "text": "Anadolu Efes hat Barcelona in Runde 20 mit 101:75 deklassiert und zur Pause bereits mit 58:33 geführt. Matthew Strazel erzielte 19 Punkte, PJ Dozier 17. Bei Barcelona punktete einzig Joel Parra (18) zweistellig; Efes steht nun bei 8:12, Barcelona bei 9:11 Siegen.",
+      "time": "30.12.2026 · 20:26",
+      "source": "Sportando",
+      "url": "https://sportando.basketball/en/anadolu-efes-crush-barcelona-in-dominant-euroleague-win/",
+      "firstShown": "31.12.2026"
+    },
+    {
+      "tag": "Resultate · EuroLeague",
+      "title": "Olympiacos siegt 109:83 bei ASVEL, Besiktas mit Buzzer-Beater in München",
+      "text": "Olympiacos hat bei ASVEL 109:83 gewonnen, Sasha Vezenkov kam auf 18 Punkte, 9 Rebounds und 5 Assists. Besiktas setzte sich bei Bayern dank eines Dreiers von Anthony Brown mit der Schlusssirene 74:72 durch, Lonnie Walker steuerte 13 Punkte bei. Crvena Zvezda gewann in Paris 80:73.",
+      "time": "30.12.2026 · 20:24",
+      "source": "Eurohoops",
+      "url": "https://www.eurohoops.net/en/euroleague/2057600/euroleague-roundup-efes-dominates-barcelona/",
+      "firstShown": "31.12.2026"
+    },
     {
       "tag": "Vorschau · Olympiacos",
       "title": "Bartzokas warnt vor Falle in Villeurbanne",
@@ -99,51 +144,6 @@
       "time": "30.12.2026 · 11:07",
       "source": "Eurohoops",
       "url": "https://www.eurohoops.net/en/euroleague/2057501/injury-report-round-20-malcolm-fernando-gtd-walker-alston-return-bolmaro-out/",
-      "firstShown": "30.12.2026"
-    },
-    {
-      "tag": "Stimmen · Fenerbahce",
-      "title": "Jasikevicius erklärt Aussprache mit Wade Baldwin",
-      "text": "Nach dem 76:72 gegen Panathinaikos kritisierte Fenerbahce-Trainer Sarunas Jasikevicius, sein Team habe das Spiel nicht früher entschieden und einfache Fehler gemacht. Über ein Gespräch mit Wade Baldwin sagte er, es sei «kein gutes Gespräch» gewesen: «Wir sind beide emotionale Menschen. Wir wollen gewinnen.»",
-      "time": "30.12.2026 · 11:00",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/jasikevicius-reflects-on-panathinaikos-win-and-explains-baldwin-exchange/",
-      "firstShown": "30.12.2026"
-    },
-    {
-      "tag": "Resultat · Dubai",
-      "title": "Dubai gewinnt bei Real Madrid 102:88",
-      "text": "Dubai hat in Madrid deutlich mit 102:88 gewonnen und lag zur Pause bereits mit 20 Punkten vorne. Tornike Shengelia war mit 19 Punkten bester Werfer, Dwayne Bacon kam auf 14 Punkte und 7 Rebounds. Bei Real Madrid erzielte Andres Feliz 20 Punkte, 8 Rebounds und 6 Assists; Dubai steht nun bei 14:6 Siegen, Real bei 10:10.",
-      "time": "29.12.2026 · 23:11",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/dubai-basketball-stun-real-madrid-with-dominant-euroleague-road-win/",
-      "firstShown": "30.12.2026"
-    },
-    {
-      "tag": "Resultat · Partizan",
-      "title": "Partizan schlägt Zalgiris 88:76",
-      "text": "Partizan hat Zalgiris Kaunas in Belgrad mit 88:76 bezwungen, nachdem das Team zur Pause mit 20 Punkten führte. Carlik Jones kam auf 19 Punkte und 8 Assists, Kevarrius Hayes und Robert Franks steuerten je 14 Punkte bei. Für Zalgiris traf Carsen Edwards 22 Punkte; Partizan steht bei 11:9, Zalgiris bei 10:10.",
-      "time": "29.12.2026 · 22:58",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/partizan-belgrade-cruise-past-zalgiris-kaunas-in-euroleague/",
-      "firstShown": "30.12.2026"
-    },
-    {
-      "tag": "Resultate · Runde 20",
-      "title": "Hapoel gewinnt das Derby, Valencia siegt in Vitoria",
-      "text": "Hapoel Tel Aviv hat das Stadtderby gegen Maccabi mit 91:89 gewonnen; Elijah Bryant erzielte 26 Punkte, Jimmy Clark III verfehlte fünf Sekunden vor Schluss einen Dreier zum Sieg für Maccabi. Valencia gewann bei Baskonia 105:93, nachdem es zur Pause 55:33 geführt hatte; Kameron Taylor kam auf 22 Punkte und 8 Rebounds. Jared Butler gab bei Hapoel mit 7 Punkten in 12 Minuten sein Debüt.",
-      "time": "29.12.2026 · 20:59",
-      "source": "Eurohoops",
-      "url": "https://www.eurohoops.net/en/euroleague/2057105/euroleague-roundup-fenerbahce-holds-off-panathinaikos-in-istanbul/",
-      "firstShown": "30.12.2026"
-    },
-    {
-      "tag": "Vorschau · Olimpia Milano",
-      "title": "Banchi fordert vor dem Derby in Bologna kollektiven Einsatz",
-      "text": "Olimpia Milano reist mit acht EuroLeague-Siegen in Serie zu Virtus Bologna und muss dabei auf Leandro Bolmaro, Marko Guduric und Devin Booker verzichten. \"Da beide Teams mit bedeutenden Siegesserien in dieses Spiel gehen, ist das Duell noch reizvoller als sonst\", sagte Trainer Luca Banchi. Das Hinspiel gewann Milano mit 87:85.",
-      "time": "29.12.2026 · 16:27",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/luca-banchi-calls-for-collective-effort-as-milan-faces-virtus-bologna/",
       "firstShown": "30.12.2026"
     }
   ]

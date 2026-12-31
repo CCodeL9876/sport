@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "note": "Gepflegt von der täglichen News-Aufgabe: neue Verletzungen aus den Meldungen ergänzen, Einträge bei gemeldeter Rückkehr entfernen.",
   "players": [
     {
@@ -433,18 +433,6 @@
       "source": "Sportando",
       "url": "https://sportando.basketball/en/euroleague-injury-report-december-29-2026-round-20-games/",
       "reported": "2026-12-30"
-    },
-    {
-      "id": "",
-      "name": "Lonnie Walker",
-      "team": "BES",
-      "status": "doubtful",
-      "since": "2026-12-16",
-      "note": "Behandlung abgeschlossen; soll diese Woche ins Mannschaftstraining zurückkehren, verpasste die Runden 17 bis 19",
-      "back": "",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/besiktas-birsen-suffers-ankle-ligament-injury-walker-set-to-resume-team-practice/",
-      "reported": "2026-12-29"
     },
     {
       "id": "",
