@@ -773,18 +773,13 @@ function openStatInfo(k) {
 }
 // Gleiche Reihenfolge wie in der Bestenliste, auch bei Gleichstand
 const topScorer = () => [...qualified()].sort((a, b) => b.pts - a.pts || b.gp - a.gp)[0];
-function leaderTeaser(m) {
-  if (!players) return 'Top-Scorer, Rebounds, Assists und mehr.';
-  const top = topScorer();
-  return top ? `${top.name} (${short(top.team)}) führt mit ${String(top.pts).replace('.', ',')} Punkten pro Spiel.` : 'Top-Scorer, Rebounds, Assists und mehr.';
-}
 const num1 = (v) => (Number.isInteger(v) ? `${v}` : String(v).replace('.', ','));
 function playerImg(p, cls = 'pimg') {
   return /^https:\/\/media-cdn\.(incrowdsports\.com|cortextech\.io)\//.test(p.img || '') ? `<img class="${cls}" src="${esc(p.img)}" alt="" loading="lazy">` : `<span class="${cls} none" aria-hidden="true"></span>`;
 }
-// Trikot-Ansicht: Box «Saison» mit kleinen Vorschauen statt Kacheln. Tabelle: die ersten drei und das Hauptteam (oder die ersten vier),
+// Box «Saison» mit kleinen Vorschauen (Aufbau .sz in style.css, Farben der Trikot-Ansicht in trikot.css). Tabelle: die ersten drei und das Hauptteam (oder die ersten vier),
 // Analyse: Ränge des Hauptteams, ohne Hauptteam die des Ersten. Offene Tabelle und Bestenlisten stehen direkt darunter (render)
-const seasonStats = () => { if (trikot() && !teamStats.data) loadTeamStats().then(render); };
+const seasonStats = () => { if (!teamStats.data) loadTeamStats().then(render); };
 const seasonName = () => { const y = Number((/\d{4}/.exec(data?.season || '') || [])[0]); return y ? `${y}/${String(y + 1).slice(2)}` : ''; };
 function seasonHtml(m) {
   const me = mainTeam(), go = '<span class="sz-go" aria-hidden="true">›</span>', c = me || m.table[0]?.c;
@@ -793,7 +788,7 @@ function seasonHtml(m) {
   const bar = (label, k, dir) => { const r = statRank(k, dir, c); return `<span class="sz-m"><span>${label}<b>${r}.</b></span><i><i style="width:${Math.round((n - r + 1) / n * 100)}%"></i></i></span>`; };
   return `<h2 class="sz-h">Saison ${seasonName()}</h2><div class="sz">
     <button type="button" class="sz-c sz-t" data-act="toggle-table" aria-expanded="${open.table}" aria-controls="tableBox"><strong>Tabelle${go}</strong>${rows.map((t) => `<span class="sz-r${t.c === me ? ' me' : ''}" style="${kit(t.c)}"><b>${t.rank}</b>${logo(m, t.c, 'xxs')}<span>${esc(name(m, t.c))}</span><span>${t.s}–${t.n}</span></span>`).join('')}</button>
-    <button type="button" class="sz-c sz-l" data-act="toggle-leaders" aria-expanded="${open.leaders}" aria-controls="leadersBox" style="${top ? kit(top.team) : ''}"><strong>Bestenlisten${go}</strong>${top ? `<em>${num1(top.pts)}</em><small>Punkte</small>${playerImg(top)}<span class="sz-n"><b>${esc(top.name)}</b><small>führt die Liga an</small></span>` : '<small>Punkte, Rebounds, Assists und mehr</small>'}</button>
+    <button type="button" class="sz-c sz-l" data-act="toggle-leaders" aria-expanded="${open.leaders}" aria-controls="leadersBox" style="${top ? kit(top.team) : ''}"><strong>Bestenlisten${go}</strong>${top ? `<em>${num1(top.pts)}</em><small>Punkte</small>${playerImg(top)}<span class="sz-n"><b>${esc(top.name)}</b><small>führt<span class="sz-w"> die Liga</span> an</small></span>` : '<small>Punkte, Rebounds, Assists und mehr</small>'}</button>
     <button type="button" class="sz-c sz-a" data-act="stats" aria-haspopup="dialog" style="${c ? kit(c) : ''}"><strong>Team-Analyse${go}</strong>${ts?.[c] ? `<small>${esc(name(m, c))}, Rang von ${n}</small>${bar('Abwehr', 'drtg', 'lo')}${bar('Angriff', 'ortg', 'hi')}` : '<small>Wer ist wirklich stark, und wer lebt von der Bank?</small>'}</button>
     <button type="button" class="sz-c sz-f" data-act="facts" aria-haspopup="dialog"><strong>Nice things to know${go}</strong></button></div>`;
 }
@@ -933,15 +928,7 @@ function renderCenter(m) {
         ${ci >= 0 ? `<button type="button" class="btn-accent" data-act="show-news" data-i="${ci}">Zur Meldung <span aria-hidden="true">↓</span></button>` : ''}</div></div></section>`);
   }
 
-  // Kacheln
-  const [leader, second] = m.table;
-  const same = second ? m.table.filter((t) => t !== leader && t.s === second.s && t.n === second.n).length : 0;
-  const tabTxt = leader && leader.s + leader.n ? `${esc(name(m, leader.c))} führt mit ${leader.s}–${leader.n}${second ? `, dahinter ${same > 1 ? `${same} Teams` : esc(name(m, second.c))} mit ${second.s}–${second.n}` : ''}.` : 'Rangliste der EuroLeague.';
-  parts.push(trikot() ? seasonHtml(m) : `<div class="tiles">
-    <button type="button" class="tile t-blue" data-act="toggle-table" aria-expanded="${open.table}" aria-controls="tableBox"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M34 18h52v22c0 18-12 30-26 30S34 58 34 40z" fill="#8FA6FF"/><path d="M34 26H18c0 16 8 24 18 26M86 26h16c0 16-8 24-18 26" fill="none" stroke="#8FA6FF" stroke-width="8" stroke-linecap="round"/><rect x="52" y="68" width="16" height="18" fill="#7D96FF"/><rect x="36" y="86" width="48" height="14" rx="5" fill="#A9BBFF"/></svg><strong>Tabelle</strong><p>${tabTxt}</p></button>
-    <button type="button" class="tile t-coral" data-act="toggle-leaders" aria-expanded="${open.leaders}" aria-controls="leadersBox"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="18" y="62" width="20" height="38" rx="6" fill="#FF9AA0"/><rect x="50" y="40" width="20" height="60" rx="6" fill="#FFB4B8"/><rect x="82" y="18" width="20" height="82" rx="6" fill="#FF9AA0"/></svg><strong>Bestenlisten</strong><p>${esc(leaderTeaser(m))}</p></button>
-    <button type="button" class="tile t-violet" data-act="stats" aria-haspopup="dialog"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M18 14v88h88" fill="none" stroke="#C9B6FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="74" r="9" fill="#9C78FF"/><circle cx="66" cy="50" r="9" fill="#C9B6FF"/><circle cx="90" cy="30" r="9" fill="#9C78FF"/><circle cx="84" cy="70" r="9" fill="#C9B6FF"/></svg><strong>Team-Analyse</strong><p>Wer ist wirklich stark, und wer lebt von der Bank?</p></button>
-    <button type="button" class="tile t-teal tile-wide" data-act="facts" aria-haspopup="dialog"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 4v7M24 18l5 5M96 18l-5 5M10 50h7M103 50h7" stroke="#6FD6C9" stroke-width="6" stroke-linecap="round"/><path d="M41 75.7A32 32 0 1 1 79 75.7c-4 3-6 7-6 11.3v3H47v-3c0-4.3-2-8.3-6-11.3z" fill="#6FD6C9"/><path d="M50 58l10 9 10-9M60 67v21" fill="none" stroke="#0E5E57" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect x="46" y="94" width="28" height="8" rx="4" fill="#3FB5A7"/><rect x="51" y="105" width="18" height="7" rx="3.5" fill="#3FB5A7"/></svg><strong>Nice things to know</strong><p>${esc(factsTeaser())}</p><span class="tile-go" aria-hidden="true">›</span></button></div>`);
+  parts.push(seasonHtml(m));
   center.innerHTML = parts.join('');
 
   // Tabelle (aus allen Resultaten berechnet)
@@ -957,7 +944,7 @@ function renderCenter(m) {
   const leadersBox = el('section', 'leaders-box'); leadersBox.id = 'leadersBox'; leadersBox.hidden = !open.leaders; leadersBox.setAttribute('aria-label', 'Bestenlisten');
   leadersBox.innerHTML = leadersHtml(m);
   center.appendChild(leadersBox);
-  if (trikot()) { center.querySelector('.sz-t').after(tableBox); center.querySelector('.sz-a').after(leadersBox); }
+  center.querySelector('.sz-t').after(tableBox); center.querySelector('.sz-a').after(leadersBox);
 
   // Resultate eines Spieltags: zuerst der letzte mit Resultaten, mit den Pfeilen blättert man durch alle Runden
   if (m.lastPlayed) {
@@ -1134,7 +1121,7 @@ function briefHtml() {
   const words = list.reduce((n, it) => n + `${it.title} ${it.text || ''}`.split(/\s+/).length, 0);
   const min = Math.max(1, Math.round(words / 150 / brief.rate));
   const unread = (news?.items || []).filter(newsUnread).length;
-  const sub = brief.on ? `läuft · Meldung ${brief.i + 1} von ${list.length}` : brief.list.length ? `pausiert · Meldung ${brief.i + 1} von ${list.length}` : `${list.length} ${unread ? 'neue ' : ''}${list.length === 1 ? 'Meldung' : 'Meldungen'} zum Anhören`;
+  const sub = brief.on ? `läuft · Meldung ${brief.i + 1} von ${list.length}` : brief.list.length ? `pausiert · Meldung ${brief.i + 1} von ${list.length}` : `${list.length} ${unread ? 'neue ' : ''}${list.length === 1 ? 'Meldung' : 'Meldungen'}`;
   return `<div class="brief${brief.on ? ' on' : ''}${brief.on || brief.list.length ? ' act' : ''}"><button type="button" class="brief-main" data-act="${brief.on ? 'brief-pause' : 'brief-play'}" aria-label="${brief.on ? 'Vorlesen anhalten' : 'Meldungen vorlesen'}">${brief.on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY_SVG}</button>
     <span class="brief-txt"><b>${brief.on || brief.list.length ? 'Vorlesen' : `Heute in ${min} ${min === 1 ? 'Minute' : 'Minuten'}`}</b><small>${esc(sub)}</small></span>
     ${brief.on || brief.list.length ? `<button type="button" class="brief-btn" data-act="brief-prev" aria-label="Vorherige Meldung"><svg class="skip" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 6v12L9 12zM5.5 6v12"/></svg></button><button type="button" class="brief-btn" data-act="brief-next" aria-label="Nächste Meldung"><svg class="skip" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 6v12L15 12zM18.5 6v12"/></svg></button>` : ''}
@@ -2024,7 +2011,6 @@ function renderPlayer() {
 // ---------- Statistiken & Fakten (Kachel „Fakten“) ----------
 const factsState = { data: null, error: '', loading: false, cat: 'pts' };
 const ALLTIME = [['pts', 'Punkte'], ['gp', 'Spiele'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['pir', 'PIR'], ['fg3m', 'Dreier'], ['blk', 'Blocks'], ['stl', 'Steals']];
-const factsTeaser = () => (factsState.data ? `${factsState.data.nba.count} Spieler mit NBA-Vergangenheit, ewige Bestenlisten und Kader-Rekorde.` : 'NBA-Erfahrung, ewige Bestenlisten und Kader-Rekorde.');
 function openFacts() {
   const dlg = $('#factsDlg');
   renderFacts();
@@ -2529,7 +2515,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'push-toggle') { profileMenuOpen = false; renderProfileMenu(); togglePush(); }
   else if (act === 'welcome-open') { profileMenuOpen = false; renderProfileMenu(); openWelcome(); }
   else if (act === 'welcome-close') closeWelcome();
-  else if (act === 'look') { setLook(!trikot()); render(); seasonStats(); renderProfileMenu(); if ($('#box').open) renderBox(); }
+  else if (act === 'look') { setLook(!trikot()); render(); renderProfileMenu(); if ($('#box').open) renderBox(); }
   else if (act === 'main-team') { store.set('el-main', t.dataset.c); applyMainKit(); renderProfileMenu(); render(); }
   else if (act === 'pf-open') { profileMenuOpen = false; renderProfileMenu(); konto.openSecurity(); }
   else if (act === 'copy-link') { profileMenuOpen = false; renderProfileMenu(); copyAccessLink(); }
