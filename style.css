@@ -1367,6 +1367,7 @@ html.bar-wait .mtabs, html.bar-wait .fb-tabs, html.bar-wait .ms-tabs{opacity:0 !
 .brief-txt small{font-size:0.74rem;opacity:0.9;}
 .brief-btn{flex:none;border:0;background:rgba(255,255,255,0.16);color:#fff;min-width:44px;height:44px;border-radius:12px;font:inherit;font-size:0.8rem;font-weight:700;cursor:pointer;padding:0 6px;}
 .brief-btn svg{display:block;width:21px;height:21px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.brief-btn .skip{fill:currentColor;}
 /* läuft oder pausiert: Knöpfe auf einer eigenen Zeile, sonst bleibt kein Platz für den Text */
 .brief.act{flex-wrap:wrap;} .brief.act .brief-txt{flex-basis:calc(100% - 50px);} .brief.act .brief-btn{flex:1;}
 .vo{display:flex;flex-direction:column;gap:8px;}
