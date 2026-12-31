@@ -115,7 +115,9 @@
 :root:root:root[data-look="trikot"]:has(> body:is(.lt-el, .lt-ms)){overflow-x:clip;} /* zusammen mit body: sonst wäre die Seite breiter als das Fenster */
 :root:root:root[data-look="trikot"] :is(body.lt-el, body.lt-ms){
   /* ohne Rahmen: die Seite füllt das Fenster, der Kopf läuft über die ganze Breite. Der Inhalt steht am selben Ort wie auf den übrigen Seiten */
-  &{padding:0 16px;background:var(--bg);overflow-x:clip;}
+  &{padding:0 16px;background:none;overflow-x:clip;}
+  :is(.app, .ms)::before{content:"";position:absolute;z-index:-2;inset:0 -100vw;background:var(--bg);pointer-events:none;}
+  .app, .ms{position:relative;background:none;}
   .app, .ms{min-height:100vh;border-radius:0;box-shadow:none;overflow:visible;isolation:isolate;}
   .lt-side{border-radius:24px;}
 }

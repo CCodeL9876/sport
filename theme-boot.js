@@ -15,7 +15,7 @@ try {
 // Beim Ziehen über den Rand hinaus zeigt der Browser den Grund der Seite: oben soll er wie der Kopf aussehen, weiter unten wie die Seite
 // (Klasse «oben», Farben in trikot.css)
 try {
-  var top0 = function () { document.documentElement.classList.toggle('oben', scrollY < 200); };
+  var top0 = function () { document.documentElement.classList.toggle('oben', scrollY <= 0 || scrollY < Math.min(200, (document.documentElement.scrollHeight - innerHeight) / 2)); };
   top0(); addEventListener('scroll', top0, { passive: true });
 } catch (e) { /* ohne */ }
 

@@ -2659,7 +2659,7 @@ function setupPullToRefresh() {
     ind.style.opacity = String(Math.min(pos / THRESHOLD, 1));
     ind.classList.toggle('is-ready', d >= THRESHOLD);
   };
-  const reset = () => { ind.style.transform = ''; ind.style.opacity = ''; ind.classList.remove('is-ready'); };
+  const reset = () => { ind.style.transform = ''; ind.style.opacity = ''; ind.classList.remove('is-ready', 'is-loading'); };
   window.addEventListener('touchstart', (e) => {
     if (busy || e.touches.length !== 1 || window.scrollY > 0 || favEdit || $('#box').open || $('#teamDlg').open || $('#playerDlg').open || $('#factsDlg').open || $('#statsDlg').open || $('#infoDlg').open || $('#searchDlg').open || $('#podDlg').open) return;
     startY = e.touches[0].clientY; startX = e.touches[0].clientX; dy = 0;
@@ -2672,7 +2672,8 @@ function setupPullToRefresh() {
     dy = y * 0.6; // etwas Widerstand, wie bei iOS
     show(dy);
   }, { passive: true });
-  window.addEventListener('touchend', () => {
+  // Nur die Daten neu holen, nicht die ganze Seite: beim Neuladen blitzte der leere Hintergrund weiss auf
+  window.addEventListener('touchend', async () => {
     if (startY == null) return;
     startY = null;
     if (dy < THRESHOLD) return reset();
@@ -2680,7 +2681,9 @@ function setupPullToRefresh() {
     ind.classList.add('is-loading');
     ind.style.transform = 'translate(-50%, 20px)';
     ind.style.opacity = '1';
-    location.reload();
+    await refresh({ withNews: true }).catch(() => {});
+    busy = false;
+    reset();
   });
   window.addEventListener('touchcancel', () => { startY = null; reset(); });
 }
