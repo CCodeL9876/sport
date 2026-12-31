@@ -64,7 +64,8 @@ const store = {
 // ---------- Hilfen ----------
 const $ = (sel, root = document) => root.querySelector(sel);
 function el(tag, cls, html) { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; }
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Die Funktion schreibt Namen mit grossem Anfangsbuchstaben («Clark Iii»): Namenszusätze II, III und IV hier wieder ganz gross
+const esc = (s) => String(s ?? '').replace(/ (Iii|Ii|Iv)(?!\p{L})/gu, (x) => x.toUpperCase()).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON = {
   ball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M6 6c3 3 3 9 0 12M18 6c-3 3-3 9 0 12"/>',
