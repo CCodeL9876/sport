@@ -816,29 +816,80 @@ function cardFor(g) {
 // Letzte Zeichen jeder Fallblatt-Anzeige, damit nur geänderte Blätter umklappen
 const lastFlaps = new Map();
 
-// Neben dem „Spiel des Tages“: bester Spieler jedes Teams (nach PIR) und die Viertel – aus dem Spielbericht.
-// Solange der lädt (oder falls er fehlt), steht dort die Basketball-Grafik.
+// „Spiel des Tages“: bester Spieler jedes Teams (nach PIR), Viertel und Verlauf kommen aus dem Spielbericht (off = er fehlt).
 let heroBox = { code: 0, data: null };
-function heroDuel(m, g) {
+function loadHero(g) {
   if (heroBox.code !== g.code) {
-    heroBox = { code: g.code, data: null };
+    heroBox = { code: g.code, data: null, off: false };
+    const box = heroBox, fail = () => { box.off = true; if (heroBox === box && !document.body.classList.contains('needs-profile')) render(); };
     const url = testData ? `box-${g.code}.json` : `${DATA_URL}?game=${g.code}`;
     fetch(url, { headers: testData ? {} : { apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(20000) })
       .then((res) => res.json()).then((d) => {
-        if (heroBox.code !== g.code || !Array.isArray(d?.teams) || !d.teams.some((t) => t.players?.length)) return;
+        if (heroBox.code !== g.code || !Array.isArray(d?.teams) || !d.teams.some((t) => t.players?.length)) { fail(); return; }
         heroBox.data = d;
         if (!document.body.classList.contains('needs-profile')) render();
-      }).catch(() => {});
+      }).catch(fail);
     if (!players) loadPlayers().then(() => { if (heroBox.data && !document.body.classList.contains('needs-profile')) render(); });
   }
-  const b = heroBox.data;
+  return heroBox.data;
+}
+const bestOf = (t) => [...(t?.players || [])].sort((x, y) => y.pir - x.pir || y.pts - x.pts)[0];
+const photoOf = (p) => { const u = (players?.players || []).find((x) => x.id && x.id === p.id)?.img || ''; return /^https:\/\/media-cdn\.(incrowdsports\.com|cortextech\.io)\//.test(u) ? u : ''; };
+const closeWhy = (g) => { const d = Math.abs(g.hs - g.as); return g.excWhy || `nur ${d} ${d === 1 ? 'Punkt' : 'Punkte'} Unterschied`; };
+
+// Klassische Ansicht: links die Farbe des Heimteams, rechts die des Gasts, darüber Resultat, Spielverlauf, Viertel und beste Spieler.
+// Alles, was über die Mitte läuft, wechselt dort die Schriftfarbe (--hb/--ab), damit es auch auf hellen Farben lesbar bleibt.
+// Helle Vereinsfarben mit farbiger Schrift (Maccabi, Real) werden umgekehrt: kräftige Fläche, weisse Schrift.
+const deepKit = (c) => { const k = kitOf(c); return k[1] === '#ffffff' || k[1] === '#111111' || k[0].startsWith('#1') ? k : [k[1], '#ffffff']; };
+function splitHero(m, g, news) {
+  const b = loadHero(g), codes = [g.home, g.away], [h, a] = pair(deepKit(g.home), deepKit(g.away)), f = b?.flow, v = mainVideo(g.code);
+  const end = f?.end || 2400, extra = Math.max(0, Math.round((end - 2400) / 300));
+  let chart = !b && !heroBox.off ? '<div class="sd-wait" aria-hidden="true"></div>' : '';
+  if (f?.ev?.length) {
+    const top = Math.max(8, ...f.ev.map((e) => Math.abs(e[1] - e[2]))) * 1.05, X = (t) => (t / end * 400).toFixed(1), Y = (d) => (60 - d / top * 60).toFixed(1);
+    let d = 'M0 60', side = 0, turns = 0;
+    for (const e of f.ev) {
+      const diff = e[1] - e[2], now = Math.sign(diff);
+      d += `H${X(e[0])}V${Y(diff)}`;
+      if (now) { if (side && now !== side) turns += 1; side = now; }
+    }
+    d += 'H400V60Z';
+    const marks = [600, 1200, 1800, ...Array.from({ length: extra }, (_, i) => 2400 + i * 300)].map((t) => `<path class="sd-g" d="M${X(t)} 0V120"/>`).join('');
+    chart = `<div class="sd-la"><span>oben: ${esc(name(m, g.home))} führt</span><span>${turns ? `${turns} Führungswechsel` : 'Führung nie gewechselt'}</span></div>
+      <svg class="sd-fl" viewBox="0 0 400 120" preserveAspectRatio="none" role="img" aria-label="Vorsprung im Spielverlauf"><defs>
+        <linearGradient id="sdFill" gradientUnits="userSpaceOnUse" x1="0" x2="400" y1="0" y2="0"><stop offset="50%" stop-color="${h[1]}"/><stop offset="50%" stop-color="${a[1]}"/></linearGradient>
+        <clipPath id="sdUp"><rect width="400" height="60"/></clipPath><clipPath id="sdDn"><rect y="60" width="400" height="60"/></clipPath></defs>
+        ${marks}<path d="${d}" fill="url(#sdFill)" clip-path="url(#sdUp)"/><path class="sd-dn" d="${d}" fill="url(#sdFill)" clip-path="url(#sdDn)"/><rect y="59.5" width="400" height="1" fill="url(#sdFill)"/></svg>
+      <div class="sd-la"><span>unten: ${esc(name(m, g.away))} führt</span></div>`;
+  }
+  const qs = b?.quarters || [], n = Math.max(0, ...qs.map((q) => q.filter((x) => x != null).length));
+  // Zwei Viertel je Hälfte; mit Verlängerung rücken rechts die übrigen zusammen, damit keine Zahl auf der Farbgrenze steht
+  const quarters = n ? `<div class="sd-q num" style="grid-template-columns:repeat(2,${Math.max(n - 2, 1)}fr) repeat(${Math.max(n - 2, 1)},2fr)">${Array.from({ length: n }, (_, k) => `<span>${k < 4 ? `${k + 1}.${n > 4 ? '' : ' Viertel'}` : `V${k - 3}`}<b>${qs[0]?.[k] ?? 0}:${qs[1]?.[k] ?? 0}</b></span>`).join('')}</div>` : '';
+  const best = codes.map((c, i) => {
+    const p = bestOf(b?.teams?.[i]);
+    if (!p) return '';
+    const u = photoOf(p);
+    return `<div class="sd-p">${u ? `<i><img src="${esc(u)}" alt="" loading="lazy"></i>` : ''}<span>${playerBtn(p, c)}<small class="num">${p.pts} Pkt<span${p.reb < p.ast ? ' class="lo"' : ''}> · ${p.reb} Reb</span><span${p.reb >= p.ast ? ' class="lo"' : ''}> · ${p.ast} Ass</span></small></span></div>`;
+  });
+  const team = (c) => `<span class="sd-t">${logo(m, c)}<span>${esc(name(m, c))}</span></span>`;
+  return `<section class="sd" aria-label="Spiel des Tages" style="--ha:${h[0]};--hb:${h[1]};--aa:${a[0]};--ab:${a[1]}"><h2>Spiel des Tages <span>· Spieltag ${g.round}</span></h2><div class="sd-c">
+    <div class="sd-s" ${boxAttrs(m, g)}>${team(g.home)}<span class="sd-z num"><b>${g.hs}</b><i>:</i><b>${g.as}</b></span>${team(g.away)}</div>
+    <p class="sd-k">${isKrimi(g) ? FLAME_SVG : ''}${esc(closeWhy(g))}</p>
+    ${chart || quarters ? `<div class="sd-m" data-act="box" data-code="${g.code}">${chart}${quarters}</div>` : ''}
+    ${best.some(Boolean) ? `<div class="sd-b">${best.map((x) => x || '<div></div>').join('')}</div>` : ''}
+    ${v || news >= 0 ? `<div class="sd-a">${v ? `<button type="button" data-act="box-video" data-code="${g.code}">${PLAY_SVG}Highlights <span class="num">${mmss(v.d)}</span></button>` : ''}${news >= 0 ? `<button type="button" data-act="show-news" data-i="${news}">Zur Meldung</button>` : ''}</div>` : ''}</div></section>`;
+}
+
+// Trikot-Ansicht: die zwei Spieler gross auf den Vereinsfarben
+function heroDuel(m, g) {
+  const b = loadHero(g);
   if (!b) return `<div class="hero-art" aria-hidden="true">${HERO_ART}</div>`;
   const codes = [g.home, g.away], win = g.hs > g.as ? 0 : 1;
   const card = (t, i) => {
-    const p = [...(t.players || [])].sort((x, y) => y.pir - x.pir || y.pts - x.pts)[0];
+    const p = bestOf(t);
     if (!p) return '';
-    const img = (players?.players || []).find((x) => x.id && x.id === p.id)?.img || '';
-    const photo = /^https:\/\/media-cdn\.(incrowdsports\.com|cortextech\.io)\//.test(img) ? `<img class="duel-photo" src="${esc(img)}" alt="" loading="lazy">` : '';
+    const img = photoOf(p);
+    const photo = img ? `<img class="duel-photo" src="${esc(img)}" alt="" loading="lazy">` : '';
     return `<div class="duel-pl${i === win ? ' win' : ''}" style="--team:${TEAM_COLOR[codes[i]] || favColor(codes[i])};${kits(...codes)[i]}">${photo}
       <span class="duel-pir num">${p.pir}<small>PIR</small></span><span class="duel-who">${playerBtn(p, codes[i])}</span>
       <small>${p.pts} Pkt · ${p.reb} Reb · ${p.ast} Ass</small></div>`;
@@ -918,13 +969,13 @@ function renderCenter(m) {
   const big = lives.length ? null : [...finals].sort(thrill)[0];
   if (big) {
     const ci = cardFor(big);
-    parts.push(`<section class="hero" aria-label="Spiel des Tages">
+    parts.push(!trikot() ? splitHero(m, big, ci) : `<section class="hero" aria-label="Spiel des Tages">
       ${heroDuel(m, big)}
       <div class="hero-info"><h2>Spiel des Tages</h2><div class="score" ${boxAttrs(m, big)}>
         <div class="team" style="${kits(big.home, big.away)[0]}"><span class="pts num">${big.hs}</span><span class="tn">${logo(m, big.home, 'xs')}${esc(name(m, big.home))}</span></div>
         <span class="arrow" aria-hidden="true">»</span>
         <div class="team" style="${kits(big.home, big.away)[1]}"><span class="pts num">${big.as}</span><span class="tn">${logo(m, big.away, 'xs')}${esc(name(m, big.away))}</span></div></div>
-        <div class="hero-actions"><span class="pill-dark num">${big.hs}:${big.as} <span class="dim">· ${esc(big.excWhy || `nur ${Math.abs(big.hs - big.as)} ${Math.abs(big.hs - big.as) === 1 ? 'Punkt' : 'Punkte'} Unterschied`)} · Spieltag ${big.round}</span></span>
+        <div class="hero-actions"><span class="pill-dark num">${big.hs}:${big.as} <span class="dim">· ${esc(closeWhy(big))} · Spieltag ${big.round}</span></span>
         ${ci >= 0 ? `<button type="button" class="btn-accent" data-act="show-news" data-i="${ci}">Zur Meldung <span aria-hidden="true">↓</span></button>` : ''}</div></div></section>`);
   }
 
@@ -2554,7 +2605,8 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && welcomeOpen) { closeWelcome(); return; } if (e.key === 'Escape' && favEdit && document.getElementById('favSheet')) { closeFavSheet(); return; } if (e.key === 'Escape' && profileMenuOpen) { profileMenuOpen = false; renderProfileMenu(); $('#profileBtn')?.focus(); } });
 $('#newsSearch').addEventListener('input', (e) => { feedState.q = e.target.value; renderFeed(); });
-$('#box').addEventListener('close', () => { clearInterval(boxState.timer); boxState.code = 0; boxState.playing = false; $('#box iframe')?.remove(); });
+// Kommt das Ereignis erst an, wenn der nächste Bericht schon offen ist, darf es ihn nicht leeren
+$('#box').addEventListener('close', () => { if ($('#box').open) return; clearInterval(boxState.timer); boxState.code = 0; boxState.playing = false; $('#box iframe')?.remove(); });
 $('#teamDlg').addEventListener('close', () => { teamCode = ''; });
 $('#playerDlg').addEventListener('close', () => { playerState.id = ''; });
 $('#factsDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
