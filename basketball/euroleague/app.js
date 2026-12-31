@@ -1065,15 +1065,17 @@ const voiceTier = (v) => { const t = `${v.name} ${v.voiceURI}`;
   if (/premium|natural|neural/i.test(t)) return 3;
   if (/enhanced|erweitert|google/i.test(t)) return 2;
   return /eloquence|\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa)\b/i.test(t) ? 0 : 1; };
+const voiceKey = (v) => `${v.voiceURI}|${v.name}`;
 const TIER_NAME = ['einfach', 'Standard', 'erweitert', 'natürlich'];
 function germanVoices() {
   const seen = new Set();
-  return speechSynthesis.getVoices().filter((v) => /^de\b/i.test(v.lang.replace('_', '-')) && !seen.has(v.voiceURI) && seen.add(v.voiceURI))
+  return speechSynthesis.getVoices().filter((v) => /^de\b/i.test(v.lang.replace('_', '-')) && !seen.has(v.voiceURI + v.name) && seen.add(v.voiceURI + v.name))
     .sort((a, b) => voiceTier(b) - voiceTier(a) || /ch$/i.test(b.lang) - /ch$/i.test(a.lang) || a.name.localeCompare(b.name));
 }
 function briefVoice() {
   const vs = germanVoices(), want = store.get('el-brief-voice', '');
-  return (want && vs.find((v) => v.voiceURI === want)) || vs[0] || null;
+  if (want === 'device') return null; // keine Vorgabe: das Gerät nimmt seine eigene Stimme, auch eine, die Safari nicht auflistet
+  return (want && vs.find((v) => voiceKey(v) === want || v.voiceURI === want)) || vs[0] || null;
 }
 function utter(text) {
   const u = new SpeechSynthesisUtterance(text), v = briefVoice();
@@ -1082,11 +1084,11 @@ function utter(text) {
 }
 // Fenster «Stimme»: Antippen wählt und spielt eine Hörprobe
 function renderVoices() {
-  const vs = germanVoices(), want = store.get('el-brief-voice', ''), cur = vs.some((v) => v.voiceURI === want) ? want : '';
+  const vs = germanVoices(), want = store.get('el-brief-voice', ''), hit = vs.find((v) => voiceKey(v) === want || v.voiceURI === want), cur = want === 'device' ? want : hit ? voiceKey(hit) : '';
   const LAND = { DE: 'Deutschland', CH: 'Schweiz', AT: 'Österreich' };
   const row = (uri, label, sub) => `<button type="button" class="vo-r" data-act="voice-set" data-v="${esc(uri)}" aria-pressed="${uri === cur}"><span><b>${esc(label)}</b><small>${esc(sub)}</small></span><i aria-hidden="true">${uri === cur ? '✓' : ''}</i></button>`;
   $('#infoDlg').innerHTML = `<div class="box-in"><div class="box-top"><h2 id="infoTitle">Stimme zum Vorlesen</h2><button type="button" class="box-close" data-act="info-close" aria-label="Schliessen">×</button></div>
-    ${vs.length ? `<p class="box-note">Tippe auf eine Stimme, um sie zu hören und auszuwählen.</p><div class="vo">${row('', 'Automatisch', `nimmt die beste: ${vs[0].name.replace(/\s*\(.*$/, '')}`)}${vs.map((v) => row(v.voiceURI, v.name.replace(/\s*\((deutsch|german).*$/i, ''), [LAND[v.lang.slice(-2).toUpperCase()], TIER_NAME[voiceTier(v)], v.localService ? '' : 'braucht Internet'].filter(Boolean).join(' · '))).join('')}</div>`
+    ${vs.length ? `<p class="box-note">Tippe auf eine Stimme, um sie zu hören und auszuwählen.</p><div class="vo">${row('', 'Automatisch', `nimmt die beste: ${vs[0].name.replace(/\s*\(.*$/, '')}`)}${row('device', 'Stimme des Geräts', 'die in den Einstellungen des Geräts gewählte, falls der Browser sie zulässt')}${vs.map((v) => row(voiceKey(v), v.name.replace(/\s*\((deutsch|german).*$/i, ''), [LAND[v.lang.slice(-2).toUpperCase()], TIER_NAME[voiceTier(v)], v.localService ? '' : 'braucht Internet'].filter(Boolean).join(' · '))).join('')}</div>`
     : '<p class="box-note">Dieses Gerät meldet keine deutsche Stimme. Es liest mit seiner Standardstimme vor.</p>'}
     <p class="box-note small">Die Stimmen kommen von deinem Gerät, die Wahl gilt nur hier. Auf iPhone und Mac kannst du in den Einstellungen unter «Bedienungshilfen» bei den gesprochenen Inhalten weitere laden. Nicht jede davon steht im Browser zur Verfügung.</p></div>`;
 }
