@@ -1059,17 +1059,56 @@ function briefItems() {
   const newest = items.map((i) => i.firstShown).sort((a, b) => dkey(b).localeCompare(dkey(a)))[0];
   return items.filter((i) => i.firstShown === newest).slice(0, 12);
 }
+// Deutsche Stimmen des Geräts, beste zuerst. Safari liefert je nach Version nicht alle geladenen Stimmen.
+// Stufen: 3 = natürlich (Premium, Neural), 2 = verbessert, 1 = Standard, 0 = einfache Effektstimmen von Apple
+const voiceTier = (v) => { const t = `${v.name} ${v.voiceURI}`;
+  if (/premium|natural|neural/i.test(t)) return 3;
+  if (/enhanced|erweitert|google/i.test(t)) return 2;
+  return /eloquence|\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa)\b/i.test(t) ? 0 : 1; };
+const TIER_NAME = ['einfach', 'Standard', 'erweitert', 'natürlich'];
+function germanVoices() {
+  const seen = new Set();
+  return speechSynthesis.getVoices().filter((v) => /^de\b/i.test(v.lang.replace('_', '-')) && !seen.has(v.voiceURI) && seen.add(v.voiceURI))
+    .sort((a, b) => voiceTier(b) - voiceTier(a) || /ch$/i.test(b.lang) - /ch$/i.test(a.lang) || a.name.localeCompare(b.name));
+}
 function briefVoice() {
-  const vs = speechSynthesis.getVoices();
-  return vs.find((v) => /de-CH/i.test(v.lang)) || vs.find((v) => /^de/i.test(v.lang) && /premium|enhanced|anna|petra|markus/i.test(v.name)) || vs.find((v) => /^de/i.test(v.lang)) || null;
+  const vs = germanVoices(), want = store.get('el-brief-voice', '');
+  return (want && vs.find((v) => v.voiceURI === want)) || vs[0] || null;
+}
+function utter(text) {
+  const u = new SpeechSynthesisUtterance(text), v = briefVoice();
+  u.lang = v ? v.lang.replace('_', '-') : 'de-DE'; if (v) u.voice = v; u.rate = brief.rate;
+  return u;
+}
+// Fenster «Stimme»: Antippen wählt und spielt eine Hörprobe
+function renderVoices() {
+  const vs = germanVoices(), want = store.get('el-brief-voice', ''), cur = vs.some((v) => v.voiceURI === want) ? want : '';
+  const LAND = { DE: 'Deutschland', CH: 'Schweiz', AT: 'Österreich' };
+  const row = (uri, label, sub) => `<button type="button" class="vo-r" data-act="voice-set" data-v="${esc(uri)}" aria-pressed="${uri === cur}"><span><b>${esc(label)}</b><small>${esc(sub)}</small></span><i aria-hidden="true">${uri === cur ? '✓' : ''}</i></button>`;
+  $('#infoDlg').innerHTML = `<div class="box-in"><div class="box-top"><h2 id="infoTitle">Stimme zum Vorlesen</h2><button type="button" class="box-close" data-act="info-close" aria-label="Schliessen">×</button></div>
+    ${vs.length ? `<p class="box-note">Tippe auf eine Stimme, um sie zu hören und auszuwählen.</p><div class="vo">${row('', 'Automatisch', `nimmt die beste: ${vs[0].name.replace(/\s*\(.*$/, '')}`)}${vs.map((v) => row(v.voiceURI, v.name.replace(/\s*\((deutsch|german).*$/i, ''), [LAND[v.lang.slice(-2).toUpperCase()], TIER_NAME[voiceTier(v)], v.localService ? '' : 'braucht Internet'].filter(Boolean).join(' · '))).join('')}</div>`
+    : '<p class="box-note">Dieses Gerät meldet keine deutsche Stimme. Es liest mit seiner Standardstimme vor.</p>'}
+    <p class="box-note small">Die Stimmen kommen von deinem Gerät, die Wahl gilt nur hier. Auf iPhone und Mac kannst du in den Einstellungen unter «Bedienungshilfen» bei den gesprochenen Inhalten weitere laden. Nicht jede davon steht im Browser zur Verfügung.</p></div>`;
+}
+function openVoices() {
+  if (!canSpeak()) return;
+  if (brief.on) briefStop();
+  renderVoices(); $('#infoDlg').showModal();
+  // Manche Browser laden die Liste erst nach der ersten Abfrage
+  speechSynthesis.onvoiceschanged = () => { if ($('#infoDlg').open && $('#infoDlg .vo, #infoDlg .box-note') && $('#infoTitle').textContent.startsWith('Stimme')) renderVoices(); };
+}
+function setVoice(uri) {
+  store.set('el-brief-voice', uri); renderVoices();
+  [...document.querySelectorAll('.vo-r')].find((b) => b.dataset.v === uri)?.focus();
+  const a = $('#podAudio'); if (a && !a.paused) a.pause();
+  speechSynthesis.cancel(); brief.u = utter('Hallo! So klingen deine News. Panathinaikos gewinnt in Athen gegen Real Madrid.'); speechSynthesis.speak(brief.u);
 }
 function briefSpeak() {
   const it = brief.list[brief.i];
   if (!it) { briefStop(); return; }
   const tok = ++brief.token;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(`${it.title}. ${it.text || ''}`);
-  u.lang = 'de-DE'; const v = briefVoice(); if (v) u.voice = v; u.rate = brief.rate;
+  const u = brief.u = utter(`${it.title}. ${it.text || ''}`);
   u.onend = () => { if (tok !== brief.token || !brief.on) return; newsMarkRead([newsKey(it)]); brief.i += 1; if (brief.i < brief.list.length) briefSpeak(); else briefStop(true); };
   speechSynthesis.speak(u);
   renderFeed();
@@ -1094,9 +1133,10 @@ function briefHtml() {
   const min = Math.max(1, Math.round(words / 150 / brief.rate));
   const unread = (news?.items || []).filter(newsUnread).length;
   const sub = brief.on ? `läuft · Meldung ${brief.i + 1} von ${list.length}` : brief.list.length ? `pausiert · Meldung ${brief.i + 1} von ${list.length}` : `${list.length} ${unread ? 'neue ' : ''}${list.length === 1 ? 'Meldung' : 'Meldungen'} zum Anhören`;
-  return `<div class="brief${brief.on ? ' on' : ''}"><button type="button" class="brief-main" data-act="${brief.on ? 'brief-pause' : 'brief-play'}" aria-label="${brief.on ? 'Vorlesen anhalten' : 'Meldungen vorlesen'}">${brief.on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY_SVG}</button>
+  return `<div class="brief${brief.on ? ' on' : ''}${brief.on || brief.list.length ? ' act' : ''}"><button type="button" class="brief-main" data-act="${brief.on ? 'brief-pause' : 'brief-play'}" aria-label="${brief.on ? 'Vorlesen anhalten' : 'Meldungen vorlesen'}">${brief.on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY_SVG}</button>
     <span class="brief-txt"><b>${brief.on || brief.list.length ? 'Vorlesen' : `Heute in ${min} ${min === 1 ? 'Minute' : 'Minuten'}`}</b><small>${esc(sub)}</small></span>
     ${brief.on || brief.list.length ? `<button type="button" class="brief-btn" data-act="brief-prev" aria-label="Vorherige Meldung">⏮</button><button type="button" class="brief-btn" data-act="brief-next" aria-label="Nächste Meldung">⏭</button>` : ''}
+    <button type="button" class="brief-btn" data-act="voices" aria-haspopup="dialog" aria-label="Stimme wählen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2.5 20c.6-4 3-6 6.500-6s5.900 2 6.500 6M17 5.500a5 5 0 0 1 0 5M19.800 3a9 9 0 0 1 0 10"/></svg></button>
     <button type="button" class="brief-btn rate" data-act="brief-rate" aria-label="Tempo">${String(brief.rate).replace('.', ',')}×</button></div>`;
 }
 
@@ -2405,6 +2445,8 @@ document.addEventListener('click', (e) => {
   else if (act === 'brief-pause') briefStop();
   else if (act === 'brief-next') { if (brief.list.length) { brief.i = Math.min(brief.list.length - 1, brief.i + 1); if (brief.on) briefSpeak(); else renderFeed(); } }
   else if (act === 'brief-prev') { if (brief.list.length) { brief.i = Math.max(0, brief.i - 1); if (brief.on) briefSpeak(); else renderFeed(); } }
+  else if (act === 'voices') openVoices();
+  else if (act === 'voice-set') setVoice(t.dataset.v);
   else if (act === 'brief-rate') { brief.rate = BRIEF_RATES[(BRIEF_RATES.indexOf(brief.rate) + 1) % BRIEF_RATES.length]; store.set('el-brief-rate', String(brief.rate)); if (brief.on) briefSpeak(); else renderFeed(); }
   else if (act === 'more') {
     const i = Number(t.dataset.i);
@@ -2529,6 +2571,7 @@ $('#teamDlg').addEventListener('close', () => { teamCode = ''; });
 $('#playerDlg').addEventListener('close', () => { playerState.id = ''; });
 $('#factsDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#statsDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$('#infoDlg').addEventListener('close', () => { if (canSpeak() && !brief.on) speechSynthesis.cancel(); }); // Hörprobe beenden
 $('#infoDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#playerDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#teamDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });

@@ -1366,6 +1366,14 @@ html.bar-wait .mtabs, html.bar-wait .fb-tabs, html.bar-wait .ms-tabs{opacity:0 !
 .brief-txt b{font-size:0.9rem;}
 .brief-txt small{font-size:0.74rem;opacity:0.9;}
 .brief-btn{flex:none;border:0;background:rgba(255,255,255,0.16);color:#fff;min-width:44px;height:44px;border-radius:12px;font:inherit;font-size:0.8rem;font-weight:700;cursor:pointer;padding:0 6px;}
+.brief-btn svg{display:block;width:21px;height:21px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+/* läuft oder pausiert: Knöpfe auf einer eigenen Zeile, sonst bleibt kein Platz für den Text */
+.brief.act{flex-wrap:wrap;} .brief.act .brief-txt{flex-basis:calc(100% - 50px);} .brief.act .brief-btn{flex:1;}
+.vo{display:flex;flex-direction:column;gap:8px;}
+.vo-r{display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 16px;border:0;border-radius:16px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer;}
+.vo-r span{flex:1;min-width:0;display:grid;} .vo-r b{font-weight:600;overflow-wrap:anywhere;} .vo-r small{color:var(--dim);font-size:0.8rem;} .vo-r i{font-style:normal;font-weight:700;}
+.vo-r[aria-pressed="true"]{background:var(--text);color:var(--bg);} .vo-r[aria-pressed="true"] small{color:inherit;opacity:0.85;}
+.vo-r:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
 .brief button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
 .nf-newbar{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:0.82rem;}
 .nf-newbar b{font-weight:600;}
