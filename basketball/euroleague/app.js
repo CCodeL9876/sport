@@ -771,14 +771,31 @@ function openStatInfo(k) {
     <p class="box-note small">${info[1]}</p>${info[2](effData().avg)}${kzLink(k, 'Alle Kennzahlen erklärt')}</div>`;
   if (!dlg.open) dlg.showModal();
 }
+// Gleiche Reihenfolge wie in der Bestenliste, auch bei Gleichstand
+const topScorer = () => [...qualified()].sort((a, b) => b.pts - a.pts || b.gp - a.gp)[0];
 function leaderTeaser(m) {
   if (!players) return 'Top-Scorer, Rebounds, Assists und mehr.';
-  const top = [...qualified()].sort((a, b) => b.pts - a.pts)[0];
+  const top = topScorer();
   return top ? `${top.name} (${short(top.team)}) führt mit ${String(top.pts).replace('.', ',')} Punkten pro Spiel.` : 'Top-Scorer, Rebounds, Assists und mehr.';
 }
 const num1 = (v) => (Number.isInteger(v) ? `${v}` : String(v).replace('.', ','));
 function playerImg(p, cls = 'pimg') {
   return /^https:\/\/media-cdn\.(incrowdsports\.com|cortextech\.io)\//.test(p.img || '') ? `<img class="${cls}" src="${esc(p.img)}" alt="" loading="lazy">` : `<span class="${cls} none" aria-hidden="true"></span>`;
+}
+// Trikot-Ansicht: Box «Saison» mit kleinen Vorschauen statt Kacheln. Tabelle: die ersten drei und das Hauptteam (oder die ersten vier),
+// Analyse: Ränge des Hauptteams, ohne Hauptteam die des Ersten. Offene Tabelle und Bestenlisten stehen direkt darunter (render)
+const seasonStats = () => { if (trikot() && !teamStats.data) loadTeamStats().then(render); };
+const seasonName = () => { const y = Number((/\d{4}/.exec(data?.season || '') || [])[0]); return y ? `${y}/${String(y + 1).slice(2)}` : ''; };
+function seasonHtml(m) {
+  const me = mainTeam(), go = '<span class="sz-go" aria-hidden="true">›</span>', c = me || m.table[0]?.c;
+  const mine = m.table.find((t) => t.c === me), rows = mine && mine.rank > 4 ? [...m.table.slice(0, 3), mine] : m.table.slice(0, 4);
+  const top = players ? topScorer() : null, ts = teamStats.data?.teams, n = ts ? Object.keys(ts).length : 0;
+  const bar = (label, k, dir) => { const r = statRank(k, dir, c); return `<span class="sz-m"><span>${label}<b>${r}.</b></span><i><i style="width:${Math.round((n - r + 1) / n * 100)}%"></i></i></span>`; };
+  return `<h2 class="sz-h">Saison ${seasonName()}</h2><div class="sz">
+    <button type="button" class="sz-c sz-t" data-act="toggle-table" aria-expanded="${open.table}" aria-controls="tableBox"><strong>Tabelle${go}</strong>${rows.map((t) => `<span class="sz-r${t.c === me ? ' me' : ''}" style="${kit(t.c)}"><b>${t.rank}</b>${logo(m, t.c, 'xxs')}<span>${esc(name(m, t.c))}</span><span>${t.s}–${t.n}</span></span>`).join('')}</button>
+    <button type="button" class="sz-c sz-l" data-act="toggle-leaders" aria-expanded="${open.leaders}" aria-controls="leadersBox" style="${top ? kit(top.team) : ''}"><strong>Bestenlisten${go}</strong>${top ? `<em>${num1(top.pts)}</em><small>Punkte</small>${playerImg(top)}<span class="sz-n"><b>${esc(top.name)}</b><small>führt die Liga an</small></span>` : '<small>Punkte, Rebounds, Assists und mehr</small>'}</button>
+    <button type="button" class="sz-c sz-a" data-act="stats" aria-haspopup="dialog" style="${c ? kit(c) : ''}"><strong>Team-Analyse${go}</strong>${ts?.[c] ? `<small>${esc(name(m, c))}, Rang von ${n}</small>${bar('Abwehr', 'drtg', 'lo')}${bar('Angriff', 'ortg', 'hi')}` : '<small>Wer ist wirklich stark, und wer lebt von der Bank?</small>'}</button>
+    <button type="button" class="sz-c sz-f" data-act="facts" aria-haspopup="dialog"><strong>Nice things to know${go}</strong></button></div>`;
 }
 function leadersHtml(m) {
   if (!players) return `<p class="label">${esc(playersError || 'Lade Spielerstatistik …')}</p>`;
@@ -920,10 +937,10 @@ function renderCenter(m) {
   const [leader, second] = m.table;
   const same = second ? m.table.filter((t) => t !== leader && t.s === second.s && t.n === second.n).length : 0;
   const tabTxt = leader && leader.s + leader.n ? `${esc(name(m, leader.c))} führt mit ${leader.s}–${leader.n}${second ? `, dahinter ${same > 1 ? `${same} Teams` : esc(name(m, second.c))} mit ${second.s}–${second.n}` : ''}.` : 'Rangliste der EuroLeague.';
-  parts.push(`<div class="tiles">
-    <button type="button" class="tile t-blue" data-act="toggle-table" aria-expanded="${open.table}" aria-controls="tableBox"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M34 18h52v22c0 18-12 30-26 30S34 58 34 40z" fill="#8FA6FF"/><path d="M34 26H18c0 16 8 24 18 26M86 26h16c0 16-8 24-18 26" fill="none" stroke="#8FA6FF" stroke-width="8" stroke-linecap="round"/><rect x="52" y="68" width="16" height="18" fill="#7D96FF"/><rect x="36" y="86" width="48" height="14" rx="5" fill="#A9BBFF"/></svg>${m.st[mainTeam()]?.rank ? `<span class="tk-only tk-big">${m.st[mainTeam()].rank}.</span>` : ''}<strong>Tabelle</strong><p>${tabTxt}</p></button>
-    <button type="button" class="tile t-coral" data-act="toggle-leaders" aria-expanded="${open.leaders}" aria-controls="leadersBox"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="18" y="62" width="20" height="38" rx="6" fill="#FF9AA0"/><rect x="50" y="40" width="20" height="60" rx="6" fill="#FFB4B8"/><rect x="82" y="18" width="20" height="82" rx="6" fill="#FF9AA0"/></svg>${players ? `<span class="tk-only tk-big">${num1(Math.max(0, ...qualified().map((p) => p.pts)))}</span>` : ''}<strong>Bestenlisten</strong><p>${esc(leaderTeaser(m))}</p></button>
-    <button type="button" class="tile t-violet" data-act="stats" aria-haspopup="dialog"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M18 14v88h88" fill="none" stroke="#C9B6FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="74" r="9" fill="#9C78FF"/><circle cx="66" cy="50" r="9" fill="#C9B6FF"/><circle cx="90" cy="30" r="9" fill="#9C78FF"/><circle cx="84" cy="70" r="9" fill="#C9B6FF"/></svg>${m.st[mainTeam()] ? `<span class="tk-only tk-big">${m.st[mainTeam()].d > 0 ? '+' : ''}${m.st[mainTeam()].d}</span>` : ''}<strong>Team-Analyse</strong><p>Wer ist wirklich stark, und wer lebt von der Bank?</p></button>
+  parts.push(trikot() ? seasonHtml(m) : `<div class="tiles">
+    <button type="button" class="tile t-blue" data-act="toggle-table" aria-expanded="${open.table}" aria-controls="tableBox"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M34 18h52v22c0 18-12 30-26 30S34 58 34 40z" fill="#8FA6FF"/><path d="M34 26H18c0 16 8 24 18 26M86 26h16c0 16-8 24-18 26" fill="none" stroke="#8FA6FF" stroke-width="8" stroke-linecap="round"/><rect x="52" y="68" width="16" height="18" fill="#7D96FF"/><rect x="36" y="86" width="48" height="14" rx="5" fill="#A9BBFF"/></svg><strong>Tabelle</strong><p>${tabTxt}</p></button>
+    <button type="button" class="tile t-coral" data-act="toggle-leaders" aria-expanded="${open.leaders}" aria-controls="leadersBox"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="18" y="62" width="20" height="38" rx="6" fill="#FF9AA0"/><rect x="50" y="40" width="20" height="60" rx="6" fill="#FFB4B8"/><rect x="82" y="18" width="20" height="82" rx="6" fill="#FF9AA0"/></svg><strong>Bestenlisten</strong><p>${esc(leaderTeaser(m))}</p></button>
+    <button type="button" class="tile t-violet" data-act="stats" aria-haspopup="dialog"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M18 14v88h88" fill="none" stroke="#C9B6FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="74" r="9" fill="#9C78FF"/><circle cx="66" cy="50" r="9" fill="#C9B6FF"/><circle cx="90" cy="30" r="9" fill="#9C78FF"/><circle cx="84" cy="70" r="9" fill="#C9B6FF"/></svg><strong>Team-Analyse</strong><p>Wer ist wirklich stark, und wer lebt von der Bank?</p></button>
     <button type="button" class="tile t-teal tile-wide" data-act="facts" aria-haspopup="dialog"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 4v7M24 18l5 5M96 18l-5 5M10 50h7M103 50h7" stroke="#6FD6C9" stroke-width="6" stroke-linecap="round"/><path d="M41 75.7A32 32 0 1 1 79 75.7c-4 3-6 7-6 11.3v3H47v-3c0-4.3-2-8.3-6-11.3z" fill="#6FD6C9"/><path d="M50 58l10 9 10-9M60 67v21" fill="none" stroke="#0E5E57" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect x="46" y="94" width="28" height="8" rx="4" fill="#3FB5A7"/><rect x="51" y="105" width="18" height="7" rx="3.5" fill="#3FB5A7"/></svg><strong>Nice things to know</strong><p>${esc(factsTeaser())}</p><span class="tile-go" aria-hidden="true">›</span></button></div>`);
   center.innerHTML = parts.join('');
 
@@ -940,6 +957,7 @@ function renderCenter(m) {
   const leadersBox = el('section', 'leaders-box'); leadersBox.id = 'leadersBox'; leadersBox.hidden = !open.leaders; leadersBox.setAttribute('aria-label', 'Bestenlisten');
   leadersBox.innerHTML = leadersHtml(m);
   center.appendChild(leadersBox);
+  if (trikot()) { center.querySelector('.sz-t').after(tableBox); center.querySelector('.sz-a').after(leadersBox); }
 
   // Resultate eines Spieltags: zuerst der letzte mit Resultaten, mit den Pfeilen blättert man durch alle Runden
   if (m.lastPlayed) {
@@ -1109,7 +1127,7 @@ function renderFeed() {
     const open = feedState.expanded.has(i), unread = newsUnread(it);
     const early = p.d && p.d !== shown ? `<small>${esc(p.d.replace(/^0?(\d+)\.0?(\d+)\..*$/, '$1.$2.'))}</small>` : '';
     return `<li class="nf-tl-i${open ? ' is-open' : ''}${FAV.includes(n.team) ? ' fav' : ''}${unread ? ' unread' : ''}" id="news-${i}" style="--c:var(--${n.color});${n.team ? kit(n.team) : '--ka:var(--mc);--kb:var(--mx)'}">
-      <time class="num">${esc(p.t)}${early}</time><span class="nf-dot" aria-hidden="true"><span class="tk-only">${n.team && data?.teams?.[n.team]?.crest ? crestImg(data.teams[n.team].crest) : `<svg viewBox="0 0 24 24">${NEWS_ICON[n.ic]}</svg>`}</span></span>
+      <time class="num">${esc(p.t)}${early}</time><span class="nf-dot" aria-hidden="true"><span class="nf-logo">${n.team && data?.teams?.[n.team]?.crest ? crestImg(data.teams[n.team].crest) : `<svg viewBox="0 0 24 24">${NEWS_ICON[n.ic]}</svg>`}</span></span>
       <div class="nf-tl-main">${newsCat(n)}<button type="button" class="nf-tl-t" data-act="more" data-i="${i}" aria-expanded="${open}">${esc(it.title)}</button>
         ${open ? `<p>${esc(it.text)}</p><span class="nf-meta"><b>${esc(it.source)}</b><i aria-hidden="true"></i><span class="num">${esc(newsWhen(it, todayCH))}</span></span>${newsActs(it, i)}` : ''}</div></li>`;
   };
@@ -1939,7 +1957,7 @@ function renderPlayer() {
           : `<a class="pc-stop-link" href="https://en.wikipedia.org/${s.article ? `wiki/${encodeURIComponent(s.article.replace(/ /g, '_'))}` : `w/index.php?search=${encodeURIComponent(`${s.name} basketball`)}`}" target="_blank" rel="noopener" aria-label="${esc(s.name)} auf Wikipedia"></a>`}
         <span class="logo${s.gap || !s.logo ? ' other' : ''}">${s.gap ? '···' : s.logo ? crestImg(s.logo) : esc(s.badge || '·')}</span><span class="yrs num">${s.now ? `seit ${s.from}` : s.to > s.from ? `${s.from}–${s.to}` : s.from}</span>
         <b>${esc(s.name)}</b><small>${esc(s.gap ? s.sub : s.comps ? [...s.comps].join(', ') : s.sub)}</small></li>`).join('')}</ol>${d.history?.length ? '<p class="box-note small">College und Vereine laut Wikipedia</p>' : ''}</section>` : ''}
-      <section aria-label="Saisonwerte"><h3>Saison ${(() => { const y = Number((/\d{4}/.exec(data?.season || '') || [])[0]); return y ? `${y}/${String(y + 1).slice(2)}` : ''; })()} <small>pro Spiel · ${a.gp} ${a.gp === 1 ? 'Spiel' : 'Spiele'}</small></h3>${a.prov ? `<p class="box-note small">Inkl. ${a.prov === 1 ? 'des letzten Spiels' : `der letzten ${a.prov} Spiele`} aus dem Spielbericht. Die offiziellen Saisonwerte der EuroLeague folgen nach Abschluss der Runde.</p>` : ''}
+      <section aria-label="Saisonwerte"><h3>Saison ${seasonName()} <small>pro Spiel · ${a.gp} ${a.gp === 1 ? 'Spiel' : 'Spiele'}</small></h3>${a.prov ? `<p class="box-note small">Inkl. ${a.prov === 1 ? 'des letzten Spiels' : `der letzten ${a.prov} Spiele`} aus dem Spielbericht. Die offiziellen Saisonwerte der EuroLeague folgen nach Abschluss der Runde.</p>` : ''}
         ${a.gp ? `<div class="pc-stats">${[['pts', 'Punkte'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['pir', 'PIR (Bewertung)']].map(([k, l], i) => `<div class="pc-stat${i ? '' : ' key'}"><b class="num">${de1(a[k])}</b><span>${l}</span></div>`).join('')}</div>
         ${effBlock(playerState.id)}
         <div class="pc-sub"><span><b class="num">${de1(a.min)}</b> Minuten</span><span><b class="num">${a.gs} von ${a.gp}</b> in der Startformation</span><span><b class="num">${de1(a.fd)}</b> gezogene Fouls</span></div>
@@ -2467,7 +2485,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'push-toggle') { profileMenuOpen = false; renderProfileMenu(); togglePush(); }
   else if (act === 'welcome-open') { profileMenuOpen = false; renderProfileMenu(); openWelcome(); }
   else if (act === 'welcome-close') closeWelcome();
-  else if (act === 'look') { setLook(!trikot()); renderProfileMenu(); if ($('#box').open) renderBox(); }
+  else if (act === 'look') { setLook(!trikot()); render(); seasonStats(); renderProfileMenu(); if ($('#box').open) renderBox(); }
   else if (act === 'main-team') { store.set('el-main', t.dataset.c); applyMainKit(); renderProfileMenu(); render(); }
   else if (act === 'pf-open') { profileMenuOpen = false; renderProfileMenu(); konto.openSecurity(); }
   else if (act === 'copy-link') { profileMenuOpen = false; renderProfileMenu(); copyAccessLink(); }
@@ -2691,7 +2709,7 @@ function setupPullToRefresh() {
 function boot() {
   setTab(SPLIT_MQ.matches ? 'spiel' : tab, false); // Laptop: immer mit den Spielen beginnen
   setupPullToRefresh();
-  refresh({ withNews: true }).then(openFromLink).then(() => loadPlayers()).then(render);
+  refresh({ withNews: true }).then(openFromLink).then(() => loadPlayers()).then(() => { render(); seasonStats(); });
   // Willkommens-Hinweis (ersetzt den früheren Wisch-Toast)
   maybeWelcome();
 }
