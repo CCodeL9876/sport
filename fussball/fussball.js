@@ -1215,7 +1215,7 @@ function renderMenu() {
   if (!menuOpen) return;
   const item = (act, ic, label) => `<button type="button" class="pm-item" role="menuitem" data-act="${act}">${icon(ic)}<span>${label}</span></button>`;
   menu.innerHTML = `<div class="pm-head"><span class="pm-avatar" aria-hidden="true">${esc(initials(profileName))}</span><span><b>${esc(profileName)}</b><small>Teams: ${esc(FAV ? [...FAV.values()].join(', ') || 'keine' : LEGACY_FAV.join(', ') || 'keine')}</small></span></div>
-    ${item('fb-fav', 'star', 'Teams wählen')}${item('fb-order-open', 'sort', 'Reihenfolge der Ligen')}${item('fb-usage', 'chart', 'API-Verbrauch')}${item('fb-push', 'bell', pushOn ? 'Mitteilungen (Tore, Aufstellung): Ein' : 'Mitteilungen (Tore, Aufstellung): Aus')}${item('fb-push-test', 'bell', 'Testmeldung senden')}${item('pf-open', 'lock', 'PIN und Geräte')}${item('copy-link', 'share', 'Link für Home-App kopieren')}<hr>${item('profile-logout', 'logout', 'Profil abmelden')}${item('logout', 'logout', 'Von diesem Gerät abmelden')}`;
+    ${item('fb-fav', 'star', 'Teams wählen')}${item('fb-order-open', 'sort', 'Reihenfolge der Ligen')}${item('fb-usage', 'chart', 'API-Verbrauch')}${item('fb-push', 'bell', pushOn ? 'Mitteilungen (Tore, Aufstellung): Ein' : 'Mitteilungen (Tore, Aufstellung): Aus')}${item('fb-push-test', 'bell', 'Testmeldung senden')}${item('pf-open', 'lock', 'PIN und Geräte')}${item('neu-open', 'star', 'Was ist neu')}${item('copy-link', 'share', 'Link für Home-App kopieren')}<hr>${item('profile-logout', 'logout', 'Profil abmelden')}${item('logout', 'logout', 'Von diesem Gerät abmelden')}`;
   menu.querySelector('.pm-item')?.focus();
 }
 function toast(msg) {
@@ -1389,6 +1389,19 @@ function setupPullToRefresh() {
   window.addEventListener('touchcancel', () => { startY = null; reset(); });
 }
 // Aus einer Mitteilung geöffnet (?m=<Spiel>): nach dem Laden zum Spiel springen und Torschützen aufklappen
+// «Neu in der App» (neu.js) verlinkt mit ?zeig=… direkt auf eine Ansicht der Premier League, wenn möglich mit einem deiner Teams
+function showNew(what) {
+  history.replaceState(null, '', location.pathname);
+  if (what === 'chancen' || what === 'elf') { if (what === 'chancen') tabView = 'x'; openSheet('pl', what === 'elf' ? 'xi' : 'table'); return; }
+  const pl = (data?.matches || []).filter((m) => m.l === 'pl' && hasPage(m)).sort((a, b) => (a.utc < b.utc ? -1 : 1));
+  const next = pl.filter((m) => m.st === 'pre' && Date.parse(m.utc) > Date.now()), done = pl.filter((m) => m.st === 'ft').reverse();
+  if (what === 'vorschau' || what === 'bericht') { const l = what === 'bericht' ? done : next, m = l.find(isFav) || l[0]; if (m) { openReport(m); return; } }
+  if (what === 'ausfaelle' || what === 'team') {
+    const m = pl.find(isFav) || next[0] || pl[0];
+    if (m) { openPage({ t: 'team', id: !isFavName(m.h) && isFavName(m.a) ? m.a : m.h, tab: what === 'team' ? 'main' : 'out' }); return; }
+  }
+  openSheet('pl', 'table');
+}
 const openFromPush = new URLSearchParams(location.search).get('m');
 DASH.addEventListener('change', () => { if (data) render(); });
 themeUi();
@@ -1398,6 +1411,7 @@ load().then(() => {
   const q = new URLSearchParams(location.search), st = history.state;
   // Neu geladen: dieselbe Seite wieder zeigen; sonst nach der Adresse
   if (st?.page) { showPage(st.page, st.k); if ($('#fbRep')) return; }
+  if (q.get('zeig')) { showNew(q.get('zeig')); return; }
   if (q.get('team')) { openPage({ t: 'team', id: q.get('team').slice(0, 60), tab: 'main' }, false); return; }
   if (q.get('spieler')) { const n = q.get('spieler').slice(0, 60), bei = (q.get('bei') || '').slice(0, 120); openPage({ t: 'pl', tab: 'main', ...(bei ? { id: `${n}|${bei}`, n, teams: bei } : { id: n }) }, false); return; }
   const m = openFromPush && data?.matches.find((x) => x.id === openFromPush);

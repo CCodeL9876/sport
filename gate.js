@@ -25,6 +25,7 @@ function remember(key) {
 function boot() {
   document.body.classList.add('unlocked');
   import(/^\.\/[\w/-]+\.js$/.test(document.body.dataset.app || '') ? document.body.dataset.app : './meinsport/meinsport.js');
+  import('./neu.js').catch(() => {}); // «Neu in der App»
 }
 
 function cleanUrl() {

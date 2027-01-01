@@ -436,7 +436,7 @@ function renderProfileMenu() {
   menu.innerHTML = `<div class="pm-head"><span class="pm-avatar" aria-hidden="true">${esc(initials(profile?.name))}</span><span><b>${esc(profile?.name || '')}</b><small>${FAV.length} ${FAV.length === 1 ? 'Lieblingsteam' : 'Lieblingsteams'}</small></span></div>
     ${item('fav-edit', 'star', 'Lieblingsteams bearbeiten')}${item('copy-link', 'share', 'Link für Home-App kopieren')}${item('push-toggle', 'bell', `Mitteilungen (Viertel, Endstand): ${pushOn ? 'Ein' : 'Aus'}`)}${item('welcome-open', 'info', 'Einführung anzeigen')}<a class="pm-item" role="menuitem" href="kennzahlen.html">${icon('bars')}<span>Kennzahlen erklärt</span></a>
     ${item('look', 'shirt', `Ansicht: ${trikot() ? 'Trikot' : 'Klassisch'}`)}${trikot() && FAV.length > 1 ? `<div class="pm-main" role="group" aria-label="Hauptteam"><span>Hauptteam</span><div>${FAV.map((c) => `<button type="button" data-act="main-team" data-c="${c}" style="${kit(c)}" aria-pressed="${c === mainTeam()}">${esc(SHORTNAME[c])}</button>`).join('')}</div></div>` : ''}
-    ${item('pf-open', 'lock', 'PIN und Geräte')}<hr>${item('profile-logout', 'logout', 'Profil abmelden')}${item('logout', 'logout', 'Von diesem Gerät abmelden')}`;
+    ${item('pf-open', 'lock', 'PIN und Geräte')}${item('neu-open', 'star', 'Was ist neu')}<hr>${item('profile-logout', 'logout', 'Profil abmelden')}${item('logout', 'logout', 'Von diesem Gerät abmelden')}`;
 }
 
 function profileFormHtml() {

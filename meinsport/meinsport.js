@@ -725,7 +725,7 @@ function openMe() {
   dlg.innerHTML = `<h2 id="msMeT">${esc(store.get('el-profile-name', 'Profil'))}</h2><p>Deine Teams gelten für Basketball und Fussball.</p>
     <button type="button" data-act="add-team">Teams wählen</button>
     <button type="button" data-act="start" id="msStart">Start der App: ${START_NAME[startPage()]}</button>
-    <button type="button" data-act="spoiler" id="msSpoiler">Spoilerschutz: ${spoilerOn() ? 'Ein' : 'Aus'}</button><button type="button" data-act="look" id="msLook">Ansicht: ${lookName()}</button><button type="button" data-act="pf-open">PIN und Geräte</button><button type="button" data-act="theme">Hell oder dunkel</button><button type="button" class="x" data-act="me-close">Schliessen</button>`;
+    <button type="button" data-act="spoiler" id="msSpoiler">Spoilerschutz: ${spoilerOn() ? 'Ein' : 'Aus'}</button><button type="button" data-act="look" id="msLook">Ansicht: ${lookName()}</button><button type="button" data-act="pf-open">PIN und Geräte</button><button type="button" data-act="theme">Hell oder dunkel</button><button type="button" data-act="neu-open">Was ist neu</button><button type="button" class="x" data-act="me-close">Schliessen</button>`;
   dlg.showModal();
 }
 function toggleTheme() {
