@@ -806,14 +806,6 @@ function leadersHtml(m) {
 }
 
 // ---------- Mitte: Spieltag ----------
-function cardFor(g) {
-  const kh = KEYS[g.home] || [], ka = KEYS[g.away] || [];
-  return (news?.items || []).findIndex((it) => {
-    const t = (it.title || '').toLowerCase();
-    return kh.some((k) => t.includes(k)) && ka.some((k) => t.includes(k));
-  });
-}
-
 // Letzte Zeichen jeder Fallblatt-Anzeige, damit nur geänderte Blätter umklappen
 const lastFlaps = new Map();
 
@@ -842,11 +834,13 @@ const closeWhy = (g) => { const d = Math.abs(g.hs - g.as); return g.excWhy || `n
 // Alles, was über die Mitte läuft, wechselt dort die Schriftfarbe (--hb/--ab), damit es auch auf hellen Farben lesbar bleibt.
 // Helle Vereinsfarben mit farbiger Schrift (Maccabi, Real) werden umgekehrt: kräftige Fläche, weisse Schrift.
 const deepKit = (c) => { const k = kitOf(c); return k[1] === '#ffffff' || k[1] === '#111111' || k[0].startsWith('#1') ? k : [k[1], '#ffffff']; };
+// Trikot-Ansicht: gleicher Inhalt als ein Bild: Farben fliessen ineinander, grosse Zahlen, die Spieler stehen in der Mitte, unten läuft es dunkel aus.
 function splitHero(m, g) {
-  const b = loadHero(g), codes = [g.home, g.away], [h, a] = pair(deepKit(g.home), deepKit(g.away)), f = b?.flow, v = mainVideo(g.code);
+  const shirt = trikot();
+  const b = loadHero(g), codes = [g.home, g.away], [h, a] = shirt ? pair(kitOf(g.home), kitOf(g.away)) : pair(deepKit(g.home), deepKit(g.away)), f = b?.flow, v = mainVideo(g.code);
   const end = f?.end || 2400, extra = Math.max(0, Math.round((end - 2400) / 300));
   let chart = !b && !heroBox.off ? '<div class="sd-wait" aria-hidden="true"></div>' : '';
-  if (f?.ev?.length) {
+  if (f?.ev?.length && !shirt) {
     const top = Math.max(8, ...f.ev.map((e) => Math.abs(e[1] - e[2]))) * 1.05, X = (t) => (t / end * 400).toFixed(1), Y = (d) => (60 - d / top * 60).toFixed(1);
     let d = 'M0 60', side = 0, turns = 0;
     for (const e of f.ev) {
@@ -867,42 +861,21 @@ function splitHero(m, g) {
   const best = codes.map((c, i) => {
     const p = bestOf(b?.teams?.[i]);
     if (!p) return '';
-    const u = photoOf(p);
+    const u = shirt ? '' : photoOf(p);
     return `<div class="sd-p">${u ? `<i><img src="${esc(u)}" alt="" loading="lazy"></i>` : ''}<span>${playerBtn(p, c)}<small class="num">${p.pts} Pkt<span${p.reb < p.ast ? ' class="lo"' : ''}> · ${p.reb} Reb</span><span${p.reb >= p.ast ? ' class="lo"' : ''}> · ${p.ast} Ass</span></small></span></div>`;
   });
   const team = (c) => `<span class="sd-t">${logo(m, c)}<span>${esc(name(m, c))}</span></span>`;
-  return `<section class="sd" aria-label="Spiel des Tages" style="--ha:${h[0]};--hb:${h[1]};--aa:${a[0]};--ab:${a[1]}"><div class="sd-h"><h2>Spiel des Tages <span>· Spieltag ${g.round}</span></h2>${v ? `<button type="button" data-act="box-video" data-code="${g.code}" aria-label="Highlights ansehen, ${mmss(v.d)}">${PLAY_SVG}<span class="num">${mmss(v.d)}</span></button>` : ''}</div><div class="sd-c">
-    <div class="sd-s" ${boxAttrs(m, g)}>${team(g.home)}<span class="sd-z num"><b>${g.hs}</b><i>:</i><b>${g.as}</b></span>${team(g.away)}</div>
-    <p class="sd-k">${isKrimi(g) ? FLAME_SVG : ''}${esc(closeWhy(g))}</p>
+  const why = `<p class="sd-k">${isKrimi(g) ? FLAME_SVG : ''}${esc(closeWhy(g))}</p>`, duo = best.some(Boolean) ? `<div class="sd-b">${best.map((x) => x || '<div></div>').join('')}</div>` : '';
+  const splitBody = `<div class="sd-s" ${boxAttrs(m, g)}>${team(g.home)}<span class="sd-z num"><b>${g.hs}</b><i>:</i><b>${g.as}</b></span>${team(g.away)}</div>
+    ${why}
     ${chart || quarters ? `<div class="sd-m" data-act="box" data-code="${g.code}">${chart}${quarters}</div>` : ''}
-    ${best.some(Boolean) ? `<div class="sd-b">${best.map((x) => x || '<div></div>').join('')}</div>` : ''}</div></section>`;
+    ${duo}`;
+  const side = (c, pts) => `<span class="kh-t"><span>${logo(m, c)}${esc(name(m, c))}</span><b${pts > 99 ? ' class="l"' : ''}>${pts}</b></span>`;
+  const men = codes.map((c, i) => { const p = bestOf(b?.teams?.[i]), u = p && photoOf(p); return u ? `<img class="kh-i" src="${esc(u)}" alt="" loading="lazy">` : '<i></i>'; }).join('');
+  const shirtBody = `<div class="kh-m" aria-hidden="true">${men}</div><div class="sd-s num" ${boxAttrs(m, g)}>${side(g.home, g.hs)}${side(g.away, g.as)}</div>
+    <div class="kh-d">${duo}${quarters || (!b && !heroBox.off ? '<div class="sd-wait" aria-hidden="true"></div>' : '')}${why}</div>`;
+  return `<section class="sd${shirt ? ' kh' : ''}" aria-label="Spiel des Tages" style="--ha:${h[0]};--hb:${h[1]};--aa:${a[0]};--ab:${a[1]}${cutOf(h, a)}"><div class="sd-h"><h2>Spiel des Tages <span>· Spieltag ${g.round}</span></h2>${v ? `<button type="button" data-act="box-video" data-code="${g.code}" aria-label="Highlights ansehen, ${mmss(v.d)}">${PLAY_SVG}<span class="num">${mmss(v.d)}</span></button>` : ''}</div><div class="sd-c">${shirt ? shirtBody : splitBody}</div></section>`;
 }
-
-// Trikot-Ansicht: die zwei Spieler gross auf den Vereinsfarben
-function heroDuel(m, g) {
-  const b = loadHero(g);
-  if (!b) return `<div class="hero-art" aria-hidden="true">${HERO_ART}</div>`;
-  const codes = [g.home, g.away], win = g.hs > g.as ? 0 : 1;
-  const card = (t, i) => {
-    const p = bestOf(t);
-    if (!p) return '';
-    const img = photoOf(p);
-    const photo = img ? `<img class="duel-photo" src="${esc(img)}" alt="" loading="lazy">` : '';
-    return `<div class="duel-pl${i === win ? ' win' : ''}" style="--team:${TEAM_COLOR[codes[i]] || favColor(codes[i])};${kits(...codes)[i]}">${photo}
-      <span class="duel-pir num">${p.pir}<small>PIR</small></span><span class="duel-who">${playerBtn(p, codes[i])}</span>
-      <small>${p.pts} Pkt · ${p.reb} Reb · ${p.ast} Ass</small></div>`;
-  };
-  const qs = b.quarters || [];
-  const n = Math.max(...qs.map((q) => q.filter((v) => v != null).length), 0);
-  const qhead = Array.from({ length: n }, (_, k) => `<span class="h">${k < 4 ? `${k + 1}.` : `V${k - 3}`}</span>`).join('');
-  const qrow = (i) => `<span class="t">${logo(m, codes[i], 'xxs')}${esc(short(codes[i]))}</span>${Array.from({ length: n }, (_, k) => {
-    const a = qs[i]?.[k] ?? 0, o = qs[1 - i]?.[k] ?? 0;
-    return `<span class="c${a > o ? ' w' : ''}">${a}</span>`; }).join('')}<b class="c">${i ? g.as : g.hs}</b>`;
-  return `<div class="hero-duel"><div class="duel">${b.teams.slice(0, 2).map(card).join('')}</div>
-    ${n ? `<div class="qline num" style="--n:${n}" role="table" aria-label="Punkte pro Viertel"><span></span>${qhead}<span></span>${qrow(0)}${qrow(1)}</div>` : ''}</div>`;
-}
-
-const HERO_ART ='<svg viewBox="0 0 300 240"><path d="M70 170a95 95 0 1 1 170 -40" fill="none" stroke="#5B7CFA" stroke-width="10" stroke-linecap="round" opacity="0.9"/><path d="M60 150a95 95 0 0 0 40 50" fill="none" stroke="#5B7CFA" stroke-width="10" stroke-linecap="round" opacity="0.5"/><ellipse cx="150" cy="212" rx="70" ry="10" fill="#1B1C38" opacity="0.6"/><circle cx="150" cy="118" r="72" fill="#E8935F"/><circle cx="150" cy="118" r="72" fill="none" stroke="#C86F3B" stroke-width="3"/><path d="M78 118h144M150 46v144M100 66c22 26 22 78 0 104M200 66c-22 26-22 78 0 104" fill="none" stroke="#4A2210" stroke-width="5" stroke-linecap="round"/><ellipse cx="124" cy="86" rx="22" ry="12" fill="#FFFFFF" opacity="0.18" transform="rotate(-30 124 86)"/></svg>';
 
 function renderCenter(m) {
   const center = $('#center');
@@ -966,15 +939,7 @@ function renderCenter(m) {
     : Math.abs(a.hs - a.as) - Math.abs(b.hs - b.as) || (b.hs + b.as) - (a.hs + a.as) || b.at - a.at);
   const big = lives.length ? null : [...finals].sort(thrill)[0];
   if (big) {
-    const ci = cardFor(big);
-    parts.push(!trikot() ? splitHero(m, big) : `<section class="hero" aria-label="Spiel des Tages">
-      ${heroDuel(m, big)}
-      <div class="hero-info"><h2>Spiel des Tages</h2><div class="score" ${boxAttrs(m, big)}>
-        <div class="team" style="${kits(big.home, big.away)[0]}"><span class="pts num">${big.hs}</span><span class="tn">${logo(m, big.home, 'xs')}${esc(name(m, big.home))}</span></div>
-        <span class="arrow" aria-hidden="true">»</span>
-        <div class="team" style="${kits(big.home, big.away)[1]}"><span class="pts num">${big.as}</span><span class="tn">${logo(m, big.away, 'xs')}${esc(name(m, big.away))}</span></div></div>
-        <div class="hero-actions"><span class="pill-dark num">${big.hs}:${big.as} <span class="dim">· ${esc(closeWhy(big))} · Spieltag ${big.round}</span></span>
-        ${ci >= 0 ? `<button type="button" class="btn-accent" data-act="show-news" data-i="${ci}">Zur Meldung <span aria-hidden="true">↓</span></button>` : ''}</div></div></section>`);
+    parts.push(splitHero(m, big));
   }
 
   parts.push(seasonHtml(m));
@@ -1237,16 +1202,6 @@ function setTab(t, scroll = true) {
   store.set('el-tab', t);
   if (t === 'news' && news) newsBadgeAck(); else newsBadge();
   if (scroll) window.scrollTo(0, 0);
-}
-
-function showNews(i) {
-  feedState.q = ''; feedState.cat = ''; $('#newsSearch').value = '';
-  renderFeed();
-  if (!SPLIT_MQ.matches || tab === 'news') setTab('news', false); // am Laptop stehen die News ohnehin rechts
-  const card = document.getElementById(`news-${i}`);
-  if (!card) return;
-  card.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' });
-  card.classList.remove('is-flash'); void card.offsetWidth; card.classList.add('is-flash');
 }
 
 async function share(i) {
@@ -2470,7 +2425,6 @@ document.addEventListener('click', (e) => {
     setTab('spiel', false); render();
     $('.round-nav')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
   } else if (act === 'round') { roundSel = Number(t.dataset.r); const id = t.id; render(); const b = document.getElementById(id); (b && !b.disabled ? b : $('.round-btn:not(:disabled)'))?.focus({ preventScroll: true }); }
-  else if (act === 'show-news') showNews(Number(t.dataset.i));
   else if (act === 'news-cat') { feedState.cat = t.dataset.cat; renderFeed(); }
   else if (act === 'news-search') {
     feedState.search = !feedState.search; $('#feedTools').hidden = !feedState.search;

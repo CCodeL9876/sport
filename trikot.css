@@ -51,13 +51,13 @@
   .el-seg button[aria-current="page"]{background:transparent;color:inherit;border-bottom-color:currentColor;font-weight:800;}
   .el-seg .badge{background:var(--mx, #fff);color:var(--mc, #121212);}
 
-  .today-head h2, .sec-head h2, .stats-head h2.rn-top, .hero-info h2, .box h3, .feed-head, .pc-body h3{color:var(--text);font-weight:800;font-size:1.2rem;letter-spacing:0;}
+  .today-head h2, .sec-head h2, .sd h2, .stats-head h2.rn-top, .box h3, .feed-head, .pc-body h3{color:var(--text);font-weight:800;font-size:1.2rem;letter-spacing:0;}
   .feed-head{border-bottom:0;}
   /* Vorlesen: im Dunkeln ist die Fläche weiss, darum Schrift und Knöpfe in der Gegenfarbe */
   .brief, .brief-main, .brief-btn{color:var(--on-color);} .brief-main, .brief-btn{background:color-mix(in srgb, currentColor 18%, transparent);}
 
   /* ---------- Trikotflächen ---------- */
-  .side, .day-game .t, .flap-row, .score .team, .duel-pl, .team-card, .panel.chart, .box-team, .team-hero, .pc-hero, .tp-av{background:var(--ka);color:var(--kb);box-shadow:inset 0 0 0 1px #8884;}
+  .side, .day-game .t, .flap-row, .team-card, .panel.chart, .box-team, .team-hero, .pc-hero, .tp-av{background:var(--ka);color:var(--kb);box-shadow:inset 0 0 0 1px #8884;}
 
   /* Spielzeilen: Heim | Resultat | Gast */
   .games{gap:8px;}
@@ -98,32 +98,7 @@
   .flap-q, .flap-more, .live-hero:hover .flap-more{color:inherit;font-family:var(--font);font-weight:600;text-transform:none;letter-spacing:0;font-size:0.85rem;}
   .flap-clock .flap{width:auto;height:auto;font-size:1.3rem;}
 
-  /* Spiel des Tages: Zahlen riesig, der beste Spieler steht auf der dunklen Namenstafel */
-  .hero, .hero-info{display:contents;}
-  .hero{display:grid;grid-template-columns:minmax(0,1fr);gap:0;background:none;padding:0;}
-  .hero-info h2{order:0;margin:0 0 10px;}
-  .score{order:1;display:grid;grid-template-columns:1fr 1fr;gap:0;}
-  .score .arrow{display:none;}
-  .score .team{padding:14px 16px 6px;flex-direction:column-reverse;justify-content:flex-end;gap:12px;box-shadow:none;}
-  .score .team:last-child{align-items:flex-end;text-align:right;}
-  .score .tn{margin:0;color:inherit;font:600 1.25rem/1.05 var(--cond);}
-  .score .team:last-child .tn{flex-direction:row-reverse;}
-  .score .tn .logo{width:36px;height:36px;}
-  .score .pts{font:800 clamp(5.4rem, 24vw, 8rem)/0.8 var(--cond);letter-spacing:0;}
-  .hero .hero-duel{order:2;margin:0;gap:0;}
-  .hero-art{display:none;}
-  .duel{gap:0;}
-  .hero .duel-pl, .hero .duel-pl.win{min-height:236px;padding:0 16px 10px;gap:0;background:var(--ka);box-shadow:none;}
-  .duel-pl::after{content:"";position:absolute;inset:auto 0 0;height:78px;background:var(--ink);}
-  .duel-pl > *:not(.duel-photo){color:var(--ink-x);height:auto;}
-  .duel-pl:last-child{text-align:right;align-items:flex-end;}
-  .duel-photo{right:auto;left:50%;bottom:78px;height:150px;max-width:none;transform:translateX(-50%);}
-  .duel-pir{order:3;font-size:0.8rem;line-height:1.3;} .duel-pir small{color:inherit;font-size:inherit;}
-  .duel-who{order:1;max-width:none;font-weight:700;} .duel-pl > small{order:2;max-width:none;color:inherit;font-size:0.78rem;line-height:1.4;}
-  .hero .qline{background:var(--card);}
-  .hero-actions{order:3;gap:0;margin-top:10px;}
-  .pill-dark{background:none;padding:0;min-height:36px;white-space:normal;}
-  .btn-accent, .btn-ghost{border-color:currentColor;color:var(--text);}
+  .btn-ghost{border-color:currentColor;color:var(--text);}
 
   /* Kacheln: ruhiges Raster mit einer grossen Zahl */
 
@@ -238,8 +213,7 @@
     .box-mid{max-width:260px;padding-inline:20px;}
     .brand-area{padding-bottom:22px;}
     .col-left, .col-right{border-inline:1px solid var(--line);}
-    .score .pts{font-size:8rem;}
-    .hero .duel-pl, .hero .duel-pl.win{min-height:290px;} .duel-photo{height:206px;}
+
     .team-card{padding:14px 12px;} .team-card .tname{font-size:1.15rem;}
   }
 }
@@ -263,14 +237,14 @@
   .mtabs button[aria-current="page"]{background:var(--mc, var(--text));color:var(--mx, var(--bg));box-shadow:0 0 0 1px #8884;}
   .nf-chips button{border:0;border-radius:99px;background:var(--card);}
   .nf-chips button[aria-pressed="true"]{background:var(--text);color:var(--bg);}
-  .btn-ghost, .btn-accent{border:0;border-radius:99px;background:var(--card-2);color:var(--text);}
+  .btn-ghost{border:0;border-radius:99px;background:var(--card-2);color:var(--text);}
   .box .seg{border:0;border-radius:99px;padding:4px;background:var(--card);}
   .box .seg button{border-radius:99px;}
   .feed-tools input{border:0;border-radius:99px;background:var(--card);}
   .feed-head button{border-radius:99px;}
 
   /* ---------- Flächen ---------- */
-  .panel, .panel.chart, .team-card, .team-hero, .qline, .brief, .hero .qline, .ts-card, .pl-wrap{border-radius:var(--r);}
+  .panel, .panel.chart, .team-card, .team-hero, .brief, .ts-card, .pl-wrap{border-radius:var(--r);}
   .panel.chart, .team-card, .team-card[data-act="team"]:hover, .team-hero, .chip, .chip[aria-pressed="true"], .pc-hero{background:linear-gradient(150deg, color-mix(in oklab, var(--ka), #fff 14%), var(--ka) 45%, color-mix(in oklab, var(--ka), #000 var(--kd, 26%)));box-shadow:none;}
   .chip{border-radius:16px;}
   .chip[aria-pressed="true"]{outline-width:2px;outline-offset:2px;}
@@ -286,13 +260,13 @@
   .box-top{border-radius:0 0 var(--r) var(--r);}
 
   /* ---------- Zwei Teams, eine Fläche ---------- */
-  .game, .game.fav, .day-game, .day-game.fav, .score, .duel, .box-score{position:relative;overflow:hidden;isolation:isolate;border-radius:var(--r);}
+  .game, .game.fav, .day-game, .day-game.fav, .box-score{position:relative;overflow:hidden;isolation:isolate;border-radius:var(--r);}
   .game::after, .day-game::after, .box-score::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;box-shadow:inset 0 0 0 1px #8884;pointer-events:none;}
-  .side, .day-game .t, .score .team, .box-team, .duel-pl, .hero .duel-pl, .hero .duel-pl.win{background:none;box-shadow:none;}
-  .side, .day-game .t, .score .team, .box-team{position:static;}
-  :is(.side, .day-game .t, .score .team, .box-team) > *{position:relative;z-index:2;}
-  :is(.side, .day-game .t, .score .team, .box-team, .duel-pl)::before{content:"";position:absolute;inset:0;z-index:0;background:var(--ka);pointer-events:none;}
-  :is(.side, .day-game .t, .score .team, .box-team, .duel-pl):last-child::before{-webkit-mask:linear-gradient(90deg, transparent var(--ma, 34%), #000 var(--mb, 66%));mask:linear-gradient(90deg, transparent var(--ma, 34%), #000 var(--mb, 66%));}
+  .side, .day-game .t, .box-team{background:none;box-shadow:none;}
+  .side, .day-game .t, .box-team{position:static;}
+  :is(.side, .day-game .t, .box-team) > *{position:relative;z-index:2;}
+  :is(.side, .day-game .t, .box-team)::before{content:"";position:absolute;inset:0;z-index:0;background:var(--ka);pointer-events:none;}
+  :is(.side, .day-game .t, .box-team):last-child::before{-webkit-mask:linear-gradient(90deg, transparent var(--ma, 34%), #000 var(--mb, 66%));mask:linear-gradient(90deg, transparent var(--ma, 34%), #000 var(--mb, 66%));}
   .g-mid, .game > .result, .game > .result.open, .day-game .mid, .day-game.done .mid, .day-game.live .mid, .box-mid{position:relative;z-index:2;margin-block:7px;border-radius:20px;background:var(--pill);color:#fff;}
   .day-game .mid{padding-inline:12px;}
   .g-mid .result, .g-mid .result.open{margin:0;background:none;}
@@ -300,15 +274,18 @@
   .side:focus-visible, .box-team:focus-visible, .g-video:focus-visible{outline-offset:-4px;}
   .box-team:hover{filter:none;} .box-team:hover b{text-decoration:underline;}
 
-  /* Spiel des Tages: Resultat und Spieler sind ein Bild, unten läuft es ins Dunkle aus */
-  .score{border-radius:var(--r) var(--r) 0 0;}
-  .duel{border-radius:0 0 var(--r) var(--r);background:var(--deep);}
-  .hero .duel-pl, .hero .duel-pl.win{position:relative;overflow:visible;}
-  .duel-pl:first-child::before{right:-100%;} .duel-pl:last-child::before{left:-100%;} .duel .duel-pl::before{bottom:24px;}
-  .duel-photo{z-index:1;bottom:44px;height:190px;}
-  .duel-pl::after{z-index:1;height:150px;background:linear-gradient(transparent, var(--deep) 62%);}
-  .duel-pl > *:not(.duel-photo){z-index:2;color:#fff;}
-  .hero .qline{margin-top:10px;}
+  /* Spiel des Tages: ein niedriges Bild. Aussen Team und Zahl, in der Mitte die zwei Spieler, unten läuft es ins Dunkle aus */
+  .sd-h button, .sd-h button:hover{background:var(--card-2);color:var(--text);}
+  .kh .sd-c{position:relative;isolation:isolate;padding:0;border-radius:var(--r);box-shadow:none;background:linear-gradient(90deg, var(--ha) var(--ma, 34%), var(--aa) var(--mb, 66%)) 0 0/100% 170px no-repeat var(--deep);}
+  .kh .sd-s{grid-template-columns:1fr 1fr;align-items:start;gap:0;height:152px;padding:12px 14px 0;} .kh .sd-s:focus-visible{outline-offset:-5px;border-radius:var(--r);}
+  .kh-t{display:flex;flex-direction:column;align-items:flex-start;gap:12px;color:var(--hb);} .kh-t:last-child{align-items:flex-end;color:var(--ab);}
+  .kh-t > span{display:flex;align-items:center;gap:8px;font:600 1.2rem/1.05 var(--cond);} .kh-t:last-child > span{flex-direction:row-reverse;text-align:right;}
+  .kh-t b{font:800 5.6rem/0.78 var(--cond);} .kh-t b.l{font-size:4.5rem;}
+  .kh-m{position:absolute;z-index:-1;inset:44px 0 auto;height:150px;display:grid;grid-template-columns:1fr 1fr;} .kh-i{height:150px;width:auto;max-width:none;justify-self:end;transform:translateX(10px);} .kh-m > :last-child{justify-self:start;transform:translateX(-10px);}
+  .kh-d{padding:28px 0 12px;margin-top:-28px;background:linear-gradient(transparent, var(--deep) 44px);color:#fff;pointer-events:none;} .kh-d .player-link{pointer-events:auto;}
+  .kh .sd-b{margin:0;} .kh .sd-p, .kh .sd-p:last-child{padding:0 14px;color:#fff;} .kh .sd-p:last-child{justify-content:flex-end;text-align:right;} .kh .sd-p small .lo{display:inline;}
+  @media (max-width:360px){ .sd h2{font-size:0.9rem;} .kh-t > span{font-size:0.95rem;gap:6px;} .kh .logo{width:30px;height:30px;} .kh-t b{font-size:4.8rem;} .kh-t b.l{font-size:3.6rem;} .kh-i{height:126px;margin-top:24px;} }
+  .kh .sd-q{margin-top:8px;} .kh .sd-q b{color:#fff;} .kh .sd-k{margin:4px auto 0;padding:0 14px;background:none;} .kh .sd-wait{height:30px;}
 
   /* Live: Heim oben, Gast unten, Übergang von oben nach unten */
   .live-hero{overflow:hidden;isolation:isolate;border-radius:var(--r);}
@@ -335,7 +312,6 @@
     .box-score, .box.split .box-score{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);}
     .box-team{padding:14px 6px;} .box-team b{font-size:1.1rem;} .box-mid{padding-inline:6px;} .box-mid .num{font-size:2.3rem;}
   }
-  @media (min-width:821px){ .duel-photo{height:240px;} }
   @media (min-width:821px) and (max-width:1099px){ .brand-area{border-radius:0 0 var(--r) var(--r);} }
 }
 
