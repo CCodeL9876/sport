@@ -93,11 +93,10 @@
   .rg-days button:hover{background:var(--card-2);}
   .rg-days [aria-pressed="true"]{background:var(--text);color:var(--bg);} .rg-days [aria-pressed="true"] small{color:inherit;}
 
-  /* Mein Sport: Team-Knöpfe links in zwei Spalten statt als Leiste */
-  .lt-side .ms-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:0;overflow:visible;}
+  /* Mein Sport: Team-Knöpfe links in vier Spalten statt als Leiste */
+  .lt-side .ms-teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:0;overflow:visible;}
   .lt-side .ms-av button,.lt-side .ms-add{background:color-mix(in srgb, var(--card-2) 50%, var(--card));} .lt-side .ms-av button:hover{background:var(--card-2);}
   .lt-side .ms-av button[aria-pressed="true"]{background:color-mix(in srgb, var(--card), #fff 14%);box-shadow:inset 0 0 0 1px var(--line);} .lt-side .ms-add{background:none;}
-  .lt-side .ms-tx b{font-size:0.86rem;} .lt-side .ms-tx em{font-size:0.8rem;}
   .lt-side .msx-w{padding:14px 16px;border-radius:18px;} .lt-side .msx-wt{font-size:1rem;color:var(--text);}
   .lt3 .msx-grid{grid-template-columns:minmax(0,1fr);}
   .lt3 .msx-w.wide{grid-column:1 / -1;}
