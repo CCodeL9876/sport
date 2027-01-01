@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels } from './fussball/index.ts';
+import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -12,6 +12,16 @@ const eq = (name, got, want) => {
   if (ok) passed++; else { failed++; out(`FEHLER ${name}\n  erhalten: ${JSON.stringify(got)}\n  erwartet: ${JSON.stringify(want)}`); }
 };
 
+// --- Fussball: Listen der Ligaseite ---
+{
+  const P = (code, x) => ({ code, n: `P${code}`, t: 1, st: 'a', news: '', ch: null, g: 0, a: 0, min: 900, ...x });
+  const st = { teams: [{ id: 1, n: 'Arsenal' }, { id: 2, n: 'Chelsea' }], players: [P(1, { g: 5, a: 1 }), P(2, { g: 5, a: 3, st: 'i' }), P(3, { a: 4, st: 'd', ch: 75 }), P(4, { st: 's' }), P(5, { st: 'i', min: 0 }), P(6, { st: 'd', ch: 100 }), P(7, { st: 'n' })] };
+  const d = plLists(st, [{ ev: 1, h: 1, a: 2 }, { ev: null, h: 2, a: 1 }]);
+  eq('Liga: Torschützen, bei Gleichstand mehr Vorlagen zuerst', d.scorers.map((p) => p.code), [2, 1]);
+  eq('Liga: Vorlagen', d.assists.map((p) => p.code), [3, 2, 1]);
+  eq('Liga: Ausfälle nach Bedeutung, ohne Einsatz und 100 % weggelassen', d.outs.map((p) => p.code), [2, 3, 4]);
+  eq('Liga: nur angesetzte Paarungen', d.fx, [[1, 'Arsenal', 'Chelsea']]);
+}
 // --- Fussball: erwartete Punkte, Saisonverlauf, Duelle ---
 {
   const r = (x) => Math.round(x * 100) / 100;

@@ -1,10 +1,9 @@
-// Ansichten im Tabellen-Blatt der Premier League: Tabelle nach Chancen, Saisonverlauf und Elf der Woche.
+// Ansichten auf der Seite «Premier League» (liga.js): Tabelle nach Chancen, Saisonverlauf und Elf der Woche.
 // Daten: ?fbseason=pl und ?fbxi=<Spieltag> (supabase/functions/fussball); Laden und Zustand in fussball.js
 import { esc, count, crest, face, short, spaced } from './seiten.js';
 
 const ROW = 30; // Zeilenhöhe in px, auch in fussball.css (.ss-t)
 const JUMP = 5; // ab so vielen Plätzen Unterschied hervorgehoben
-export const viewBar = (cur) => `<div class="fb-seg ss-view" role="tablist" aria-label="Ansicht der Tabelle">${[['p', 'Punkte'], ['x', 'Chancen'], ['c', 'Verlauf']].map(([k, t]) => `<button type="button" role="tab" data-act="ss-view" data-tab="${k}" aria-selected="${k === cur}">${t}</button>`).join('')}</div>`;
 
 // Links der Platz nach Punkten, rechts der Platz nach erwarteten Punkten, dazwischen Linien
 export function chanceHtml(d) {

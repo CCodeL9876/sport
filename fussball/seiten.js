@@ -5,7 +5,7 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 const PL = 'https://resources.premierleague.com/premierleague25';
 export const photoUrl = (code) => `${PL}/photos/players/110x140/${Number(code)}.png`;
 export const spaced = (n) => String(n).replace(/\.(?=\p{L})/u, '. '); // FPL schreibt «B.Fernandes»
-const SHORT = { 'Manchester United': 'Man United', 'Manchester City': 'Man City', 'Tottenham Hotspur': 'Tottenham', 'Nottingham Forest': 'Nottingham', 'Newcastle United': 'Newcastle', 'Leeds United': 'Leeds', 'Coventry City': 'Coventry', 'Hull City': 'Hull', 'Ipswich Town': 'Ipswich' };
+const SHORT = { 'Brighton & Hove Albion': 'Brighton', 'AFC Bournemouth': 'Bournemouth', 'Manchester United': 'Man United', 'Manchester City': 'Man City', 'Tottenham Hotspur': 'Tottenham', 'Nottingham Forest': 'Nottingham', 'Newcastle United': 'Newcastle', 'Leeds United': 'Leeds', 'Coventry City': 'Coventry', 'Hull City': 'Hull', 'Ipswich Town': 'Ipswich' };
 export const short = (n) => SHORT[n] || n;
 export const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const comma = (x, d = 2) => Number(x).toFixed(d).replace('.', ',').replace('-', '−');

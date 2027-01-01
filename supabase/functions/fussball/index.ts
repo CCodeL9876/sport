@@ -23,6 +23,7 @@
 //     frühere Saisons; mit &career=1 nur die Karriere (Wikipedia)
 //   GET ?fbpreview=bb-<uuid> → Vorschau vor dem Anpfiff (Premier League): pro Team Rang, Form, Chancen pro Spiel, Ausfälle; letzte Duelle (sechs Saisons)
 //   GET ?fbseason=pl → Tabellenplatz und Punkte nach jedem Spieltag, dazu die Tabelle nach erwarteten Punkten (aus xG)
+//   GET ?fbliga=pl → wichtigste Ausfälle aller Teams, Torschützen, Vorlagen und die Paarungen je Spieltag (aus FPL)
 //   GET ?fbxi=<Spieltag | 0> → Elf der Woche nach der Spielwertung von FPL (0 = letzter abgeschlossener Spieltag)
 //   GET ?fbplayer=bb:<uuid> → Spielerprofil aus Big Balls (Steckbrief, Transfers, Saisonwerte) + Wikipedia
 //   GET ?fbplayer=<Sportradar-Spieler-Nr.> → Spielerprofil: Steckbrief und Saisonwerte (Sportradar, 7 Tage gespeichert), letzte Spiele (6 Std.),
@@ -1864,6 +1865,15 @@ async function plEleven(q, now) {
   await cacheSet(ck, list);
   return { v: 1, available: true, ev: want, last, team: list };
 }
+// Für die Seite der Liga: Ausfälle nach Bedeutung (Spielzeit, Tore und Vorlagen zählen mehr; wer wohl spielt, rückt nach hinten), Torschützen,
+// Vorlagen und die Paarungen je Spieltag
+export function plLists(st, season) {
+  const team = new Map(st.teams.map((t) => [t.id, t])), row = (p) => ({ code: p.code, n: p.n, t: team.get(p.t)?.n || '', g: p.g, a: p.a });
+  const weight = (p) => (p.min + 120 * (3 * p.g + 2 * p.a)) * (1 - (Number(p.ch) || 0) / 150);
+  const outs = st.players.filter((p) => ['d', 'i', 's'].includes(p.st) && p.ch !== 100 && p.min > 0).sort((x, y) => weight(y) - weight(x)).slice(0, 12).map((p) => ({ ...row(p), st: p.st, news: p.news, ch: p.ch }));
+  const best = (k, o) => st.players.filter((p) => p[k] > 0).sort((x, y) => y[k] - x[k] || y[o] - x[o] || x.min - y.min).slice(0, 15).map(row);
+  return { outs, scorers: best('g', 'a'), assists: best('a', 'g'), fx: season.filter((f) => f.ev).map((f) => [f.ev, team.get(f.h)?.n || '', team.get(f.a)?.n || '']) };
+}
 // Vergleich mit Spielern derselben Position, pro 90 Minuten; nur wer genug gespielt hat
 const CMP = { 1: [['Paraden', (p) => p.sv], ['Verhinderte Tore', (p) => p.xgc - p.gc], ['Spiele ohne Gegentor', (p) => p.cs]],
   2: [['Klärungen und Blocks', (p) => p.cbi], ['Ballgewinne', (p) => p.rec], ['Tackles', (p) => p.tk], ['Spiele ohne Gegentor', (p) => p.cs], ['Erwartete Vorlagen', (p) => p.xa]],
@@ -2713,7 +2723,7 @@ async function goalGet(path, q = {}) {
   throw new Error(last);
 }
 const goalList = (d) => (Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(d?.response) ? d.response : []);
-const FN_VERSION = '2027-01-01c';
+const FN_VERSION = '2027-01-01d';
 async function handle(req) {
   const cors = corsFor(req);
   const headers = { ...cors, 'Content-Type': 'application/json' };
@@ -2758,11 +2768,12 @@ async function handle(req) {
       return new Response(JSON.stringify(d || { v: 1, available: false, error: 'unbekanntes Spiel' }), { status: d ? 200 : 404, headers });
     } catch { return new Response(JSON.stringify({ v: 1, available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
   }
-  if (params.has('fbpreview') || params.has('fbseason') || params.has('fbxi')) {
+  if (params.has('fbpreview') || params.has('fbseason') || params.has('fbxi') || params.has('fbliga')) {
     try {
       const now = Date.now(); let d;
       if (params.has('fbpreview')) d = await plPreview(String(params.get('fbpreview')), now);
       else if (params.has('fbxi')) d = await plEleven(params.get('fbxi'), now);
+      else if (params.has('fbliga')) { const st = params.get('fbliga') === 'pl' ? await fplStats(now) : null; d = st ? { v: 1, available: true, ...plLists(st, await fplSeason(now)) } : { v: 1, available: false }; }
       else { const s = params.get('fbseason') === 'pl' ? await plSeason(now) : null; d = s?.course.rounds.length ? { v: 1, available: true, ...s.course } : { v: 1, available: false }; }
       return new Response(JSON.stringify(d || { v: 1, available: false, error: 'unbekanntes Spiel' }), { status: d ? 200 : 404, headers });
     } catch (err) { console.error('pl', String(err?.message || err)); return new Response(JSON.stringify({ v: 1, available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
