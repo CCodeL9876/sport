@@ -22,9 +22,9 @@ body:not(.unlocked) .ms, body:not(.unlocked) .ms-tabs{display:none;}
 .ms-logo.lg{width:34px;height:34px;}
 .ms-logo.none{display:inline-block;}
 /* Spiele */
-.ms-av.b,.ms-feed li.b{--c:var(--bk);}
-.ms-av.f,.ms-feed li.f{--c:var(--fb);}
-.ms-av.c,.ms-feed li.c{--c:#E30613;}
+.ms-feed li.b{--c:var(--bk);}
+.ms-feed li.f{--c:var(--fb);}
+.ms-feed li.c{--c:#E30613;}
 .ms-logo.ab{display:inline-grid;place-items:center;border-radius:50%;background:var(--card-2, #3B3E69);color:var(--dim);font:600 0.42rem/1 var(--mono);letter-spacing:0;overflow:hidden;}
 .ms-logo.ab.lg{font-size:0.66rem;}
 .ms-logo.ab.flag{font-size:0.74rem;}
@@ -42,7 +42,7 @@ a.live-hero{text-decoration:none;}
 .ms-feed p{margin:0;color:var(--dim);font-size:0.82rem;}
 .ms-feed b{font-weight:600;color:var(--text);}
 /* Teams */
-.ms-teams{display:flex;align-items:flex-start;gap:4px;overflow-x:auto;margin:0 -14px;padding:2px 14px 6px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:14px;}
+.ms-teams{display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:2px 14px 6px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:14px;}
 .ms-teams::-webkit-scrollbar{display:none;}
 /* Teamwahl */
 .ms-me.ms-pick{width:min(460px, calc(100% - 24px));max-height:min(640px, calc(100dvh - 48px));}
@@ -81,23 +81,21 @@ a.live-hero{text-decoration:none;}
 /* Eigene Vereinswappen (basketball/img, z. B. BC Arlesheim): weisser Kreis, damit die dunklen Linien lesbar sind */
 img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;box-sizing:border-box;}
 
-/* Deine Teams als Wappen-Leiste: Ring in der Sportfarbe, live rot pulsierend, darunter Stand bzw. letztes Resultat */
-.ms-av{position:relative;flex:0 0 76px;scroll-snap-align:start;min-width:0;}
-.ms-av button{width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border-radius:12px;}
-.ms-av button:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
-.ms-ring{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 0 0 2.5px var(--c), 0 0 0 0 transparent;}
-.ms-av.live{--c:var(--live);}
-.ms-av.live .ms-ring{animation:ms-pulse 1.6s ease-in-out infinite;}
-@keyframes ms-pulse{50%{box-shadow:0 0 0 2.5px var(--c), 0 0 0 6px color-mix(in srgb, var(--live) 22%, transparent);}}
-.ms-ring .ms-logo.lg{width:34px;height:34px;}
-.ms-ring .ms-logo.ab.lg{width:34px;height:34px;font-size:0.6rem;}
-.ms-av b{display:block;max-width:100%;font-size:0.72rem;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.ms-av em{display:block;max-width:100%;font-style:normal;font-size:0.68rem;font-weight:600;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.ms-av em.w{color:var(--green);} .ms-av em.l{color:var(--coral-text);} .ms-av em.on{color:var(--live);}
-.ms-add{flex:0 0 70px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--dim);font:inherit;font-size:0.72rem;font-weight:600;cursor:pointer;padding:0;}
-.ms-add span{width:54px;height:54px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:1.4rem;font-weight:500;color:var(--text);}
-.ms-add:focus-visible span{outline:2px solid var(--blue-hi);outline-offset:2px;}
-@media (prefers-reduced-motion: reduce){ .ms-av.live .ms-ring{animation:none;} }
+/* Team-Leiste: pro Team ein Knopf, Wappen oben, Name und Spieltag darunter. Beim gewählten liegt die Schrift auf der Teamfarbe (--ka/--kb) */
+.ms-av{flex:0 0 92px;scroll-snap-align:start;min-width:0;}
+.ms-av.all{--ka:var(--text);--kb:var(--bg);}
+.ms-av button,.ms-add{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;padding:10px 0 0;border:0;border-radius:18px;overflow:hidden;background:var(--card);color:inherit;font:inherit;text-align:center;cursor:pointer;}
+.ms-av button:focus-visible,.ms-add:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
+.ms-av .ms-logo.lg,.ms-av .icon,.ms-add .icon{width:40px;height:40px;}
+.ms-av .icon,.ms-add .icon{padding:5px;stroke-width:1.7;}
+.ms-av .ms-logo.ab.lg{font-size:0.66rem;}
+.ms-tx{display:block;width:100%;margin-top:6px;padding:4px 5px 9px;}
+.ms-tx b{display:block;font-size:0.78rem;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ms-tx em{display:flex;align-items:center;justify-content:center;gap:4px;font-style:normal;font-size:0.76rem;line-height:1.3;color:var(--dim);white-space:nowrap;}
+.ms-tx em.on{font-weight:700;color:var(--live);} .ms-tx em .ms-dot{width:7px;height:7px;}
+.ms-av button[aria-pressed="true"]{background:color-mix(in srgb, var(--card), #fff 14%);}
+.ms-av button[aria-pressed="true"] .ms-tx{background:var(--ka);color:var(--kb);} .ms-av button[aria-pressed="true"] em{color:inherit;} .ms-av button[aria-pressed="true"] .ms-dot{background:currentColor;}
+.ms-add{flex:0 0 92px;scroll-snap-align:start;background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--dim);}
 
 /* ---------- Startseite: Matchplakat oben, darunter Kacheln (Variante D + F) ---------- */
 :root{--ch:#5B7CFA;}
@@ -215,13 +213,6 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 .msx-spark-l{display:flex;justify-content:space-between;font-size:0.68rem;color:var(--faint);}
 
 /* ---------- Partien aller Teams und Teamseite (partien.js) ---------- */
-/* Wappen-Leiste: das gewählte Team bekommt einen Strich darunter */
-.ms-av button{position:relative;padding:4px 0 8px;}
-.ms-av button[aria-pressed="true"]::after{content:"";position:absolute;bottom:0;left:50%;width:30px;height:4px;margin-left:-15px;border-radius:2px;background:var(--blue-hi);}
-.ms-av button[aria-pressed="false"] b{font-weight:500;color:var(--dim);}
-.ms-av.all{--c:var(--line);}
-.ms-add{padding-top:4px;}
-.mp-all{display:grid;grid-template-columns:auto auto;gap:2px;} .mp-all .ms-logo{width:16px;height:16px;} .mp-all .ms-logo.ab{font-size:0.3rem;}
 .mp-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:16px;background:var(--panel);}
 .mp-seg button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 6px;border:0;border-radius:12px;background:none;color:var(--dim);font:inherit;font-size:0.92rem;font-weight:600;cursor:pointer;}
 .mp-seg [aria-pressed="true"]{background:var(--text);color:var(--bg);}
@@ -302,7 +293,6 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
  .msx-row::before{content:"";order:0;grid-column:2;grid-row:1;width:26px;height:16px;border-radius:99px;background:linear-gradient(90deg,var(--k1) 32%,var(--k2) 68%);box-shadow:0 0 0 1px #8885;}
  .msx-row span:first-child{grid-column:1;grid-row:1;}
  .msx-tbl div{grid-template-columns:8px 30px minmax(0,1fr) auto auto;} .msx-tbl div::before{content:"";width:8px;height:26px;border-radius:99px;background:var(--ka);box-shadow:inset 0 0 0 1px #8886;}
- .ms-ring{background:#fff;box-shadow:0 0 0 3px var(--ka,var(--c)),0 0 0 4px #8884;} .ms-av b{font:600 .95rem/1.15 var(--cond);} .ms-av em{font-size:.76rem;}
  .msx-dots i.on{background:var(--mc, #121212);}
  .msx-k{font-size:.88rem;} .msx-k span{color:#fff!important;background:rgba(12,12,12,.62);border-radius:99px;padding:5px 12px;}
  /* Nächstes Spiel: beide Farben laufen ineinander */
@@ -314,7 +304,7 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
  .mp-th{background:linear-gradient(150deg,color-mix(in oklab,var(--ka),#fff 8%),var(--ka) 45%,color-mix(in oklab,var(--ka),#000 var(--kd,24%)));}
  .mp-sc{font:800 1.3rem/1.35 var(--cond);} .mp-star>b{font:800 1.9rem/1 var(--cond);} .mp-star{border-radius:20px;}
  .mp-seg,.mp-seg button,.mp-show,.mp-more{border-radius:99px;} .mp-seg [aria-pressed="true"]{background:var(--mc);color:var(--mx);} .mp-cd{border-radius:16px;}
- .ms-av.all .ms-ring{background:var(--card);} .ms-av button[aria-pressed="true"]::after{background:var(--mc);}
+ .ms-av button,.ms-add{border-radius:24px;} .ms-tx b{font:600 .95rem/1.2 var(--cond);}
  /* Live und beendet */
  .msx-poster{background:none;box-shadow:none;padding:0;color:var(--text);} .msx-poster>.msx-k{display:none;} .msx-board{padding:0;border-radius:28px;}
  .msx-board .flap-row{padding:12px 16px;} .msx-board .flap-row .flap{width:auto;height:auto;font:800 3.8rem/1 var(--cond);} .msx-board .flap-name{padding:0;font:800 1.7rem/1.05 var(--cond);}
@@ -338,5 +328,5 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
  .ms-top::before{inset:0 -100vw -110px;}
  .lt-areas a,.ms-top small,.lt-logo{color:inherit;} .lt-areas a{border-radius:99px;} .lt-areas a[aria-current]{background:var(--mx, #fff);color:var(--mc, #121212);}
  .ms-top .theme-btn{border:0;border-radius:99px;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;} .ms-top #profileBtn{background:var(--mx, #fff);color:var(--mc, #121212);}
- .ms-main.lt3{padding-top:30px;} .lt-side .ms-av button{min-height:56px;} .lt-side .ms-ring{width:40px;height:40px;} .lt-side .ms-av b{font-size:1.1rem;} .lt-row b{font-weight:700;}
+ .ms-main.lt3{padding-top:30px;} .lt-row b{font-weight:700;}
 }}

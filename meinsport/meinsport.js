@@ -262,11 +262,12 @@ function whenShort(at) {
   const d = dayKey(at), now = Date.now(), o = zone(new Date(at), { weekday: 'short' });
   return d === dayKey(now) ? hhmm(at) : d === dayKey(now + 864e5) ? 'Morgen' : at - now < 6.5 * 864e5 ? (o.weekday || '').replace('.', '') : `${Number(d.slice(8))}.${Number(d.slice(5, 7))}.`;
 }
-// Wappen-Leiste: «Alle» und jedes Team; am Laptop untereinander in der linken Spalte
+// Team-Leiste: «Alle» und jedes Team als Knopf; am Laptop in zwei Spalten links
+const ALL_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/></svg>', ADD_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function stripHtml(teams) {
-  const btn = (v, cls, kit, ring, name, tag, on) => `<div class="ms-av ${cls}" style="${kit}"><button type="button" data-act="view" data-v="${esc(v)}" aria-pressed="${ui.view === v}"><span class="ms-ring">${ring}</span><b>${esc(name)}</b><em class="num${on ? ' on' : ''}">${esc(tag)}</em></button></div>`;
-  return btn('all', 'all', '', `<span class="mp-all">${teams.slice(0, 4).map((t) => crest(t.logo, '', t.ab)).join('')}</span>`, 'Alle', 'Partien')
-    + teams.map((t) => { const L = t.live, home = L && t.is(L, true); return btn(t.v, `${t.sport}${L ? ' live' : ''}`, t.kit, crest(t.logo, 'lg', t.ab), t.name, L ? `${(home ? L.hs : L.as) ?? 0}:${(home ? L.as : L.hs) ?? 0}` : t.next ? whenShort(t.next.at) : '–', !!L); }).join('');
+  const btn = (v, kit, pic, name, tag, on) => `<div class="ms-av${v === 'all' ? ' all' : ''}" style="${kit}"><button type="button" data-act="view" data-v="${esc(v)}" aria-pressed="${ui.view === v}">${pic}<span class="ms-tx"><b>${esc(name)}</b><em class="num${on ? ' on' : ''}">${on ? '<i class="ms-dot"></i>' : ''}${esc(tag)}</em></span></button></div>`;
+  return btn('all', '', ALL_ICON, 'Alle', 'Partien')
+    + teams.map((t) => { const L = t.live, home = L && t.is(L, true); return btn(t.v, t.kit, crest(t.logo, 'lg', t.ab), t.name, L ? `${(home ? L.hs : L.as) ?? 0}:${(home ? L.as : L.hs) ?? 0}` : t.next ? whenShort(t.next.at) : '–', !!L); }).join('');
 }
 
 // ---------- Plakate: laufende und eben beendete Spiele ----------
@@ -495,7 +496,7 @@ function render() {
   const wideOf = (n) => wide.filter((h) => h.startsWith(`<div class="msx-w wide"><span class="msx-wt"><span>${n}`)).join('');
   const extra = team || ui.seg !== 'next' ? '' : WIDE.matches ? wideOf('Heute sonst') : wideOf('Live-Feed') + wideOf('Heute sonst') + wideOf('Deine Tabellen');
   const gridHtml = extra ? `<div class="msx-grid">${extra}</div>` : '';
-  const teamsHtml = `<div class="ms-teams" role="group" aria-label="Alle Partien oder ein Team" data-keep="teams">${stripHtml(teams)}<button type="button" class="ms-add" data-act="add-team" aria-haspopup="dialog" aria-label="Teams hinzufügen oder entfernen"><span aria-hidden="true">+</span>Teams</button></div>`;
+  const teamsHtml = `<div class="ms-teams" role="group" aria-label="Alle Partien oder ein Team" data-keep="teams">${stripHtml(teams)}<button type="button" class="ms-add" data-act="add-team" aria-haspopup="dialog" aria-label="Teams hinzufügen oder entfernen">${ADD_ICON}<span class="ms-tx"><b>Teams</b><em>wählen</em></span></button></div>`;
 
   const fails = [elFailed && 'EuroLeague', chFailed && 'Schweizer Basketball', fbFailed && 'Fussball'].filter(Boolean);
   const note = (fails.length ? `<p class="ms-note">${fails.join(' und ')} gerade nicht erreichbar, angezeigt wird der letzte Stand.</p>` : '')
