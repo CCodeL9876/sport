@@ -158,6 +158,11 @@ Dieser Tick prüft nun auch fällige Vor-/Nach-Spiel-Aktualisierungen: Aufstellu
 Statistiken nach Spielende sowie Tabellen und Torschützenlisten nach dem letzten beendeten Spiel der Liga am lokalen Tag.
 Teamstatistiken kommen nach Spielende von Big Balls (dauerhaft im Cache); während des Spiels liefert Sportradar sie für UCL, Premier League und Championship.
 
+**Spielbericht (zurzeit Premier League):** Ein Tipp auf ein laufendes oder beendetes Spiel öffnet eine eigene Seite (`fussball/bericht.js`, Adresse `fussball/?m=<Spiel>`)
+mit Spielverlauf, Chancen (xG), besten Spielern, Statistik und Aufstellung. Daten über `?fbreport=<Spiel>`: Fantasy Premier League (beste Spieler, Platzverweise,
+xG während des Spiels), Big Balls (Torminuten nach Spielende) und football-data.co.uk (xG, Schiedsrichter und Teamwerte nach Spielende). Spielerfotos kommen von
+`resources.premierleague.com`. Nach Spielende wird der Bericht dauerhaft gespeichert. Weitere Ligen: `REPORT` in `bericht.js` und `REPORT_LEAGUES` in der Funktion ergänzen.
+
 Versionsabgleich: Jede Funktion antwortet auf `?version=1` mit `{ fn, version }` (Konstante `FN_VERSION` im Code, bei jeder Änderung erhöhen). So lässt sich prüfen, ob die bei Supabase laufende Version dem Repository entspricht.
 
 Tests der reinen Funktionen (ohne Netz): `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs`

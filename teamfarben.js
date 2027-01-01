@@ -65,6 +65,17 @@ export function pair(h, a) {
   return [h, dist(h[0], a[0]) < 60 ? [W, a[0] === W ? a[1] : lum(a[0]) > 0.18 ? S : a[0], '#8a8a8a'] : a];
 }
 const lum = (c) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+// Vereinsfarbe als Balken oder Fläche auf einer Karte (bg): so weit aufhellen oder abdunkeln, bis sie sich abhebt (Kontrast 3:1)
+export function readable(c, bg) {
+  // Nur die Helligkeit (HSL) ändern, damit die Farbe kräftig bleibt
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l0 = (max + min) / 2;
+  const s = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0, h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const hex = (l) => `#${[0, 8, 4].map((n) => { const k = (n + h * 2) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }).join('')}`;
+  const B = lum(bg), up = B < 0.3, ok = (x) => { const L = lum(x); return (Math.max(L, B) + 0.05) / (Math.min(L, B) + 0.05) >= 3; };
+  if (ok(c)) return c;
+  for (let l = l0; l >= 0 && l <= 1; l += up ? 0.03 : -0.03) if (ok(hex(l))) return hex(l);
+  return up ? W : S;
+}
 // Weiss mischt sich mit kräftigen Farben unsauber: dort nur ein kurzer Übergang (--ma/--mb)
 export const cutOf = (h, a) => (h[0] === W || a[0] === W ? ';--ma:45%;--mb:55%' : '');
 // Farbe des Hauptteams für Kopf und Leiste, Ton des hellen Hintergrunds (--mt); theme-boot.js setzt sie beim nächsten Öffnen schon vor dem

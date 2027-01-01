@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch } from './fussball/index.ts';
+import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -11,6 +11,30 @@ const eq = (name, got, want) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
   if (ok) passed++; else { failed++; out(`FEHLER ${name}\n  erhalten: ${JSON.stringify(got)}\n  erwartet: ${JSON.stringify(want)}`); }
 };
+
+// --- Fussball: Spielbericht ---
+{
+  const g = (m, s, n) => ({ m, s, n });
+  eq('dedupeGoals doppelt gemeldet', dedupeGoals([g('45+8', 2, 'Treymaurice Nyoni'), g('45', 2, 'T. Nyoni'), g('62', 2, 'A. Mac Allister')]), [g('45+8', 2, 'T. Nyoni'), g('62', 2, 'A. Mac Allister')]);
+  eq('dedupeGoals echter Doppelpack', dedupeGoals([g('45+1', 1, 'A. Isak'), g('45+4', 1, 'A. Isak'), g('60', 1, 'A. Isak')]).length, 3);
+  eq('dedupeGoals Penalty bleibt', dedupeGoals([g('30', 1, 'John McGinn (Pen.)'), g('30', 1, 'J. McGinn')]), [g('30', 1, 'J. McGinn (Pen.)')]);
+  eq('dedupeGoals ohne Minute', dedupeGoals([g('', 1, 'B. Saka'), g('', 1, 'Bukayo Saka')]).length, 2);
+  const csv = '\uFEFFDiv,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG,Referee,HxG,AxG,HS,AS,HST,AST,HF,AF,HC,AC,HY,AY,HR,AR\r\nE0,30/12/2026,20:15,Aston Villa,Liverpool,2,5,A Madley,2.23,3.39,18,22,7,10,9,12,9,5,2,2,1,0\r\nE0,31/12/2026,20:15,Man United,Hull,,,,,,,,,,,,,,,,,\r\n';
+  const fd = parseFd(csv);
+  eq('parseFd Werte', [fd[0].d, fd[0].ref, fd[0].xg, fd[0].st.away.shots, fd[0].st.home.red], ['2026-12-30', 'A. Madley', [2.23, 3.39], 22, 1]);
+  eq('parseFd leere Felder', [fd[1].xg, fd[1].st.home.shots], [null, null]);
+  eq('parseFd Fehlerseite', parseFd('<html>'), []);
+  eq('fplSame Man United', fplSame('Man United', 'Manchester United'), true);
+  const p = (id, min, xg, x = {}, fxs = [7]) => ({ id, stats: { expected_goals: String(xg), starts: 1, recoveries: 3, ...x }, explain: fxs.map((f) => ({ fixture: f, stats: [{ identifier: 'minutes', value: min }] })) });
+  const boot = { players: { 1: 'Villa-Mann', 2: 'Wirtz', 3: 'Bank' }, info: { 1: [7, 11, 2], 2: [14, 22, 3], 3: [14, 33, 4] } };
+  const fx = { id: 7, started: true, finished: true, team_h: 7, team_a: 14, stats: [{ identifier: 'bps', h: [{ element: 1, value: 5 }], a: [{ element: 2, value: 66 }] }, { identifier: 'goals_scored', h: [], a: [{ element: 2, value: 1 }] }, { identifier: 'red_cards', h: [{ element: 1, value: 1 }], a: [] }] };
+  const sm = fplSummary({ elements: [p(1, 39, 0.4), p(2, 90, 1.11), p(3, 0, 0)] }, [fx, { id: 8, started: false }], boot);
+  eq('fplSummary xG', sm[7].xg, [0.4, 1.11]);
+  eq('fplSummary bester Spieler', [sm[7].best[0].n, sm[7].best[0].g, sm[7].best[0].p, sm[7].best.length], ['Wirtz', 1, 66, 2]);
+  eq('fplSummary Platzverweis', sm[7].red, [{ n: 'Villa-Mann', s: 1, m: 39 }]);
+  eq('fplSummary nur begonnene Spiele', Object.keys(sm), ['7']);
+  eq('fplSummary Doppelrunde ohne xG', fplSummary({ elements: [p(1, 90, 0.4, {}, [7, 9])] }, [fx], boot)[7].xg, null);
+}
 
 // --- Fussball: dasselbe Spiel in zwei Quellen (falsche Resultate bei «City», «Real» …) ---
 {

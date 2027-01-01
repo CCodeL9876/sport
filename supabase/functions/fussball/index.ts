@@ -15,6 +15,9 @@
 //   GET ?fbleague=ucl|pl|efl|bl1|laliga|seriea|ligue1&kind=table|scorers → Tabelle bzw. Torschützenliste; nach letztem Spiel am Tag vorgewärmt, sonst Cache bis zu 24 Std.
 //   GET ?fbdetail=bb-<uuid>&kind=lineup|stats → Aufstellung (Startelf, Ersatzbank mit Rückennummern benchNo, Trainer) bzw. Teamstatistik eines Spiels;
 //     Aufstellung PL/CL von Sportradar (solange verfügbar), sonst Big Balls; Statistik nach Spielende von Big Balls, Sportradar (PL/CL/Championship) während des Spiels und als Ersatz
+//   GET ?fbreport=bb-<uuid> → Spielbericht (nur Ligen in REPORT_LEAGUES, zurzeit Premier League): Tore, xG, beste Spieler, Platzverweise, Schiedsrichter
+//     → { v: 1, available, goals: [{ m, s, n }], xg: [Heim, Gast], xgSrc, best: [{ n, s, code, pos, p, g, a, min, rec, sv }], red: [{ n, s, m }], ref, st: { home, away }, final }
+//     Quellen: FPL (inoffiziell), Big Balls (Tore mit Minuten), football-data.co.uk (xG, Schiedsrichter, Teamwerte; Spiele vom Vortag)
 //   GET ?fbplayer=bb:<uuid> → Spielerprofil aus Big Balls (Steckbrief, Transfers, Saisonwerte) + Wikipedia
 //   GET ?fbplayer=<Sportradar-Spieler-Nr.> → Spielerprofil: Steckbrief und Saisonwerte (Sportradar, 7 Tage gespeichert), letzte Spiele (6 Std.),
 //     Karriere und Foto aus Wikipedia/Wikidata
@@ -327,10 +330,12 @@ async function fplJson(path) {
 }
 async function fplBoot(now) {
   const hit = await cacheGet('fplboot');
-  if (hit && now - hit.at < 24 * 3600 * 1000) return hit.data;
+  // «info» (Team, Foto-Nummer, Position) fehlt in älteren Einträgen: dann neu laden
+  if (hit?.data?.info && now - hit.at < 24 * 3600 * 1000) return hit.data;
   try {
     const d = await fplJson('bootstrap-static/');
     const data = { teams: Object.fromEntries((d.teams || []).map((t) => [t.id, t.name])), players: Object.fromEntries((d.elements || []).map((p) => [p.id, p.web_name])),
+      info: Object.fromEntries((d.elements || []).map((p) => [p.id, [p.team, p.code, p.element_type]])),
       events: (d.events || []).map((e) => ({ id: e.id, dl: e.deadline_time })) };
     if (Object.keys(data.teams).length) await cacheSet('fplboot', data);
     return data;
@@ -344,11 +349,14 @@ async function fplFixtures(ev, now, live) {
   // Bei einem FPL-Ausfall nur ganz frische Daten weiterverwenden, sonst übernehmen die anderen Quellen
   catch { return hit && now - hit.at < 3 * 60 * 1000 ? hit.data : []; }
 }
-const FPL_ALIAS = { manutd: 'manchesterunited', mancity: 'manchestercity', spurs: 'tottenhamhotspur', nottmforest: 'nottinghamforest', wolves: 'wolverhamptonwanderers', sheffieldutd: 'sheffieldunited' };
+const FPL_ALIAS = { manutd: 'manchesterunited', manunited: 'manchesterunited', mancity: 'manchestercity', spurs: 'tottenhamhotspur', nottmforest: 'nottinghamforest', wolves: 'wolverhamptonwanderers', sheffieldutd: 'sheffieldunited' };
 export const fplSame = (fplName, ours) => {
   const a0 = teamKey(fplName), a = FPL_ALIAS[a0] || a0, b = teamKey(ours);
   return a.length >= 4 && b.length >= 4 && (a === b || a.startsWith(b.slice(0, 6)) || b.startsWith(a.slice(0, 6)));
 };
+// Gameweek eines Spiels: die letzte, deren Meldeschluss vor dem Anpfiff liegt
+const fplEventOf = (boot, t) => boot.events.filter((e) => Date.parse(e.dl) <= t).at(-1)?.id;
+const fplFind = (fx, boot, m) => fx.find((x) => x.kickoff_time && Math.abs(Date.parse(x.kickoff_time) - Date.parse(m.utc)) < 40 * 60 * 1000 && fplSame(boot.teams[x.team_h], m.h) && fplSame(boot.teams[x.team_a], m.a));
 // Torschützen aus den Statistiken; neue Tore bekommen die aktuelle Spielminute, bekannte behalten ihre
 async function fplGoals(f, boot) {
   const ck = `fplg:${f.id}`;
@@ -376,12 +384,11 @@ async function fplApply(list, res, now, open) {
   if (!todo.length) return { done, ft };
   const boot = await fplBoot(now);
   if (!boot?.events?.length) return { done, ft };
-  const evOf = (t) => boot.events.filter((e) => Date.parse(e.dl) <= t).at(-1)?.id;
-  const evs = [...new Set(todo.map(([m]) => evOf(Date.parse(m.utc))).filter(Boolean))];
+  const evs = [...new Set(todo.map(([m]) => fplEventOf(boot, Date.parse(m.utc))).filter(Boolean))];
   const fx = (await Promise.all(evs.map((e) => fplFixtures(e, now, todo.some(([m]) => isFavGame(m, now)) ? 25 * 1000 : 60 * 1000)))).flat();
   for (const [m, j] of todo) {
     const t = Date.parse(m.utc);
-    const f = fx.find((x) => x.kickoff_time && Math.abs(Date.parse(x.kickoff_time) - t) < 40 * 60 * 1000 && (fplSame(boot.teams[x.team_h], m.h) && fplSame(boot.teams[x.team_a], m.a)));
+    const f = fplFind(fx, boot, m);
     if (!f) continue;
     // Noch nicht angepfiffen laut FPL: nur kurz nach der Anstosszeit glauben, danach die anderen Quellen fragen
     if (!f.started) { if (now - t < 10 * 60 * 1000) done.add(m.id); continue; }
@@ -509,31 +516,48 @@ async function addScorers(list, res, now) {
       }
       if (!goals && /^bb-/.test(m.id)) {
         const hit = await cacheGet(`bbev:${m.id.slice(3)}`);
-        if (hit?.data?.goals?.length) goals = hit.data.goals;
+        if (hit?.data?.goals?.length) goals = dedupeGoals(hit.data.goals);
       }
       if (goals) res[i].matches[j] = { ...res[i].matches[j], goals };
     }
   }
+}
+// Big Balls liefert ein Tor manchmal doppelt: «45+8 Treymaurice Nyoni» und «45 T. Nyoni». Gleiche Seite, gleiche Minute, gleicher Nachname,
+// aber andere Schreibweise = dasselbe Tor; behalten wird die genauere Minute und der kürzere Name
+export function dedupeGoals(goals) {
+  const out = [], base = (g) => String(g.m).split('+')[0], plain = (n) => String(n || '').replace(/\(.*\)/, '').trim();
+  const last = (n) => teamKey(plain(n).split(/[\s.]+/).filter(Boolean).at(-1));
+  for (const g of goals || []) {
+    const i = out.findIndex((o) => o.s === g.s && base(o) !== '' && base(o) === base(g) && last(o.n) === last(g.n) && plain(o.n) !== plain(g.n));
+    if (i < 0) { out.push(g); continue; }
+    const o = out[i], m = String(o.m).includes('+') ? o.m : g.m;
+    const tag = /\(.*\)/.exec(`${o.n} ${g.n}`)?.[0];
+    const n = [plain(o.n), plain(g.n)].sort((a, b) => a.length - b.length)[0];
+    out[i] = { ...o, m, n: tag ? `${n} ${tag}` : n };
+  }
+  return out;
 }
 // Tore eines Spiels; nach Spielende dauerhaft, sonst 2 Min. gespeichert
 async function bbGame(id) {
   const uuid = String(id).replace(/^bb-/, '');
   const ck = `bbev:${uuid}`;
   const hit = await cacheGet(ck);
-  if (hit && (hit.data.final || Date.now() - hit.at < BB_LIVE_MS_FN())) return hit.data;
-  if (!Deno.env.get('BIGBALLS_KEY') || !(await bbAllowed())) return hit?.data || { goals: [] };
+  // Vor der Bereinigung gespeicherte Einträge ebenfalls bereinigen
+  const old = hit && { ...hit.data, goals: dedupeGoals(hit.data.goals) };
+  if (hit && (hit.data.final || Date.now() - hit.at < BB_LIVE_MS_FN())) return old;
+  if (!Deno.env.get('BIGBALLS_KEY') || !(await bbAllowed())) return old || { goals: [] };
   const [ev, mt] = await Promise.all([bbGet(`matches/${uuid}/events`, { type: 'goals' }), (async () => { try { return (await bbAllowed()) ? await bbGet(`matches/${uuid}`) : null; } catch { return null; } })()]);
   const match = mt?.data || {};
   const home = String(match.home?.name || '');
   const evs = (ev?.data || []).filter((e) => /goal/i.test(String(e.event_type || '')));
   // „team“ ist meist das Team, dem das Tor zählt; bei Eigentoren ist das je nach Quelle unklar.
   // Darum beide Lesarten prüfen und die nehmen, die zum Spielstand passt.
-  const build = (ownFlip) => evs.map((e) => {
+  const build = (ownFlip) => dedupeGoals(evs.map((e) => {
     const own = /own/i.test(String(e.event_detail || '')), pen = /penalty/i.test(String(e.event_detail || ''));
     const forHome = (home ? e.team === home : true) !== (own && ownFlip);
     return { m: `${e.elapsed ?? ''}${e.elapsed_extra ? `+${e.elapsed_extra}` : ''}`, s: forHome ? 1 : 2,
       n: `${String(e.player_name || '')}${pen ? ' (Pen.)' : own ? ' (Eigentor)' : ''}` };
-  });
+  }));
   const fits = (g) => match.score && g.filter((x) => x.s === 1).length === match.score.home && g.filter((x) => x.s === 2).length === match.score.away;
   const asIs = build(false), flipped = build(true);
   // Heißt das Team im Tor-Ereignis anders als im Spiel (z. B. «Leeds» statt «Leeds United»), landen alle Tore beim Gast:
@@ -1090,7 +1114,8 @@ function useTag(src, path, params, el) {
     id = m(/^\/leagues\/([^/]+)\/top-scorers/); if (id) return ['Torschützenliste', lgOfKey(id)];
     return ['Sonstiges', 'alle'];
   }
-  if (src === 'fpl') return [/^fixtures/.test(path) ? 'Live-Stand' : 'Stammdaten', 'pl'];
+  if (src === 'fpl') return [/^fixtures/.test(path) ? 'Live-Stand' : /^event/.test(path) ? 'Spielbericht' : 'Stammdaten', 'pl'];
+  if (src === 'fd') return ['Spielbericht', 'pl'];
   if (src === 'oldb') {
     const [kind, key] = path.split('/');
     return [/goalgetters/.test(kind) ? 'Torschützenliste' : /table/.test(kind) ? 'Tabelle' : 'Spielplan & Live-Stand', lgOfKey(key) || ''];
@@ -1547,6 +1572,108 @@ async function fbGame(id) {
   if (/^sr-\d+$/.test(String(id))) { const t = await srTimeline(String(id)); return { goals: t?.goals || [], final: !!t?.final }; }
   if (/^gl-[a-z0-9]+$/.test(String(id))) return goalGame(String(id));
   throw new Error('ungültig');
+}
+
+// ---------- Spielbericht (zurzeit Premier League) ----------
+// Weitere Ligen: REPORT_LEAGUES ergänzen und in fbReport die passende Quelle für beste Spieler und xG wählen (football-data.co.uk hat
+// auch andere Ligen, der Dateiname steht in FD_FILE).
+const REPORT_LEAGUES = new Set(['pl']);
+const FD_FILE = { pl: 'E0' };
+// Alle Partien einer Spielrunde aus einer Abfrage (rund 500 kB) auf das Nötige verdichten: { <FPL-Spiel>: { xg, best, red, fin } }
+export function fplSummary(live, fx, boot) {
+  const ev = new Map((live?.elements || []).map((e) => [e.id, e]));
+  const out = {};
+  for (const f of fx) {
+    if (!f.started) continue;
+    const stat = (id) => { const x = (f.stats || []).find((y) => y.identifier === id) || { h: [], a: [] }; return new Map([...x.h, ...x.a].map((y) => [y.element, y.value])); };
+    const bps = (f.stats || []).find((x) => x.identifier === 'bps') || { h: [], a: [] };
+    const sideOf = new Map([...bps.h.map((x) => [x.element, 1]), ...bps.a.map((x) => [x.element, 2])]);
+    const goals = stat('goals_scored'), assists = stat('assists'), points = stat('bps');
+    const xg = [0, 0]; let complete = true;
+    const rows = [];
+    for (const [id, e] of ev) {
+      const mine = (e.explain || []).find((x) => x.fixture === f.id);
+      if (!mine) continue;
+      const min = (mine.stats || []).find((x) => x.identifier === 'minutes')?.value || 0;
+      if (!min) continue;
+      const [team, code, pos] = boot.info?.[id] || [];
+      const s = sideOf.get(id) || (team === f.team_h ? 1 : team === f.team_a ? 2 : 0);
+      if (!s) continue;
+      // Zwei Spiele in derselben Runde: die Werte gelten für beide zusammen und lassen sich nicht trennen
+      const single = (e.explain || []).length === 1;
+      if (single) xg[s - 1] += Number(e.stats?.expected_goals) || 0; else complete = false;
+      rows.push({ id, n: boot.players[id] || '', s, code: code || 0, pos: pos || 0, p: points.get(id) || 0, g: goals.get(id) || 0, a: assists.get(id) || 0, min,
+        ...(single ? { rec: e.stats?.recoveries || 0, sv: e.stats?.saves || 0, starts: e.stats?.starts || 0 } : {}) });
+    }
+    // Minute des Platzverweises: bei Spielern der Startelf gleich der Spielzeit (eingewechselte: unbekannt)
+    const red = [...stat('red_cards').keys()].map((id) => rows.find((x) => x.id === id)).filter(Boolean).map((x) => ({ n: x.n, s: x.s, m: x.starts === 1 ? x.min : null }));
+    const best = rows.filter((x) => x.p > 0).sort((a, b) => b.p - a.p || b.g - a.g || b.a - a.a).slice(0, 3).map(({ id: _i, starts: _s, ...x }) => x);
+    out[f.id] = { xg: complete && rows.length ? xg.map((x) => Math.round(x * 100) / 100) : null, best, red, fin: f.finished === true };
+  }
+  return out;
+}
+async function fplRound(ev, f, fx, boot, now) {
+  const ck = `fplrep:${ev}`;
+  const hit = await cacheGet(ck);
+  const mine = hit?.data?.[f.id];
+  if (mine && (mine.fin || now - hit.at < (f.finished_provisional ? 10 : 1) * 60 * 1000)) return mine;
+  try { const data = fplSummary(await fplJson(`event/${ev}/live/`), fx, boot); await cacheSet(ck, data); return data[f.id] || null; } catch { return mine || null; }
+}
+// CSV von football-data.co.uk: einfache Datei ohne Anführungszeichen; Spalten nach Namen (die Reihenfolge ändert sich je Saison)
+export function parseFd(csv) {
+  const [head, ...lines] = String(csv || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean).map((l) => l.split(','));
+  if (!head?.includes('HomeTeam')) return [];
+  const at = (k) => head.indexOf(k), num = (l, k) => { const v = at(k) < 0 ? '' : l[at(k)]; return v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v); };
+  return lines.map((l) => {
+    const [d, mo, y] = String(l[at('Date')] || '').split('/');
+    const side = (x) => ({ shots: num(l, `${x}S`), on: num(l, `${x}ST`), corners: num(l, `${x}C`), fouls: num(l, `${x}F`), yellow: num(l, `${x}Y`), red: num(l, `${x}R`) });
+    return { d: `${y}-${mo}-${d}`, h: l[at('HomeTeam')], a: l[at('AwayTeam')], ref: String(l[at('Referee')] || '').trim().replace(/^([A-Z]) /, '$1. '),
+      xg: num(l, 'HxG') != null && num(l, 'AxG') != null ? [num(l, 'HxG'), num(l, 'AxG')] : null, st: { home: side('H'), away: side('A') } };
+  }).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.d) && x.h && x.a);
+}
+const fdFind = (rows, m) => rows.find((x) => Math.abs(Date.parse(x.d) - Date.parse(m.utc.slice(0, 10))) <= 864e5 && fplSame(x.h, m.h) && fplSame(x.a, m.a));
+async function fdMatch(m, now) {
+  const file = FD_FILE[m.l];
+  if (!file || m.st !== 'ft') return null;
+  const t = new Date(m.utc), y = t.getUTCFullYear() - (t.getUTCMonth() < 6 ? 1 : 0), season = `${String(y).slice(2)}${String(y + 1).slice(2)}`;
+  const ck = `fd:${season}:${file}`;
+  const hit = await cacheGet(ck);
+  const old = hit && fdFind(hit.data, m);
+  // Fehlt das Spiel noch, höchstens alle 3 Std. nachsehen
+  if (old || (hit && now - hit.at < 3 * 3600 * 1000)) return old || null;
+  try {
+    countUse('fd', file);
+    const r = await fetch(`https://www.football-data.co.uk/mmz4281/${season}/${file}.csv`, { headers: { 'user-agent': FPL_UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const rows = r.ok ? parseFd(await r.text()) : [];
+    await cacheSet(ck, rows.length ? rows : hit?.data || []);
+    return fdFind(rows, m) || null;
+  } catch { return null; }
+}
+async function fbReport(id, now = Date.now()) {
+  const m = (await fbOverview(now)).matches.find((x) => x.id === id);
+  if (!m || !REPORT_LEAGUES.has(m.l)) return null;
+  if (!['live', 'ht', 'ft'].includes(m.st)) return { v: 1, available: false };
+  const ck = `rep1:${id}`;
+  const hit = await cacheGet(ck);
+  if (hit && (hit.data.final || now - hit.at < (m.st === 'ft' ? 10 * 60 * 1000 : 45 * 1000))) return hit.data;
+  const boot = await fplBoot(now);
+  const ev = boot?.events?.length ? fplEventOf(boot, Date.parse(m.utc)) : null;
+  const fx = ev ? await fplFixtures(ev, now, m.st !== 'ft') : [];
+  const f = ev ? fplFind(fx, boot, m) : null;
+  const sum = (m.hs ?? 0) + (m.as ?? 0);
+  const [r, fd, bb] = await Promise.all([f ? fplRound(ev, f, fx, boot, now) : null, fdMatch(m, now),
+    // Genaue Torminuten nach Spielende von Big Balls (danach dauerhaft gespeichert); während des Spiels genügt die Übersicht
+    m.st === 'ft' && id.startsWith('bb-') && sum ? bbGame(id).catch(() => null) : null]);
+  const fits = (g) => !!g && g.filter((x) => x.s === 1).length === m.hs && g.filter((x) => x.s === 2).length === m.as;
+  const goals = fits(bb?.goals) ? bb.goals : fits(m.goals) ? m.goals : null;
+  const exact = !sum || fits(bb?.goals);
+  const data = { v: 1, available: !!(r || fd), goals: sum ? goals : [], exact: m.st !== 'ft' || exact, xg: fd?.xg || r?.xg || null, xgSrc: fd?.xg ? 'football-data.co.uk' : 'FPL', best: r?.best || [], red: r?.red || [], ref: fd?.ref || '', st: fd?.st || null,
+    // Dauerhaft speichern, sobald alles da ist; nach 5 Tagen auch ohne football-data
+    final: m.st === 'ft' && !!r?.fin && ((!!fd && exact) || now - Date.parse(m.utc) > 5 * 864e5) };
+  // Quellen gerade nicht erreichbar: früheren Stand zeigen und nichts speichern, damit der nächste Aufruf es wieder versucht
+  if (!r && !fd) return hit?.data || data;
+  await cacheSet(ck, data);
+  return data;
 }
 
 // ---------- Push-Mitteilungen bei Toren der Lieblingsteams (Web Push, ohne Inhalt: das Gerät holt die Meldung danach ab) ----------
@@ -2352,7 +2479,7 @@ async function goalGet(path, q = {}) {
   throw new Error(last);
 }
 const goalList = (d) => (Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(d?.response) ? d.response : []);
-const FN_VERSION = '2026-12-30t';
+const FN_VERSION = '2027-01-01a';
 async function handle(req) {
   const cors = corsFor(req);
   const headers = { ...cors, 'Content-Type': 'application/json' };
@@ -2390,6 +2517,12 @@ async function handle(req) {
   if (params.has('fbdetail')) {
     try { return new Response(JSON.stringify(await fbDetail(String(params.get('fbdetail')), params.get('kind') === 'stats' ? 'stats' : 'lineup')), { headers }); }
     catch { return new Response(JSON.stringify({ available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
+  }
+  if (params.has('fbreport')) {
+    try {
+      const d = await fbReport(String(params.get('fbreport')));
+      return new Response(JSON.stringify(d || { v: 1, available: false, error: 'unbekanntes Spiel' }), { status: d ? 200 : 404, headers });
+    } catch { return new Response(JSON.stringify({ v: 1, available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
   }
   if (params.has('fbplayer')) {
     try { return new Response(JSON.stringify(await fbPlayer(String(params.get('fbplayer')))), { headers }); }
