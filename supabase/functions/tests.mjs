@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare } from './fussball/index.ts';
+import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -11,6 +11,27 @@ const eq = (name, got, want) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
   if (ok) passed++; else { failed++; out(`FEHLER ${name}\n  erhalten: ${JSON.stringify(got)}\n  erwartet: ${JSON.stringify(want)}`); }
 };
+
+// --- Fussball: erwartete Punkte, Saisonverlauf, Duelle ---
+{
+  const r = (x) => Math.round(x * 100) / 100;
+  eq('xPoints gleich stark', xPoints(1.3, 1.3).map(r)[0] === xPoints(1.3, 1.3).map(r)[1], true);
+  eq('xPoints ohne Chancen = Remis', xPoints(0, 0), [1, 1]);
+  eq('xPoints klar besser', xPoints(3, 0.5)[0] > 2.5 && xPoints(3, 0.5)[1] < 0.3, true);
+  const T = [['Arsenal', 3], ['Manchester City', 43], ['Manchester United', 1], ['Liverpool', 14]].map(([n, code], i) => ({ id: i + 1, code, n, s: n.slice(0, 3) }));
+  const f = (ev, h, a, hs, as, fin = true) => ({ ev, h, a, hs, as, fin, utc: `2026-08-${10 + ev}T15:00:00Z` });
+  const S = [f(1, 1, 2, 2, 0), f(1, 3, 4, 1, 1), f(2, 2, 3, 3, 0), f(2, 4, 1, 1, 0), f(3, 1, 3, null, null, false)];
+  const fd = [{ h: 'Arsenal', a: 'Man City', xg: [0.3, 2.5], gls: [2, 0] }, { h: 'Man United', a: 'Liverpool', xg: [1, 1], gls: [1, 1] }, { h: 'Man City', a: 'Man United', xg: null, gls: [3, 0] }];
+  const c = plCourse(T, S, fd), of = (code) => c.teams.find((t) => t.code === code);
+  eq('plCourse Runden', [c.rounds, c.n, c.xn], [[1, 2], 4, 2]);
+  eq('plCourse Plätze', c.teams.map((t) => [t.code, t.r, t.p]), [[14, [2, 1], [1, 4]], [43, [4, 2], [0, 3]], [3, [1, 3], [3, 3]], [1, [3, 4], [1, 1]]]);
+  eq('plCourse nur Spiele mit xG', [of(3).c.p, of(3).c.r, of(3).c.n, of(43).c.p, of(43).c.xr], [3, 1, 1, 0, 1]);
+  eq('plCourse ohne xG', plCourse(T, S, []).teams[0].c, null);
+  eq('plCourse vor dem Start', plCourse(T, [], []).rounds, []);
+  const d = plDuels(T, [['2025-03-01', 'Man United', 'Liverpool', 0, 3], ['2026-01-05', 'Liverpool', 'Man United', 2, 2], ['2025-04-01', 'Man City', 'Liverpool', 4, 0], ['2024-01-05', 'Liverpool', 'Man United', 0, 1]], T[3], T[2]);
+  eq('plDuels', [d.n, d.w, d.d, d.l, d.last[0].d, d.last[1].as], [3, 1, 1, 1, '2026-01-05', 3]);
+  eq('plDuels keine', plDuels(T, [], T[0], T[1]).n, 0);
+}
 
 // --- Fussball: Teamseite und Spielerprofil ---
 {

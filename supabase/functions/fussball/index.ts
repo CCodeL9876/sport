@@ -21,6 +21,9 @@
 //   GET ?fbteam=<Teamname | FPL-Code> → Teamseite (Premier League): Rang, alle Spiele der Saison, nächste Gegner mit Schwierigkeit, Ausfälle, Kader, Tore gegen xG
 //   GET ?fbstats=<Foto-Nummer> | ?fbstats=1&n=<Name>&teams=<Team|Team> → Spielerprofil (Premier League) aus FPL: Saison, alle Spiele, Vergleich auf der Position,
 //     frühere Saisons; mit &career=1 nur die Karriere (Wikipedia)
+//   GET ?fbpreview=bb-<uuid> → Vorschau vor dem Anpfiff (Premier League): pro Team Rang, Form, Chancen pro Spiel, Ausfälle; letzte Duelle (sechs Saisons)
+//   GET ?fbseason=pl → Tabellenplatz und Punkte nach jedem Spieltag, dazu die Tabelle nach erwarteten Punkten (aus xG)
+//   GET ?fbxi=<Spieltag | 0> → Elf der Woche nach der Spielwertung von FPL (0 = letzter abgeschlossener Spieltag)
 //   GET ?fbplayer=bb:<uuid> → Spielerprofil aus Big Balls (Steckbrief, Transfers, Saisonwerte) + Wikipedia
 //   GET ?fbplayer=<Sportradar-Spieler-Nr.> → Spielerprofil: Steckbrief und Saisonwerte (Sportradar, 7 Tage gespeichert), letzte Spiele (6 Std.),
 //     Karriere und Foto aus Wikipedia/Wikidata
@@ -1119,7 +1122,7 @@ function useTag(src, path, params, el) {
     id = m(/^\/leagues\/([^/]+)\/top-scorers/); if (id) return ['Torschützenliste', lgOfKey(id)];
     return ['Sonstiges', 'alle'];
   }
-  if (src === 'fpl') return [/^fixtures/.test(path) ? 'Live-Stand' : /^event/.test(path) ? 'Spielbericht' : /^element/.test(path) ? 'Spielerprofil' : 'Stammdaten', 'pl'];
+  if (src === 'fpl') return [/^fixtures/.test(path) ? 'Live-Stand' : /^event/.test(path) ? 'Spielbericht' : /^element/.test(path) ? 'Spielerprofil' : /^dream/.test(path) ? 'Elf der Woche' : 'Stammdaten', 'pl'];
   if (src === 'fd') return ['Spielbericht', 'pl'];
   if (src === 'oldb') {
     const [kind, key] = path.split('/');
@@ -1702,7 +1705,7 @@ async function fplStats(now) {
     const data = { teams: (d.teams || []).map((t) => ({ id: t.id, code: t.code, n: FPL_TEAM[t.name] || t.name, s: t.short_name })),
       rounds: (d.events || []).filter((e) => e.finished).length,
       players: (d.elements || []).filter((p) => p.status !== 'u' || p.minutes > 0).map((p) => ({ id: p.id, code: p.code, t: p.team, pos: p.element_type, n: p.web_name, fn: `${p.first_name} ${p.second_name}`, cc: FPL_LAND[p.region] || '', birth: p.birth_date || '',
-        st: p.status, news: p.news || '', ch: p.chance_of_playing_next_round, form: n0(p.form), min: p.minutes, sta: p.starts, g: p.goals_scored, a: p.assists, xg: n0(p.expected_goals), xa: n0(p.expected_assists), xgc: n0(p.expected_goals_conceded), gc: p.goals_conceded,
+        st: p.status, news: p.news || '', na: String(p.news_added || '').slice(0, 10), ch: p.chance_of_playing_next_round, form: n0(p.form), min: p.minutes, sta: p.starts, g: p.goals_scored, a: p.assists, xg: n0(p.expected_goals), xa: n0(p.expected_assists), xgc: n0(p.expected_goals_conceded), gc: p.goals_conceded,
         tk: p.tackles, rec: p.recoveries, cbi: p.clearances_blocks_interceptions, sv: p.saves, cs: p.clean_sheets, y: p.yellow_cards, r: p.red_cards })) };
     if (!data.players.length) return hit?.data || null;
     await cacheSet('fplstats', data);
@@ -1762,6 +1765,104 @@ async function fplTeamPage(q, now) {
   const lead = (k) => { const p = [...squad].sort((a, b) => b[k] - a[k] || b.min - a.min)[0]; return p && p[k] > 0 ? { code: p.code, v: p[k], rank: rankOf(st.players, p[k], (x) => x[k]) } : null; };
   return { v: 1, available: true, code: t.code, n: t.n, rank: row?.rank ?? null, pts: row?.pts ?? null, games, squad, top: { g: lead('g'), a: lead('a'), form: lead('form') },
     xg: sum.n ? { ...sum, xf: r2(sum.xf), xa: r2(sum.xa) } : null };
+}
+// Team nach Name mit Gedächtnis: die Dateien nennen dieselben 20 Namen hunderte Male
+function teamFinder(teams) {
+  const seen = new Map();
+  return (n) => { if (!seen.has(n)) seen.set(n, fplTeamOf(teams, n)); return seen.get(n); };
+}
+// Erwartete Punkte eines Spiels aus den Chancen: Tore beider Teams nach Poisson verteilt
+export function xPoints(x, y) {
+  const dist = (m) => { const out = [Math.exp(-m)]; for (let i = 1; i <= 12; i++) out.push(out[i - 1] * m / i); return out; };
+  const h = dist(x), a = dist(y); let win = 0, draw = 0, loss = 0;
+  h.forEach((p, i) => a.forEach((q, j) => { if (i > j) win += p * q; else if (i < j) loss += p * q; else draw += p * q; }));
+  return [3 * win + draw, 3 * loss + draw];
+}
+// Tabelle nach jedem Spieltag (Nachholspiele zählen in der Runde, in der FPL sie führt) und Tabelle nach erwarteten Punkten.
+// Für den Vergleich zählen auf beiden Seiten nur Spiele mit xG, sonst hinkte eine Seite nach
+export function plCourse(teams, season, fd) {
+  const done = season.filter((f) => f.fin && f.ev && f.hs != null && f.as != null), rounds = [...new Set(done.map((f) => f.ev))].sort((a, b) => a - b);
+  const mk = () => new Map(teams.map((t) => [t.id, { t, pts: 0, gd: 0, gf: 0, n: 0, x: 0, xf: 0, xa: 0, r: [], p: [] }]));
+  const add = (x, f, a) => { x.pts += f > a ? 3 : f === a ? 1 : 0; x.gd += f - a; x.gf += f; x.n++; };
+  const order = (m) => [...m.values()].sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf || a.t.n.localeCompare(b.t.n));
+  const all = mk(), real = mk(), find = teamFinder(teams);
+  for (const ev of rounds) {
+    for (const f of done) if (f.ev === ev && all.has(f.h) && all.has(f.a)) { add(all.get(f.h), f.hs, f.as); add(all.get(f.a), f.as, f.hs); }
+    order(all).forEach((x, i) => { x.r.push(i + 1); x.p.push(x.pts); });
+  }
+  let xn = 0;
+  for (const m of fd) {
+    const h = real.get(find(m.h)?.id), a = real.get(find(m.a)?.id);
+    if (!m.xg || !m.gls || !h || !a || h === a) continue;
+    const e = xPoints(m.xg[0], m.xg[1]);
+    add(h, m.gls[0], m.gls[1]); add(a, m.gls[1], m.gls[0]); xn++;
+    h.x += e[0]; a.x += e[1]; h.xf += m.xg[0]; h.xa += m.xg[1]; a.xf += m.xg[1]; a.xa += m.xg[0];
+  }
+  order(real).forEach((x, i) => { x.rank = i + 1; });
+  [...real.values()].sort((a, b) => b.x - a.x || a.rank - b.rank).forEach((x, i) => { x.xr = i + 1; });
+  return { rounds, n: done.length, xn, teams: order(all).map((x) => { const q = real.get(x.t.id);
+    return { code: x.t.code, n: x.t.n, s: x.t.s, r: x.r, p: x.p, c: xn ? { p: q.pts, r: q.rank, x: r2(q.x), xr: q.xr, n: q.n, xf: r2(q.xf), xa: r2(q.xa) } : null }; }) };
+}
+async function plSeason(now) {
+  const st = await fplStats(now);
+  if (!st) return null;
+  const season = await fplSeason(now), done = season.filter((f) => f.fin).length;
+  const fd = await fdRows('pl', new Date(now).toISOString(), now, (rows) => rows.filter((x) => x.xg).length >= done);
+  return { st, season, course: plCourse(st.teams, season, fd) };
+}
+// Spiele der fünf Saisons vor dieser, auf das Nötige gekürzt: [Datum, Heim, Gast, Tore Heim, Tore Gast]. Vollständig = dauerhaft gespeichert
+async function plPast(now) {
+  const y = fbSeason(new Date(now)), ck = `fdpast:${y}`, hit = await cacheGet(ck);
+  if (hit && (hit.data.full || now - hit.at < 3 * 3600 * 1000)) return hit.data.rows;
+  countUse('fd', 'E0', {});
+  const parts = await Promise.all([1, 2, 3, 4, 5].map(async (k) => {
+    try {
+      const r = await fetch(`https://www.football-data.co.uk/mmz4281/${String(y - k).slice(2)}${String(y - k + 1).slice(2)}/E0.csv`, { headers: { 'user-agent': FPL_UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      return r.ok ? parseFd(await r.text()).filter((x) => x.gls).map((x) => [x.d, x.h, x.a, ...x.gls]) : [];
+    } catch { return []; }
+  }));
+  const rows = parts.flat(), full = parts.every((x) => x.length >= 380);
+  if (!full && (hit?.data.rows.length || 0) > rows.length) return hit.data.rows;
+  await cacheSet(ck, { full, rows });
+  return rows;
+}
+// Die letzten zehn Duelle zweier Teams, neustes zuerst; w/l aus Sicht des Heimteams der Vorschau
+export function plDuels(teams, rows, h, a) {
+  const find = teamFinder(teams);
+  const list = rows.map(([d, x, y, hs, as]) => ({ d, x: find(x), y: find(y), hs, as })).filter((g) => (g.x === h && g.y === a) || (g.x === a && g.y === h))
+    .sort((p, q) => q.d.localeCompare(p.d)).slice(0, 10);
+  const diff = (g) => (g.hs - g.as) * (g.x === h ? 1 : -1);
+  return { n: list.length, w: list.filter((g) => diff(g) > 0).length, d: list.filter((g) => !diff(g)).length, l: list.filter((g) => diff(g) < 0).length,
+    last: list.slice(0, 3).map((g) => ({ d: g.d, h: g.x.n, a: g.y.n, hs: g.hs, as: g.as })) };
+}
+async function plPreview(id, now = Date.now()) {
+  const m = (await fbOverview(now)).matches.find((x) => x.id === id);
+  if (!m || !REPORT_LEAGUES.has(m.l)) return null;
+  const s = await plSeason(now), h = s && fplTeamOf(s.st.teams, m.h), a = s && fplTeamOf(s.st.teams, m.a);
+  if (!h || !a) return { v: 1, available: false };
+  const { st, season, course } = s, team = new Map(st.teams.map((t) => [t.id, t]));
+  const past = await plPast(now), cur = season.filter((f) => f.fin && f.hs != null).map((f) => [String(f.utc).slice(0, 10), team.get(f.h)?.n, team.get(f.a)?.n, f.hs, f.as]);
+  const per = (t, k) => (t.c?.n ? t.c[k] / t.c.n : 0), known = course.teams.filter((t) => t.c?.n);
+  const side = (t) => {
+    const c = course.teams.find((x) => x.code === t.code), mine = season.filter((f) => f.fin && f.hs != null && (f.h === t.id || f.a === t.id)).sort((x, y) => String(x.utc).localeCompare(String(y.utc)));
+    return { code: t.code, n: t.n, s: t.s, rank: mine.length ? c.r.at(-1) : null, pts: c.p.at(-1) ?? 0, games: mine.length,
+      form: mine.slice(-5).map((f) => { const home = f.h === t.id; return { home, os: team.get(home ? f.a : f.h)?.s || '', us: home ? f.hs : f.as, them: home ? f.as : f.hs }; }),
+      // Chancen pro Spiel und der Rang darin (1 = am meisten erspielt bzw. am meisten zugelassen)
+      xg: c.c?.n ? { f: r2(per(c, 'xf')), a: r2(per(c, 'xa')), rf: rankOf(known, per(c, 'xf'), (x) => per(x, 'xf')), ra: rankOf(known, per(c, 'xa'), (x) => per(x, 'xa')) } : null,
+      out: st.players.filter((p) => p.t === t.id && ['d', 'i', 's', 'n'].includes(p.st)).sort((x, y) => y.min - x.min).map((p) => ({ code: p.code, n: p.n, pos: p.pos, st: p.st, news: p.news, ch: p.ch, min: p.min })) };
+  };
+  return { v: 1, available: true, h: side(h), a: side(a), avg: known.length ? r2(known.reduce((x, t) => x + per(t, 'xf'), 0) / known.length) : null, duels: plDuels(st.teams, [...cur, ...past], h, a) };
+}
+async function plEleven(q, now) {
+  const st = await fplStats(now), last = st?.rounds || 0, want = Number(q) || last;
+  if (!last || !Number.isInteger(want) || want < 1 || want > last) return { v: 1, available: false, last };
+  const ck = `fplxi:${want}`, hit = await cacheGet(ck);
+  if (hit) return { v: 1, available: true, ev: want, last, team: hit.data };
+  const d = await fplJson(`dream-team/${want}/`), by = new Map(st.players.map((p) => [p.id, p])), team = new Map(st.teams.map((t) => [t.id, t]));
+  const list = (d.team || []).map((x) => { const p = by.get(x.element), t = team.get(p?.t); return p ? { code: p.code, n: p.n, pos: p.pos, p: x.points, t: t?.n || '', tc: t?.code || 0 } : null; }).filter(Boolean);
+  if (list.length !== 11) return { v: 1, available: false, ev: want, last };
+  await cacheSet(ck, list);
+  return { v: 1, available: true, ev: want, last, team: list };
 }
 // Vergleich mit Spielern derselben Position, pro 90 Minuten; nur wer genug gespielt hat
 const CMP = { 1: [['Paraden', (p) => p.sv], ['Verhinderte Tore', (p) => p.xgc - p.gc], ['Spiele ohne Gegentor', (p) => p.cs]],
@@ -2612,7 +2713,7 @@ async function goalGet(path, q = {}) {
   throw new Error(last);
 }
 const goalList = (d) => (Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(d?.response) ? d.response : []);
-const FN_VERSION = '2027-01-01b';
+const FN_VERSION = '2027-01-01c';
 async function handle(req) {
   const cors = corsFor(req);
   const headers = { ...cors, 'Content-Type': 'application/json' };
@@ -2656,6 +2757,15 @@ async function handle(req) {
       const d = await fbReport(String(params.get('fbreport')));
       return new Response(JSON.stringify(d || { v: 1, available: false, error: 'unbekanntes Spiel' }), { status: d ? 200 : 404, headers });
     } catch { return new Response(JSON.stringify({ v: 1, available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
+  }
+  if (params.has('fbpreview') || params.has('fbseason') || params.has('fbxi')) {
+    try {
+      const now = Date.now(); let d;
+      if (params.has('fbpreview')) d = await plPreview(String(params.get('fbpreview')), now);
+      else if (params.has('fbxi')) d = await plEleven(params.get('fbxi'), now);
+      else { const s = params.get('fbseason') === 'pl' ? await plSeason(now) : null; d = s?.course.rounds.length ? { v: 1, available: true, ...s.course } : { v: 1, available: false }; }
+      return new Response(JSON.stringify(d || { v: 1, available: false, error: 'unbekanntes Spiel' }), { status: d ? 200 : 404, headers });
+    } catch (err) { console.error('pl', String(err?.message || err)); return new Response(JSON.stringify({ v: 1, available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
   }
   if (params.has('fbteam') || params.has('fbstats')) {
     try { return new Response(JSON.stringify(params.has('fbteam') ? await fplTeamPage(String(params.get('fbteam')).slice(0, 60), Date.now()) : await fplPlayerPage(params, Date.now())), { headers }); }

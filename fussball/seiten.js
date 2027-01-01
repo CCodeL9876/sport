@@ -5,6 +5,8 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 const PL = 'https://resources.premierleague.com/premierleague25';
 export const photoUrl = (code) => `${PL}/photos/players/110x140/${Number(code)}.png`;
 export const spaced = (n) => String(n).replace(/\.(?=\p{L})/u, '. '); // FPL schreibt «B.Fernandes»
+const SHORT = { 'Manchester United': 'Man United', 'Manchester City': 'Man City', 'Tottenham Hotspur': 'Tottenham', 'Nottingham Forest': 'Nottingham', 'Newcastle United': 'Newcastle', 'Leeds United': 'Leeds', 'Coventry City': 'Coventry', 'Hull City': 'Hull', 'Ipswich Town': 'Ipswich' };
+export const short = (n) => SHORT[n] || n;
 export const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const comma = (x, d = 2) => Number(x).toFixed(d).replace('.', ',').replace('-', '−');
 // Rundes Foto; lädt es nicht, bleibt der Anfangsbuchstabe (Fehlerbehandlung für «img.ph» in fussball.js)
@@ -29,6 +31,13 @@ export function dateOf(utc, time = false) {
 const BODY = { knee: 'Knie', hamstring: 'Oberschenkel', thigh: 'Oberschenkel', ankle: 'Knöchel', calf: 'Wade', groin: 'Leiste', achilles: 'Achillessehne', hip: 'Hüfte', foot: 'Fuss', muscular: 'Muskel', muscle: 'Muskel', head: 'Kopf', back: 'Rücken', leg: 'Bein', shin: 'Schienbein', shoulder: 'Schulter',
   wrist: 'Handgelenk', hand: 'Hand', arm: 'Arm', elbow: 'Ellbogen', rib: 'Rippe', toe: 'Zeh', neck: 'Nacken', quad: 'Oberschenkel', abdominal: 'Bauch', chest: 'Brust', eye: 'Auge', face: 'Gesicht', facial: 'Gesicht', heel: 'Ferse', unspecified: 'Verletzt', illness: 'Krank', knock: 'Prellung', concussion: 'Gehirnerschütterung' };
 const MONTH = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+// Tag der Rückkehr aus der Meldung («Expected back 16 Jan», ohne Jahr) als Zeitpunkt nahe beim Datum near; NaN = offen
+export function backOn(p, near) {
+  const x = /(\d{1,2}) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.exec(String(p.news || '')), t = Date.parse(near);
+  if (!x) return NaN;
+  const y = new Date(t).getUTCFullYear(), all = [y - 1, y, y + 1].map((k) => Date.UTC(k, MONTH[x[2].toLowerCase()], Number(x[1])));
+  return all.sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+}
 export function injury(p) {
   if (!['d', 'i', 's', 'n'].includes(p.st)) return null;
   const t = String(p.news || ''), day = /(\d{1,2}) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.exec(t), date = day ? `${Number(day[1])}. ${MON[MONTH[day[2].toLowerCase()]]}` : '';

@@ -6,6 +6,10 @@ import { esc, card, comma, count, deep, face, spaced, tabBar, topBar } from './s
 
 const REPORT = new Set(['pl']);
 export const hasReport = (m) => REPORT.has(m.l) && ['live', 'ht', 'ft'].includes(m.st);
+// Vor dem Anpfiff zeigt dieselbe Seite die Vorschau (vorschau.js)
+export const hasPage = (m) => REPORT.has(m.l) && m.st !== 'off';
+// Vereinsfarbe für Balken, lesbar auf der Kartenfarbe bg
+export const inkOf = (k, bg) => readable(k[2] || (k[0] === '#ffffff' ? k[1] : k[0]), bg);
 
 // «45+8» → [45, 8]; unbekannt → null
 const minuteOf = (v) => { const x = /^(\d+)(?:\+(\d+))?/.exec(String(v ?? '')); return x ? [Number(x[1]), Number(x[2] || 0)] : null; };
@@ -98,7 +102,6 @@ function statCard(m, st, ref) {
 // stats = Teamstatistik, tab = gewählter Reiter, bg = Kartenfarbe (für lesbare Teamfarben), logo = Wappen, lineup/statsBody = fertige Reiter
 export function reportHtml({ m, rep, goals, stats, tab, bg, logo, lineup, statsBody }) {
   const [h, a] = pair(deep(kitOfName(m.h)), deep(kitOfName(m.a)));
-  const ink = (k) => readable(k[2] || (k[0] === '#ffffff' ? k[1] : k[0]), bg);
   const list = rep?.goals || goals, exact = rep?.goals ? rep.exact !== false : m.st !== 'ft', line = goalLine(m, list);
   const done = m.hs != null && m.as != null;
   const side = (k, n, u) => `<button type="button" class="rp-side" style="background:${k[0]};color:${k[1]}" data-act="fb-team" data-team="${esc(n)}">${logo(u)}<b>${esc(n)}</b></button>`;
@@ -114,7 +117,7 @@ export function reportHtml({ m, rep, goals, stats, tab, bg, logo, lineup, statsB
       <div>${!rep ? card('Beste Spieler', wait) : rep.best?.length ? bestHtml(m, rep, logo) : ''}${statCard(m, stats?.available ? stats : rep?.st, rep?.ref)}</div></div>
       ${rep?.available ? `<p class="rp-src">Quellen: Fantasy Premier League, Big Balls${rep.ref || rep.xgSrc === 'football-data.co.uk' ? ', football-data.co.uk' : ''}</p>` : ''}`;
   }
-  return `<div class="rp-in" style="--rh:${ink(h)};--ra:${ink(a)}">
+  return `<div class="rp-in" style="--rh:${inkOf(h, bg)};--ra:${inkOf(a, bg)}">
     ${topBar(`Premier League${round ? `, ${round}` : ''}`)}
     <div class="rp-box">${side(h, m.h, m.hl)}<div class="rp-score" role="img" aria-label="${done ? `${m.hs} zu ${m.as}` : 'Spielstand folgt'}"><b style="color:${h[1]}">${done ? m.hs : '–'}</b><b style="color:${a[1]}">${done ? m.as : '–'}</b></div>${side(a, m.a, m.al)}<p class="rp-story${m.st === 'ft' ? '' : ' live'}">${esc(storyLine(m, exact ? line : null))}</p></div>
     ${tabBar([['report', 'Bericht'], ['stats', 'Statistik'], ['lineup', 'Aufstellung']], tab)}
