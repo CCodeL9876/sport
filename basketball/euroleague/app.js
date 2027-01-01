@@ -842,7 +842,7 @@ const closeWhy = (g) => { const d = Math.abs(g.hs - g.as); return g.excWhy || `n
 // Alles, was über die Mitte läuft, wechselt dort die Schriftfarbe (--hb/--ab), damit es auch auf hellen Farben lesbar bleibt.
 // Helle Vereinsfarben mit farbiger Schrift (Maccabi, Real) werden umgekehrt: kräftige Fläche, weisse Schrift.
 const deepKit = (c) => { const k = kitOf(c); return k[1] === '#ffffff' || k[1] === '#111111' || k[0].startsWith('#1') ? k : [k[1], '#ffffff']; };
-function splitHero(m, g, news) {
+function splitHero(m, g) {
   const b = loadHero(g), codes = [g.home, g.away], [h, a] = pair(deepKit(g.home), deepKit(g.away)), f = b?.flow, v = mainVideo(g.code);
   const end = f?.end || 2400, extra = Math.max(0, Math.round((end - 2400) / 300));
   let chart = !b && !heroBox.off ? '<div class="sd-wait" aria-hidden="true"></div>' : '';
@@ -856,16 +856,14 @@ function splitHero(m, g, news) {
     }
     d += 'H400V60Z';
     const marks = [600, 1200, 1800, ...Array.from({ length: extra }, (_, i) => 2400 + i * 300)].map((t) => `<path class="sd-g" d="M${X(t)} 0V120"/>`).join('');
-    chart = `<div class="sd-la"><span>oben: ${esc(name(m, g.home))} führt</span><span>${turns ? `${turns} Führungswechsel` : 'Führung nie gewechselt'}</span></div>
-      <svg class="sd-fl" viewBox="0 0 400 120" preserveAspectRatio="none" role="img" aria-label="Vorsprung im Spielverlauf"><defs>
+    chart = `<svg class="sd-fl" viewBox="0 0 400 120" preserveAspectRatio="none" role="img" aria-label="Vorsprung im Spielverlauf: oben führt ${esc(name(m, g.home))}, unten ${esc(name(m, g.away))}, ${turns} Führungswechsel"><defs>
         <linearGradient id="sdFill" gradientUnits="userSpaceOnUse" x1="0" x2="400" y1="0" y2="0"><stop offset="50%" stop-color="${h[1]}"/><stop offset="50%" stop-color="${a[1]}"/></linearGradient>
         <clipPath id="sdUp"><rect width="400" height="60"/></clipPath><clipPath id="sdDn"><rect y="60" width="400" height="60"/></clipPath></defs>
-        ${marks}<path d="${d}" fill="url(#sdFill)" clip-path="url(#sdUp)"/><path class="sd-dn" d="${d}" fill="url(#sdFill)" clip-path="url(#sdDn)"/><rect y="59.5" width="400" height="1" fill="url(#sdFill)"/></svg>
-      <div class="sd-la"><span>unten: ${esc(name(m, g.away))} führt</span></div>`;
+        ${marks}<path d="${d}" fill="url(#sdFill)" clip-path="url(#sdUp)"/><path class="sd-dn" d="${d}" fill="url(#sdFill)" clip-path="url(#sdDn)"/><rect y="59.5" width="400" height="1" fill="url(#sdFill)"/></svg>`;
   }
   const qs = b?.quarters || [], n = Math.max(0, ...qs.map((q) => q.filter((x) => x != null).length));
   // Zwei Viertel je Hälfte; mit Verlängerung rücken rechts die übrigen zusammen, damit keine Zahl auf der Farbgrenze steht
-  const quarters = n ? `<div class="sd-q num" style="grid-template-columns:repeat(2,${Math.max(n - 2, 1)}fr) repeat(${Math.max(n - 2, 1)},2fr)">${Array.from({ length: n }, (_, k) => `<span>${k < 4 ? `${k + 1}.${n > 4 ? '' : ' Viertel'}` : `V${k - 3}`}<b>${qs[0]?.[k] ?? 0}:${qs[1]?.[k] ?? 0}</b></span>`).join('')}</div>` : '';
+  const quarters = n ? `<div class="sd-q num" style="grid-template-columns:repeat(2,${Math.max(n - 2, 1)}fr) repeat(${Math.max(n - 2, 1)},2fr)">${Array.from({ length: n }, (_, k) => `<b title="${k < 4 ? `${k + 1}. Viertel` : `Verlängerung ${k - 3}`}">${qs[0]?.[k] ?? 0}:${qs[1]?.[k] ?? 0}</b>`).join('')}</div>` : '';
   const best = codes.map((c, i) => {
     const p = bestOf(b?.teams?.[i]);
     if (!p) return '';
@@ -873,12 +871,11 @@ function splitHero(m, g, news) {
     return `<div class="sd-p">${u ? `<i><img src="${esc(u)}" alt="" loading="lazy"></i>` : ''}<span>${playerBtn(p, c)}<small class="num">${p.pts} Pkt<span${p.reb < p.ast ? ' class="lo"' : ''}> · ${p.reb} Reb</span><span${p.reb >= p.ast ? ' class="lo"' : ''}> · ${p.ast} Ass</span></small></span></div>`;
   });
   const team = (c) => `<span class="sd-t">${logo(m, c)}<span>${esc(name(m, c))}</span></span>`;
-  return `<section class="sd" aria-label="Spiel des Tages" style="--ha:${h[0]};--hb:${h[1]};--aa:${a[0]};--ab:${a[1]}"><h2>Spiel des Tages <span>· Spieltag ${g.round}</span></h2><div class="sd-c">
+  return `<section class="sd" aria-label="Spiel des Tages" style="--ha:${h[0]};--hb:${h[1]};--aa:${a[0]};--ab:${a[1]}"><div class="sd-h"><h2>Spiel des Tages <span>· Spieltag ${g.round}</span></h2>${v ? `<button type="button" data-act="box-video" data-code="${g.code}" aria-label="Highlights ansehen, ${mmss(v.d)}">${PLAY_SVG}<span class="num">${mmss(v.d)}</span></button>` : ''}</div><div class="sd-c">
     <div class="sd-s" ${boxAttrs(m, g)}>${team(g.home)}<span class="sd-z num"><b>${g.hs}</b><i>:</i><b>${g.as}</b></span>${team(g.away)}</div>
     <p class="sd-k">${isKrimi(g) ? FLAME_SVG : ''}${esc(closeWhy(g))}</p>
     ${chart || quarters ? `<div class="sd-m" data-act="box" data-code="${g.code}">${chart}${quarters}</div>` : ''}
-    ${best.some(Boolean) ? `<div class="sd-b">${best.map((x) => x || '<div></div>').join('')}</div>` : ''}
-    ${v || news >= 0 ? `<div class="sd-a">${v ? `<button type="button" data-act="box-video" data-code="${g.code}">${PLAY_SVG}Highlights <span class="num">${mmss(v.d)}</span></button>` : ''}${news >= 0 ? `<button type="button" data-act="show-news" data-i="${news}">Zur Meldung</button>` : ''}</div>` : ''}</div></section>`;
+    ${best.some(Boolean) ? `<div class="sd-b">${best.map((x) => x || '<div></div>').join('')}</div>` : ''}</div></section>`;
 }
 
 // Trikot-Ansicht: die zwei Spieler gross auf den Vereinsfarben
@@ -970,7 +967,7 @@ function renderCenter(m) {
   const big = lives.length ? null : [...finals].sort(thrill)[0];
   if (big) {
     const ci = cardFor(big);
-    parts.push(!trikot() ? splitHero(m, big, ci) : `<section class="hero" aria-label="Spiel des Tages">
+    parts.push(!trikot() ? splitHero(m, big) : `<section class="hero" aria-label="Spiel des Tages">
       ${heroDuel(m, big)}
       <div class="hero-info"><h2>Spiel des Tages</h2><div class="score" ${boxAttrs(m, big)}>
         <div class="team" style="${kits(big.home, big.away)[0]}"><span class="pts num">${big.hs}</span><span class="tn">${logo(m, big.home, 'xs')}${esc(name(m, big.home))}</span></div>
