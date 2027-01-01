@@ -2,7 +2,7 @@
 // Meldungen aus news.json (täglich von einer Claude-Aufgabe geschrieben) und zeichnet daraus das Dashboard.
 // Während ein Spiel läuft, fragt die Seite jede Minute nach, sonst alle 10 Minuten und beim Zurückkehren zur Seite.
 
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC } from '../../config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../../config.js';
 import * as konto from '../../profil.js';
 import { kitOf, kitCss, pair, cutOf, tint, setMainKit } from '../../teamfarben.js';
 
@@ -23,12 +23,6 @@ function kits(home, away) {
 const trikot = () => document.documentElement.dataset.look === 'trikot';
 const mainTeam = () => { const c = store.get('el-main', ''); return FAV.includes(c) ? c : FAV[0] || ''; };
 const applyMainKit = () => { if (setMainKit(mainTeam())) themeUi(); };
-function setLook(on) {
-  if (on) document.documentElement.dataset.look = 'trikot'; else delete document.documentElement.dataset.look;
-  store.set('el-look', on ? 'trikot' : 'klassisch');
-  themeUi();
-}
-
 const SHORT = { PAM: 'VAL', ULK: 'FEN', IST: 'EFS', MAD: 'RMB', TEL: 'MTA', RED: 'CZV', BAS: 'BKN', BES: 'BJK', MUN: 'FCB' };
 const SHORTNAME = { PAN: 'Panathinaikos', OLY: 'Olympiacos', PAR: 'Partizan', ASV: 'ASVEL', ULK: 'Fenerbahce', BAR: 'Barcelona', ZAL: 'Zalgiris',
   MUN: 'Bayern', PAM: 'Valencia', DUB: 'Dubai', MAD: 'Real Madrid', BES: 'Besiktas', HTA: 'Hapoel TA', RED: 'Zvezda', IST: 'Efes', TEL: 'Maccabi',
@@ -78,13 +72,9 @@ const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-  shirt: '<path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   swipe: '<path d="M15 6l-6 6 6 6M21 12H9"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
 };
 const icon = (name, cls = 'icon') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 
@@ -284,25 +274,6 @@ async function profileCreate(name, pin) {
   refreshProfileUI();
 }
 
-// Abmelden sperrt die Seite sofort wieder – ohne Profil ist kein Weiterschauen möglich
-// Die Homebildschirm-App hat (v.a. auf iOS) einen eigenen Speicher und keine Adresszeile: dort fügt man diesen Link
-// im Fenster „Zugang nötig“ ein (gate.js). Der Schlüssel stammt aus der eigenen, bereits erfolgten Anmeldung.
-async function copyAccessLink() {
-  const key = store.get('el-gate-key', '');
-  if (!key) { toast('Link nicht gespeichert – einmal oben rechts abmelden und mit dem Zugangslink neu anmelden.'); return; }
-  const url = `${location.origin}${location.pathname.replace(/basketball\/euroleague\/?(index\.html)?$/, '')}?key=${encodeURIComponent(key)}`;
-  try { await navigator.clipboard.writeText(url); toast('Link kopiert – in der Home-App bei «Zugang nötig» einfügen.'); }
-  catch { window.prompt('Link kopieren:', url); }
-}
-
-function profileLogout() {
-  profile = null; profileError = ''; favEdit = false; onboarding = false; introStage = false;
-  renderFavSheet();
-  konto.signOut();
-  document.body.classList.add('needs-profile');
-  renderProfileGate();
-}
-
 async function toggleFav(code) {
   const i = FAV.indexOf(code);
   if (i >= 0) { if (FAV.length <= 1) { if (FAV.length) toast('Mindestens ein Team bleibt gewählt.'); return; } FAV.splice(i, 1); } else FAV.push(code);
@@ -319,9 +290,7 @@ async function toggleFav(code) {
 }
 
 // render() läuft nur, solange ein Profil besteht (siehe enterApp/ensureProfile) – kein Gast-Zustand mehr nötig
-// Profil oben rechts: Kürzel-Knopf öffnet ein Menü (Lieblingsteams, Link für Home-App, abmelden);
-// darunter erscheint nur noch die Teamauswahl, während man sie bearbeitet
-let profileMenuOpen = false;
+// Alle Einstellungen stehen auf der Seite «Ich» (Mein Sport); das Kürzel im Kopf und die Leiste unten führen dorthin
 const initials = (n) => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
 
 // Lieblingsteams bearbeiten: Blatt von unten wie im Fussball-Bereich (Suche, Kacheln mit Wappen und Stern)
@@ -330,13 +299,13 @@ function favCount() {
   if (el) el.textContent = FAV.length ? `${FAV.length} gewählt` : '';
 }
 // ---------- Willkommens-Hinweis (Bottom-Sheet) ----------
-// Bei jedem Öffnen der App einmal, bis «Nicht mehr anzeigen» eingeschaltet ist. Über das Profilmenü jederzeit wieder.
+// Bei jedem Öffnen der App einmal, bis «Nicht mehr anzeigen» eingeschaltet ist. Unter «Ich» jederzeit wieder (?intro=1).
 const WELCOME_OFF = 'el-welcome-off';
-let welcomeOpen = false;
+let welcomeOpen = false, introBack = false; // introBack: von der Seite «Ich» geöffnet, Schliessen führt dorthin zurück
 function maybeWelcome() {
   try {
     if (localStorage.getItem(WELCOME_OFF) === '1' || sessionStorage.getItem('el-welcome-seen')) return;
-    if (params.has('game') || params.has('team') || params.has('fav') || params.has('news')) return; // aus «Mein Sport» direkt zu etwas: nicht dazwischenfunken
+    if (params.has('game') || params.has('team') || params.has('fav') || params.has('news') || params.has('intro')) return; // aus «Mein Sport» direkt zu etwas: nicht dazwischenfunken
     sessionStorage.setItem('el-welcome-seen', '1');
   } catch { return; }
   setTimeout(() => { if (!favEdit && !document.querySelector('.fb-sheet-wrap')) openWelcome(); }, 700);
@@ -353,8 +322,8 @@ function openWelcome() {
         <h2 id="wlTitle">Willkommen beim Basketball</h2>
         <p class="wl-lead">Das kannst du hier alles machen.</p>
         ${row('ball', 'wl-live', 'Live-Spiele verfolgen', `<p>Laufende Spiele stehen zuoberst mit Spielstand, Viertel und Spieluhr, jede Minute aktualisiert. Antippen öffnet den Live-Spielbericht mit Viertelständen, Statistik und Wurfkarte.</p>`)}
-        ${row('star', 'wl-star', 'Lieblingsteams wählen', `<p>Über dein Profil oben rechts. Deine Teams sind dann:</p><ul><li>in «Mein Sport» mit nächstem Spiel und Form</li><li>in Spieltag und Tabelle hervorgehoben</li></ul>`)}
-        ${row('bell', 'wl-bell', 'Mitteilungen bei Spielen', `<p>Für deine Lieblingsteams: jeder Viertelstand und das Endresultat, bei Sieg und Niederlage mit anderem Text. Im Profil einschalten (auf dem iPhone nur in der App vom Home-Bildschirm).</p>`)}
+        ${row('star', 'wl-star', 'Lieblingsteams wählen', `<p>Unter «Ich». Deine Teams sind dann:</p><ul><li>in «Mein Sport» mit nächstem Spiel und Form</li><li>in Spieltag und Tabelle hervorgehoben</li></ul>`)}
+        ${row('bell', 'wl-bell', 'Mitteilungen bei Spielen', `<p>Für deine Lieblingsteams: jeder Viertelstand und das Endresultat, bei Sieg und Niederlage mit anderem Text. Unter «Ich» einschalten (auf dem iPhone nur in der App vom Home-Bildschirm).</p>`)}
         ${row('swipe', 'wl-swipe', 'Drei Ligen', `<p>Nach links wischen: SB League, nochmals: 2. Liga. Dort Tabelle und Bestenlisten, zum Aktualisieren herunterziehen.</p>`)}
         ${row('bars', 'wl-spark', 'Einblicke', `<ul><li>Pfeile beim Spieltag für frühere Resultate</li><li>Spiel des Tages und <span class="wl-krimi">Krimi</span>-Badge für spannende Spiele</li><li><span class="wl-top">Topspiel</span>-Marke für vielversprechende Spiele, mit Gründen in der Vorschau</li><li>Tabelle mit Playoff-Linie und Form</li><li>Spiel antippen für den Spielbericht</li></ul>`)}
       </div>
@@ -368,6 +337,7 @@ function openWelcome() {
   wrap.querySelector('.wl-go').focus();
 }
 function closeWelcome() {
+  if (introBack) { introBack = false; history.back(); }
   welcomeOpen = false;
   document.getElementById('welcomeSheet')?.remove();
   if (!document.querySelector('.fb-sheet-wrap')) document.body.classList.remove('fb-sheet-open');
@@ -392,52 +362,8 @@ function renderFavSheet() {
   });
   el.querySelector('.fb-sheet-x').focus();
 }
-// ---------- Mitteilungen (Web Push) ----------
-// Dasselbe Abo wie im Fussball-Bereich (Funktion «fussball», Tabelle el_fb_push): ein Schalter pro Gerät für beides.
-// Die Funktion meldet für Lieblingsteams jedes Viertelende und den Endstand. iPhone: nur in der App vom Home-Bildschirm.
-let pushOn = false;
-const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-async function pushState() {
-  if (!pushSupported()) return;
-  try { const reg = await navigator.serviceWorker.getRegistration('../../'); pushOn = Boolean(await reg?.pushManager.getSubscription()) && Notification.permission === 'granted'; } catch { pushOn = false; }
-  if (profileMenuOpen) renderProfileMenu();
-}
-async function togglePush() {
-  if (!pushSupported()) { toast(/iphone|ipad/i.test(navigator.userAgent) && !standalone() ? 'Mitteilungen gehen nur in der App vom Home-Bildschirm.' : 'Dieser Browser kann keine Mitteilungen empfangen.'); return; }
-  try {
-    const reg = await navigator.serviceWorker.register('../../sw.js', { scope: '../../' });
-    await navigator.serviceWorker.ready;
-    const cur = await reg.pushManager.getSubscription();
-    if (pushOn && cur) {
-      await konto.pushCall({ kind: 'push-unsub', endpoint: cur.endpoint });
-      await cur.unsubscribe();
-      pushOn = false; toast('Mitteilungen ausgeschaltet (auch die vom Fussball).'); return;
-    }
-    if ((await Notification.requestPermission()) !== 'granted') { toast('Mitteilungen sind in den Einstellungen nicht erlaubt.'); return; }
-    const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-    const sub = cur || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-    const r = await konto.pushCall({ kind: 'push-sub', endpoint: sub.endpoint });
-    if (!r.ok) { toast(r.error === 'profil' ? 'Profil nicht gefunden – bitte neu anmelden.' : 'Anmelden für Mitteilungen hat nicht geklappt.'); return; }
-    pushOn = true; toast('Mitteilungen eingeschaltet: Viertelstände und Endresultat deiner Lieblingsteams.');
-  } catch (err) { toast(`Mitteilungen konnten nicht eingeschaltet werden (${String(err?.message || err).slice(0, 80)}).`); }
-}
-pushState();
-
 function closeFavSheet() { favEdit = false; renderFavSheet(); $('#profileBtn')?.focus(); }
-function renderProfileMenu() {
-  const btn = $('#profileBtn'), menu = $('#profileMenu');
-  if (!btn || !menu) return;
-  btn.textContent = initials(profile?.name);
-  btn.setAttribute('aria-expanded', String(profileMenuOpen));
-  btn.setAttribute('aria-label', `Profil ${profile?.name || ''}`);
-  menu.hidden = !profileMenuOpen;
-  if (!profileMenuOpen) return;
-  const item = (act, ic, label) => `<button type="button" class="pm-item" role="menuitem" data-act="${act}">${icon(ic)}<span>${label}</span></button>`;
-  menu.innerHTML = `<div class="pm-head"><span class="pm-avatar" aria-hidden="true">${esc(initials(profile?.name))}</span><span><b>${esc(profile?.name || '')}</b><small>${FAV.length} ${FAV.length === 1 ? 'Lieblingsteam' : 'Lieblingsteams'}</small></span></div>
-    ${item('fav-edit', 'star', 'Lieblingsteams bearbeiten')}${item('copy-link', 'share', 'Link für Home-App kopieren')}${item('push-toggle', 'bell', `Mitteilungen (Viertel, Endstand): ${pushOn ? 'Ein' : 'Aus'}`)}${item('welcome-open', 'info', 'Einführung anzeigen')}<a class="pm-item" role="menuitem" href="kennzahlen.html">${icon('bars')}<span>Kennzahlen erklärt</span></a>
-    ${item('look', 'shirt', `Ansicht: ${trikot() ? 'Trikot' : 'Klassisch'}`)}${trikot() && FAV.length > 1 ? `<div class="pm-main" role="group" aria-label="Hauptteam"><span>Hauptteam</span><div>${FAV.map((c) => `<button type="button" data-act="main-team" data-c="${c}" style="${kit(c)}" aria-pressed="${c === mainTeam()}">${esc(SHORTNAME[c])}</button>`).join('')}</div></div>` : ''}
-    ${item('pf-open', 'lock', 'PIN und Geräte')}${item('neu-open', 'star', 'Was ist neu')}<hr>${item('profile-logout', 'logout', 'Profil abmelden')}${item('logout', 'logout', 'Von diesem Gerät abmelden')}`;
-}
+function profileBtnUi() { const b = $('#profileBtn'); if (b) b.textContent = initials(profile?.name); }
 
 function profileFormHtml() {
   return `<form class="profile-form" id="profileForm">
@@ -1190,7 +1116,7 @@ function render() {
   const m = model();
   applyMainKit();
   const keep = [...document.querySelectorAll('[data-keep-scroll]')].map((n) => [n.dataset.keepScroll, n.scrollLeft]);
-  renderProfileMenu();
+  profileBtnUi();
   renderLeft(m);
   renderCenter(m);
   for (const [k, x] of keep) { const n = document.querySelector(`[data-keep-scroll="${k}"]`); if (n) n.scrollLeft = x; }
@@ -2413,7 +2339,6 @@ async function refresh({ withNews = false } = {}) {
 
 // ---------- Bedienung ----------
 document.addEventListener('click', (e) => {
-  if (profileMenuOpen && !e.target.closest('#profileMenu, #profileBtn, [data-act="profile-menu"]')) { profileMenuOpen = false; renderProfileMenu(); }
   if (e.target.closest('a.el-tv')) return; // EuroLeague TV öffnen, nicht den Spielbericht
   const t = e.target.closest('[data-act], [data-team], .el-seg [data-tab], .lt-views [data-tab]');
   if (!t) return;
@@ -2513,19 +2438,9 @@ document.addEventListener('click', (e) => {
   else if (act === 'search') openSearch();
   else if (act === 'search-close') $('#searchDlg').close();
   else if (act === 'search-clear') { searchState.q = ''; searchState.sel = -1; $('#psInput').value = ''; drawSearch(); $('#psInput').focus(); }
-  else if (act === 'logout') logout();
   else if (act === 'page-top') scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  else if (act === 'profile-menu') { profileMenuOpen = !profileMenuOpen; renderProfileMenu(); if (profileMenuOpen) $('#profileMenu .pm-item')?.focus(); }
-  else if (act === 'fav-edit') { favEdit = true; profileMenuOpen = false; profileError = ''; renderProfileMenu(); renderFavSheet(); }
   else if (act === 'fav-close') closeFavSheet();
-  else if (act === 'profile-logout') { profileMenuOpen = false; renderProfileMenu(); profileLogout(); }
-  else if (act === 'push-toggle') { profileMenuOpen = false; renderProfileMenu(); togglePush(); }
-  else if (act === 'welcome-open') { profileMenuOpen = false; renderProfileMenu(); openWelcome(); }
   else if (act === 'welcome-close') closeWelcome();
-  else if (act === 'look') { setLook(!trikot()); render(); renderProfileMenu(); if ($('#box').open) renderBox(); }
-  else if (act === 'main-team') { store.set('el-main', t.dataset.c); applyMainKit(); renderProfileMenu(); render(); }
-  else if (act === 'pf-open') { profileMenuOpen = false; renderProfileMenu(); konto.openSecurity(); }
-  else if (act === 'copy-link') { profileMenuOpen = false; renderProfileMenu(); copyAccessLink(); }
   else if (act === 'fav-toggle') toggleFav(t.dataset.c);
   else if (act === 'onboarding-done') { if (!FAV.length) return; onboarding = false; introStage = true; refreshProfileUI(); }
   else if (act === 'intro-done') { introStage = false; try { sessionStorage.setItem('el-welcome-seen', '1'); } catch { /* privates Fenster */ } enterApp(); }
@@ -2537,29 +2452,13 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// ---------- Abmelden ----------
-// Hebt die gemerkte Freischaltung (gate.js) wieder auf und lädt die Seite mit demselben Zugangs-Link neu,
-// damit sofort wieder die Codeabfrage erscheint.
-function logout() {
-  let key = '';
-  try {
-    konto.signOut(); // Token auf dem Server sperren und vom Gerät nehmen
-    key = localStorage.getItem('el-gate-key') || '';
-    localStorage.removeItem('el-gate-ok');
-    localStorage.removeItem('el-gate-key');
-    if (!key) sessionStorage.setItem('el-gate-relogin', '1');
-  } catch { /* privates Fenster */ }
-  const url = new URL('../../', location.href);
-  url.search = key ? `?key=${encodeURIComponent(key)}` : '';
-  location.href = url.toString();
-}
 // Spielzeilen auch mit der Tastatur öffnen
 document.addEventListener('keydown', (e) => {
   if (e.target.closest?.('a.el-tv')) return; // Link selbst behandelt Enter
   const t = e.target.closest?.('[data-act="box"], article[data-act="team"], g[data-act="team"]');
   if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (t.dataset.act === 'box') openBox(Number(t.dataset.code)); else openTeam(t.dataset.c); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && welcomeOpen) { closeWelcome(); return; } if (e.key === 'Escape' && favEdit && document.getElementById('favSheet')) { closeFavSheet(); return; } if (e.key === 'Escape' && profileMenuOpen) { profileMenuOpen = false; renderProfileMenu(); $('#profileBtn')?.focus(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && welcomeOpen) { closeWelcome(); return; } if (e.key === 'Escape' && favEdit && document.getElementById('favSheet')) { closeFavSheet(); return; } });
 $('#newsSearch').addEventListener('input', (e) => { feedState.q = e.target.value; renderFeed(); });
 // Kommt das Ereignis erst an, wenn der nächste Bericht schon offen ist, darf es ihn nicht leeren
 $('#box').addEventListener('close', () => { if ($('#box').open) return; clearInterval(boxState.timer); boxState.code = 0; boxState.playing = false; $('#box iframe')?.remove(); });
@@ -2759,8 +2658,9 @@ function openFromLink() {
   if (game && data?.games?.some((g) => g.code === game)) openBox(game);
   else if (team && data?.teams?.[team]) openTeam(team);
   else if (params.get('fav') === '1') { favEdit = true; renderFavSheet(); }
+  else if (params.has('intro')) { openWelcome(); introBack = true; }
   else if (params.has('news') && news?.items?.[Number(params.get('news'))]) showNews(Number(params.get('news')));
-  if (game || team || params.has('fav') || params.has('news')) history.replaceState(null, '', location.pathname);
+  if (game || team || params.has('fav') || params.has('news') || params.has('intro')) history.replaceState(null, '', location.pathname);
 }
 
 // Teamdaten (für die Logos in der Favoriten-Auswahl) schon vor der Anmeldung laden, unabhängig vom Profilstatus.

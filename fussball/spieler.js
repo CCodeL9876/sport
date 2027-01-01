@@ -1,6 +1,7 @@
-// Spielerprofil (Premier League): Saison, letzte Spiele, Vergleich auf der Position, alle Spiele, Karriere.
+// Spielerprofil (Premier League): Saison, letzte Spiele, Vergleich auf der Position, alle Spiele, Profil (Steckbrief und Karriere).
 // Daten: ?fbstats= (supabase/functions/fussball); andere Ligen behalten das bisherige Blatt in fussball.js
-import { esc, card, note, crest, spaced, count, comma, dateOf, injury, photoUrl, topBar, tabBar, teamKit } from './seiten.js';
+import { esc, card, note, crest, spaced, count, comma, dateOf, injury, photoUrl, topBar, tabBar, teamKit, longDate } from './seiten.js';
+import { kitOfName } from '../teamfarben.js';
 
 const POS = { 1: 'Torhüter', 2: 'Verteidigung', 3: 'Mittelfeld', 4: 'Sturm' };
 const MATES = { 1: 'Torhüter', 2: 'Verteidiger', 3: 'Mittelfeldspieler', 4: 'Stürmer' };
@@ -32,7 +33,31 @@ function gamesTab(d, fixture) {
   const row = (g) => fixture(g, `<span class="dt">${dateOf(g.utc)}</span>${crest(g.oc)}<span class="rp-who"><b>${esc(g.o)}</b><small>${g.home ? 'zu Hause' : 'auswärts'}, ${g.min ? `${esc(g.min)}&nbsp;Min.` : 'kein Einsatz'}${d.p.pos === 1 && g.sv ? `, ${count(g.sv, 'Parade', 'Paraden')}` : ''}${g.r ? ', Rot' : g.y ? ', Gelb' : ''}</small></span><span class="rp-marks">${marks(g)}</span><em class="rp-res ${g.us > g.them ? 'w' : g.us < g.them ? 'l' : 'd'}">${esc(g.us)}:${esc(g.them)}</em>`, `rp-game${g.min ? '' : ' off'}`);
   return card('Alle Spiele der Saison', list.length ? list.map(row).join('') : note('Noch keine Spiele in dieser Saison.'));
 }
-// d = Antwort (null = lädt), name/team = bekannt, bevor die Daten da sind, career = fertiger Reiter «Karriere», land = Name des Landes
+// Reiter «Profil»: Steckbrief, Summen, Stationen mit Balken für Spiele und Tore, Nationalteam, Jugend. Angaben ohne Wert bleiben weg
+const english = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })();
+const SCHUETZE = [['pen', 'Elfmeter'], ['fk', 'Freistösse'], ['ck', 'Ecken']];
+const initials = (n) => { const w = String(n).replace(/[^\p{L}\s-]/gu, '').split(/[\s-]+/).filter((x) => x && !/^(FC|AFC|SV|SC|CF|TSV)$/i.test(x)); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
+export function careerCards({ d, career, height, place, land, logoOf }) {
+  const { p } = d, club = d.team?.n || '';
+  const order = SCHUETZE.filter(([k]) => p[k] > 0 && p[k] <= 3).map(([k, t]) => `${t}: ${p[k]}. Schütze`).join(', ');
+  const facts = [['Geboren', longDate(p.birth)], ['Geburtsort', place], ['Nationalität', land?.name], ['Grösse', height ? `${comma(height / 100)} m` : ''], ['Rückennummer', p.no || ''], ['Im Verein seit', longDate(p.join)], ['Standards', order, 1]].filter((x) => x[1]);
+  const sheet = facts.length ? card('Steckbrief', `<dl class="pr-facts">${facts.map(([k, v, w]) => `<div${w ? ' class="w"' : ''}><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`) : '';
+  const of = (k) => career.filter((c) => c.kind === k), sum = (l, k) => l.reduce((a, c) => a + (c[k] || 0), 0), clubs = of('club'), nat = of('nat'), youth = of('youth'), most = Math.max(1, ...[...clubs, ...nat].map((c) => c.gp || 0));
+  const years = (c) => `${c.loan ? 'Leihe, ' : ''}${c.to == null ? `seit ${c.from}` : c.to > c.from ? `${c.from} bis ${c.to}` : c.from}`;
+  const bar = (v, t, cls) => `<div class="pr-bar ${cls}"><i style="width:${(v / most * 100).toFixed(1)}%"></i><span>${t}</span></div>`;
+  const badge = (c) => {
+    if (c.kind === 'nat') return isHome(c) ? `<span class="pr-crest flag" aria-hidden="true">${land.em}</span>` : `<span class="pr-crest" aria-hidden="true">${esc(initials(c.team))}</span>`;
+    const u = logoOf(c.team), [bg, fg] = kitOfName(c.team);
+    return u ? `<span class="pr-crest img"><img src="${esc(u)}" alt="" loading="lazy"></span>` : `<span class="pr-crest" style="background:${bg};color:${fg}" aria-hidden="true">${esc(initials(c.team))}</span>`;
+  };
+  const iso = String(p.cc || '').toUpperCase();
+  const isHome = (c) => land && (c.team === land.name || (/^[A-Z]{2}$/.test(iso) && english?.of(iso) === c.team) || { 'GB-ENG': 'England', 'GB-SCT': 'Scotland', 'GB-WLS': 'Wales', 'GB-NIR': 'Northern Ireland' }[iso] === c.team);
+  const st = (c) => `<li>${badge(c)}<div><h4>${esc(c.kind === 'nat' && isHome(c) ? land.name : c.team)}</h4><p>${esc(years(c))}</p>${c.gp != null ? bar(c.gp, count(c.gp, 'Spiel', 'Spiele'), '') : ''}${c.g != null && p.pos !== 1 ? bar(c.g, count(c.g, 'Tor', 'Tore'), 'g') : ''}</div></li>`;
+  const list = (title, l) => (l.length ? card(title, `<ol class="pr-way">${l.map(st).join('')}</ol>`) : '');
+  const caps = sum(nat, 'gp'), tiles = [[sum(clubs, 'gp'), 'Ligaspiele', 'im Verein'], ...(p.pos === 1 ? [] : [[sum(clubs, 'g'), 'Ligatore', 'im Verein']]), ...(caps ? [[caps, 'Länderspiele', p.pos === 1 ? '' : count(sum(nat, 'g'), 'Tor', 'Tore')]] : [])];
+  return sheet + (career.length ? `<div class="rp-tiles" style="grid-template-columns:repeat(${tiles.length},1fr)">${tiles.map((t) => tile(...t)).join('')}</div>${list('Vereine', clubs)}${list('Nationalteam', nat)}${list('Jugend', youth)}` : card('Karriere', note('Zur Karriere gibt es keine Angaben.')));
+}
+// d = Antwort (null = lädt), name/team = bekannt, bevor die Daten da sind, career = fertiger Reiter «Profil», land = Name des Landes
 export function playerPage({ d, name, team, tab, fixture, career, land, age }) {
   const p = d?.p, club = d?.team?.n || team || '', [bg, fg] = teamKit(club), full = p ? p.fn : spaced(name || 'Spieler'), cut = full.search(/ (?:van|von|de|der|den|dos|da|di|el|le|la|mac) /i) > 0 ? full.search(/ (?:van|von|de|der|den|dos|da|di|el|le|la|mac) /i) : full.lastIndexOf(' '); // «Virgil | van Dijk»
   const i = p && injury(p), facts = [POS[p?.pos], age ? `${age} Jahre` : '', land].filter(Boolean).join(', ');
@@ -40,5 +65,5 @@ export function playerPage({ d, name, team, tab, fixture, career, land, age }) {
       <h3${full.length > 22 ? ' class="long"' : ''}>${cut > 0 ? `${esc(full.slice(0, cut))}<br>${esc(full.slice(cut + 1))}` : esc(full)}</h3><p>${esc(facts)}</p>${i ? `<p class="rp-out">${i.level === 'no' ? `${esc(i.what)}, ${i.when === 'offen' ? 'Rückkehr offen' : esc(i.when)}` : `${esc(i.what)}, ${esc(i.when)} Chance auf Einsatz`}</p>` : ''}</div>
     <span class="rp-big${p?.code ? ' photo' : ''}">${p?.code ? `<img class="ph" src="${photoUrl(p.code)}" alt="Foto von ${esc(full)}">` : ''}</span></div>`;
   const body = !d ? card('Saison', note('Lade …')) : !d.available ? card('Keine Daten', note('Zu diesem Spieler gibt es gerade kein Profil.')) : tab === 'games' ? gamesTab(d, fixture) : tab === 'career' ? career : seasonTab(d);
-  return `<div class="rp-in">${topBar('Spielerprofil')}${head}${d && !d.available ? '' : tabBar([['main', 'Saison'], ['games', 'Spiele'], ['career', 'Karriere']], tab)}<div class="rp-body" role="tabpanel">${body}</div></div>`;
+  return `<div class="rp-in">${topBar('Spielerprofil')}${head}${d && !d.available ? '' : tabBar([['main', 'Saison'], ['games', 'Spiele'], ['career', 'Profil']], tab)}<div class="rp-body" role="tabpanel">${body}</div></div>`;
 }

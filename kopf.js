@@ -18,7 +18,7 @@
     + link('basketball/euroleague/', 'Basketball', bb) + link('fussball/', 'Fussball', page === 'fb') + '</nav>';
   if (page === 'ms') {
     html += '<button type="button" class="lt-only theme-btn" id="themeBtn" data-act="theme" aria-label="Hell oder dunkel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>'
-      + '<button type="button" class="lt-only theme-btn profile-btn" id="profileBtn" data-act="me" aria-haspopup="dialog" aria-label="Profil"></button>';
+      + '<button type="button" class="lt-only theme-btn profile-btn" id="profileBtn" data-act="me" aria-label="Ich"></button>';
   } else {
     html += '<div class="lt-only lt-r2">' + (bb ? '<nav class="lt-comps" aria-label="Wettbewerb">' + link('basketball/euroleague/', 'EuroLeague', page === 'el') + link('basketball/sbl/', 'SB League', page === 'sbl') + link('basketball/2liga/', '2. Liga', page === '2liga') + '</nav>' : '')
       + '<div class="lt-views" role="group" aria-label="Ansicht">' + VIEWS[page].map(function (v, i) { return '<button type="button" ' + v[0] + (i === 0 ? ' aria-current="page"' : '') + '>' + v[1] + '</button>'; }).join('') + '</div></div>';

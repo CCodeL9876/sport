@@ -2,7 +2,7 @@
 // Daten über die eigene Supabase-Funktion „fussball“ (?fb=1): grosse Ligen, Champions League und Nationalteams aus Big Balls,
 // 2. Bundesliga aus OpenLigaDB, Schweizer Ligen aus der GOAL API. UCL/PL mit Sportradar-Aufstellungen und Live-Statistik (?fbdetail=). Zugang und Profil wie im Basketball-Bereich (gate.js, Profil aus dem Speicher).
 
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC } from '../config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { tvOf } from './tv.js';
 import * as konto from '../profil.js';
 import { kitOfName, tint } from '../teamfarben.js';
@@ -11,7 +11,8 @@ import { previewHtml } from './vorschau.js';
 import { chanceHtml, courseHtml, elevenHtml, pickTeam } from './saison.js';
 import { leagueHtml, entryHtml, entryText } from './liga.js';
 import { teamHtml } from './team.js';
-import { playerPage } from './spieler.js';
+import { playerPage, careerCards } from './spieler.js';
+import { lineupView } from './aufstellung.js';
 
 const DATA_URL = `${SUPABASE_URL}/functions/v1/fussball`;
 const LIVE_POLL_MS = 60 * 1000;
@@ -27,7 +28,7 @@ try { sessionStorage.setItem('el-started', '1'); } catch { /* privates Fenster *
 // Ohne Profil zurück zum Basketball-Bereich (dort Anmeldung)
 if (!store.get('el-profile-name', '')) { try { sessionStorage.setItem('el-next', location.pathname); } catch { /* privates Fenster */ } location.replace('../basketball/euroleague/'); }
 
-// Lieblingsteams: genaue Teamnamen (lokal gespeichert, im Profilmenü wählbar). Ältere Geräte haben nur Stichwörter
+// Lieblingsteams: genaue Teamnamen (lokal gespeichert, unter «Ich» wählbar). Ältere Geräte haben nur Stichwörter
 // (el-fb-fav) – die werden beim ersten Laden der Spiele in Teamnamen umgewandelt.
 const LEGACY_FAV = (() => {
   try { const v = JSON.parse(store.get('el-fb-fav', 'null')); if (Array.isArray(v) && v.length) return v.map(String); } catch { /* kaputt */ }
@@ -61,7 +62,6 @@ async function pullFav() {
     if (sheet?.id === 'fav') return; // gerade am Wählen: nicht dazwischenfunken
     FAV = new Map(res.fbFavorites.map((n) => [String(n).toLowerCase(), String(n)])); saveFav();
     render();
-    if (menuOpen) renderMenu();
   } else profileFav = 'none';
   settleFav();
 }
@@ -152,15 +152,6 @@ function goalsHtml(m) {
 const hasExtra = (m) => ['pl', 'ucl', 'efl', 'bl1', 'laliga', 'seriea', 'ligue1', 'chsl', 'chcl'].includes(m.l);
 // Torminute; unbekannt (Premier League über FPL nach einem Neustart) = leer
 const gmin = (g) => (g.m === '' || g.m == null ? '' : `${esc(g.m)}'`);
-// Aufstellung als Spielfeld: Heim unten (spielt nach oben), Gast oben. Sportradar liefert die Startelf in Reihenfolge
-// Torwart, dann Linie für Linie von hinten nach vorne, innerhalb der Linie von rechts nach links (aus Sicht des Teams).
-function formationRows(t) {
-  const sizes = String(t.formation || '').split('-').map(Number);
-  if (t.start.length !== 11 || sizes.some((x) => !x) || sizes.reduce((a, b) => a + b, 0) !== 10) return null;
-  const out = [[t.start[0]]]; let i = 1;
-  for (const n of sizes) { out.push(t.start.slice(i, i + n)); i += n; }
-  return out;
-}
 // Torschützen pro Seite (1 Heim, 2 Gast) für die Aufstellung: über die Spieler-ID (Sportradar), sonst über den Nachnamen.
 // Eigentore zählen nicht, sonst stünde der Ball beim falschen Team.
 const plainLast = (n) => String(n || '').replace(/\s*\((Pen\.|Eigentor)\)\s*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().split(/\s+/).pop() || '';
@@ -178,7 +169,6 @@ function scorerMap(m) {
   return sc;
 }
 const goalsBy = (sc, side, id, name) => (id && sc[side].get(`id:${String(id).replace(/^bb:/, '')}`)) || sc[side].get(`n:${plainLast(name)}`) || 0;
-const BALL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#fff" stroke="#14211A" stroke-width="1.4"/><path d="M12 7.2l4.2 3-1.6 4.9H9.4L7.8 10.2z" fill="#14211A"/><path d="M12 7.2V1.8M16.2 10.2l5-1.7M14.6 15.1l3.2 4.4M9.4 15.1l-3.2 4.4M7.8 10.2l-5-1.7" stroke="#14211A" stroke-width="1.3"/></svg>';
 // Nationalität aus der Aufstellung (ISO-2 bzw. gb-eng/gb-sct/gb-wls/gb-nir) → Flagge, Name auf Deutsch im Titel
 const UK_NAT = { 'gb-eng': ['England', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}'], 'gb-sct': ['Schottland', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}'],
   'gb-wls': ['Wales', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}'], 'gb-nir': ['Nordirland', '\u{1F1EC}\u{1F1E7}'] };
@@ -192,66 +182,15 @@ function natInfo(cc) {
   if (!uk) { try { name = regionName?.of(c.toUpperCase()) || name; } catch { /* unbekannter Code */ } }
   return { em, name };
 }
-function natFlag(cc) {
-  const n = natInfo(cc);
-  return n ? `<span class="fl" role="img" aria-label="${esc(n.name)}" title="${esc(n.name)}">${n.em}</span>` : '';
-}
-const goalBadge = (n) => (n ? `<span class="gl" title="${n === 1 ? '1 Tor' : `${n} Tore`}">${BALL}${n > 1 ? `<b>${n}</b>` : ''}</span>` : '');
-const lastName = (n) => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w.slice(1).join(' ') : w[0] || ''; };
-function pitchHtml(m, d) {
-  const hr = formationRows(d.home), ar = formationRows(d.away);
-  if (!hr || !ar) return '';
-  // yGoal: Torlinie, yMid: Mittellinie (in % der Feldhöhe); Gast gespiegelt
-  const sc = scorerMap(m);
-  const place = (rows, side, yGoal, yMid) => rows.map((line, li) => {
-    const y = yGoal + (yMid - yGoal) * (li === 0 ? 0 : 0.24 + (li - 1) * (0.68 / Math.max(1, rows.length - 2)));
-    return line.map((p, k) => {
-      const f = (k + 1) * 100 / (line.length + 1), x = side === 'h' ? 100 - f : f;
-      const g = goalsBy(sc, side === 'h' ? 1 : 2, p.id, p.n);
-      // Kreis mit Nummer; Landesflagge klein oben rechts, Tor-Ball oben links
-      const nat = natInfo(p.cc);
-      const inner = `<span class="sh"><span class="no">${esc(p.no)}</span>${goalBadge(g)}${natFlag(p.cc)}</span><span class="nm">${esc(lastName(p.n))}</span>`, at = `style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"`;
-      const lbl = `${p.n}${nat ? `, ${nat.name}` : ''}${g ? `, ${g === 1 ? '1 Tor' : `${g} Tore`}` : ''}`;
-      return p.id ? `<button type="button" class="fb-pl ${side}${li === 0 ? ' gk' : ''}" ${at} data-act="fb-player" data-pid="${esc(p.id)}" aria-label="Profil ${esc(lbl)}">${inner}</button>`
-        : `<div class="fb-pl ${side}${li === 0 ? ' gk' : ''}" ${at}>${inner}</div>`;
-    }).join('');
-  }).join('');
-  // Vereinswappen als Wasserzeichen in der jeweiligen Hälfte
-  const wm = (u, pos) => (LOGO_OK.test(u || '') ? `<span class="wm ${pos}" aria-hidden="true"><img src="${esc(u)}" alt=""></span>` : '');
-  return `<div class="fb-pitch" role="img" aria-label="Aufstellung ${esc(m.h)} ${esc(d.home.formation)} gegen ${esc(m.a)} ${esc(d.away.formation)}">${wm(m.al, 'top')}${wm(m.hl, 'bot')}
-    <svg class="lines" viewBox="0 0 100 170" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="85" x2="100" y2="85"/><circle cx="50" cy="85" r="11"/>
-      <rect x="22" y="0" width="56" height="20"/><rect x="36" y="0" width="28" height="7"/><rect x="22" y="150" width="56" height="20"/><rect x="36" y="163" width="28" height="7"/></svg>
-    <span class="fm top">${logo(m.al)}${esc(d.away.formation)}</span><span class="fm bot">${logo(m.hl)}${esc(d.home.formation)}</span>
-    ${place(hr, 'h', 94.5, 52)}${place(ar, 'a', 5.5, 48)}</div>`;
-}
+// Gewähltes Team pro Spiel; ohne Wahl das Lieblingsteam, sonst das Heimteam
+const lineupSide = new Map();
 function lineupHtml(m) {
   const d = detailCache.get(`${m.id}|lineup`);
   if (!d) return '<p class="fb-x-note">Lade Aufstellung …</p>';
   if (!d.available || !d.home || !d.away) return `<p class="fb-x-note">${esc(d.message || 'Keine Aufstellung verfügbar.')}</p>`;
-  const pitch = pitchHtml(m, d);
-  let body = pitch;
-  if (!pitch) { // ohne brauchbare Formation: Liste wie bisher
-    const n = Math.max(d.home.start.length, d.away.start.length);
-    body = `<div class="fb-lu-head"><span>${logo(m.hl)}${esc(d.home.formation)}</span><span>${esc(d.away.formation)}${logo(m.al)}</span></div>` + Array.from({ length: n }, (_, i) => { const h = d.home.start[i], a = d.away.start[i];
-      const nm = (p) => (p.id ? `<button type="button" class="fb-lu-pl" data-act="fb-player" data-pid="${esc(p.id)}">${esc(p.n)}</button>` : esc(p.n));
-      return `<div class="fb-lu-row"><span>${h ? `<b>${esc(h.no)}</b>${natFlag(h.cc)}${nm(h)}<i>${esc(h.pos)}</i>` : ''}</span><span>${a ? `<i>${esc(a.pos)}</i>${nm(a)}${natFlag(a.cc)}<b>${esc(a.no)}</b>` : ''}</span></div>`; }).join('');
-  }
-  return `<div class="fb-lu">${body}${benchHtml(m, d)}
-    <p class="fb-x-src">Aufstellung: ${d.src === 'bb' ? 'Big Balls' : d.src === 'goal' ? 'GOAL' : 'Sportradar'}</p></div>`;
-}
-// Ersatzbank und Trainer unter dem Feld: ein Team auf einmal, Umschalter Heim/Gast (gewählte Seite pro Spiel gemerkt)
-const benchSide = new Map();
-function benchHtml(m, d) {
-  if (!d.home.bench?.length && !d.away.bench?.length && !d.home.coach && !d.away.coach) return '';
-  const cur = benchSide.get(m.id) || 'h';
-  const WHISTLE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="5"/><path d="M13 11l7-5v4l-5 3"/></svg>';
   const sc = scorerMap(m);
-  const pane = (t, k) => `<div class="fb-bpane" data-side="${k}"${k === cur ? '' : ' hidden'}>
-    ${t.coach ? `<div class="fb-coach">${WHISTLE}<span><small>Trainer</small>${esc(t.coach)}</span></div>` : ''}
-    ${t.bench?.length ? `<div class="fb-bgrid">${t.bench.map((n, i) => { const no = t.benchNo?.[i]; const inner = `${no !== '' && no != null ? `<b class="num">${esc(no)}</b>` : ''}${natFlag(t.benchCc?.[i])}<span>${esc(n)}</span>${goalBadge(goalsBy(sc, k === 'h' ? 1 : 2, t.benchIds?.[i], n))}`;
-      return t.benchIds?.[i] ? `<button type="button" class="fb-bpl" data-act="fb-player" data-pid="${esc(t.benchIds[i])}">${inner}</button>` : `<span class="fb-bpl">${inner}</span>`; }).join('')}</div>` : '<p class="fb-x-note">Keine Ersatzspieler gemeldet.</p>'}</div>`;
-  const btn = (k, name, u) => `<button type="button" data-act="fb-bench-side" data-id="${esc(m.id)}" data-side="${k}" aria-pressed="${k === cur}">${logo(u)}<span>${esc(name)}</span></button>`;
-  return `<div class="fb-benchbox"><h4>Ersatzbank</h4><div class="fb-bseg" role="group" aria-label="Team wählen">${btn('h', m.h, m.hl)}${btn('a', m.a, m.al)}</div>${pane(d.home, 'h')}${pane(d.away, 'a')}</div>`;
+  return `<div class="fb-lu">${lineupView({ m, d, side: lineupSide.get(m.id) || (isFavName(m.a) && !isFavName(m.h) ? 'a' : 'h'), men: repCache.get(m.id)?.men, goals: (s, id, n) => goalsBy(sc, s, id, n), logo, nat: natInfo })}
+    <p class="fb-x-src">Aufstellung: ${d.src === 'bb' ? 'Big Balls' : d.src === 'goal' ? 'GOAL' : 'Sportradar'}</p></div>`;
 }
 function statsHtml(m) {
   let d = detailCache.get(`${m.id}|stats`);
@@ -425,18 +364,30 @@ function fixture(g, inner, cls, label = '') {
   const m = gameAt(g), at = label ? ` aria-label="${esc(label)}"` : '';
   return m && hasPage(m) ? `<button type="button" class="${cls}"${at} data-act="rep-open" data-id="${esc(m.id)}">${inner}</button>` : `<div class="${cls}"${label ? ` role="img"${at}` : ''}>${inner}</div>`;
 }
+// Wappen zu einem Vereinsnamen aus Wikipedia: gleicher Name ohne «FC», «1.» usw. in der Übersicht, sonst der einzige Name, der so beginnt.
+// «Borussia Dortmund II» bekommt so kein Wappen der ersten Mannschaft
+const clubKey = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !/^(fc|afc|cf|sc|sv|ac|as|1)$/.test(w)).join(' ');
+function clubLogo(name) {
+  const want = clubKey(name), all = new Map();
+  if (!want) return '';
+  for (const m of data?.matches || []) for (const [n, u] of [[m.h, m.hl], [m.a, m.al]]) if (u && !all.has(clubKey(n))) all.set(clubKey(n), u);
+  const near = [...all.keys()].filter((k) => k.startsWith(`${want} `));
+  const u = all.get(want) || (near.length === 1 && want.length > 4 ? all.get(near[0]) : '');
+  return LOGO_OK.test(u || '') ? u : '';
+}
 function careerTab(p, d) {
   const w = plCache.get(`car:${d.p.code}`)?.d, bb = page.pid ? playerCache.get(page.pid) : null;
   if (!w) return '<section class="rp-card"><p class="rp-note">Lade Karriere …</p></section>';
-  const html = careerHtml({ career: w.career?.length ? w.career : bb?.career || [], transfers: bb?.transfers });
-  return `<section class="rp-card">${html || '<p class="rp-note">Zur Karriere gibt es keine Angaben.</p>'}</section>${html ? `<p class="rp-src">Quelle: Wikipedia${bb?.transfers?.length ? ', Big Balls' : ''}</p>` : ''}`;
+  const transfers = bb?.transfers?.length ? careerHtml({ career: [], transfers: bb.transfers }) : '';
+  return careerCards({ d, car: w, career: w.career?.length ? w.career : bb?.career || [], height: w.height || bb?.height, place: w.place, land: natInfo(d.p.cc), logoOf: clubLogo }) + (transfers ? `<section class="rp-card">${transfers}</section>` : '')
+    + `<p class="rp-src">Quellen: Premier League, Wikipedia${transfers ? ', Big Balls' : ''}. Vereine: nur Ligaspiele.</p>`;
 }
 function pageHtml() {
   if (page.t === 'lg') return leagueBody();
   if (page.t === 'team') return teamHtml({ name: page.id, d: plCache.get(pageId(page))?.d, tab: page.tab, fixture });
   if (page.t === 'pl') {
     const d = plCache.get(pageId(page))?.d;
-    return playerPage({ d, name: page.n, team: page.team, tab: page.tab, fixture, career: page.tab === 'career' && d?.available ? careerTab(page, d) : '', land: d?.p ? natInfo(d.p.cc)?.name : '', age: d?.p?.birth ? ageOf(d.p.birth) : null });
+    return playerPage({ d, name: page.n || page.label, team: page.team, tab: page.tab, fixture, career: page.tab === 'career' && d?.available ? careerTab(page, d) : '', land: d?.p ? natInfo(d.p.cc)?.name : '', age: d?.p?.birth ? ageOf(d.p.birth) : null });
   }
   const m = repGame(), tab = page.tab;
   const bg = currentTheme() === 'dark' ? '#264534' : '#eef5f0'; // --card in fussball.css
@@ -560,9 +511,11 @@ function plPlayer(pid) {
   }
   return null;
 }
-function openLineupPlayer(pid) {
+function openLineupPlayer(pid, code, label) {
   const p = plPlayer(pid);
-  if (p) openPage({ t: 'pl', id: `${p.n}|${p.team}`, tab: 'main', n: p.n, teams: p.team, team: p.team, pid }); else openPlayer(pid);
+  // Foto-Nummer bekannt (Premier League): direkt zum Profil, ohne Suche über den Namen
+  if (Number(code)) openPage({ t: 'pl', id: String(Number(code)), tab: 'main', label: p?.n || String(label || '').replace(/^Profil /, '').split(',')[0], team: p?.team, pid: /^bb:(?!null)/.test(pid) ? pid : undefined });
+  else if (p) openPage({ t: 'pl', id: `${p.n}|${p.team}`, tab: 'main', n: p.n, teams: p.team, team: p.team, pid }); else openPlayer(pid);
 }
 
 function render() {
@@ -856,7 +809,7 @@ function favSheetHtml() {
     <section class="fb-sheet" role="dialog" aria-modal="true" aria-labelledby="fbSheetTitle"><span class="fb-grab" aria-hidden="true"></span>
       <div class="fb-sheet-h"><span class="fb-lg" style="--c:var(--gold)">★</span><b id="fbSheetTitle">${sheet?.required ? 'Deine Teams' : 'Meine Teams'}</b><small class="fb-fav-n" aria-live="polite"></small>
         ${sheet?.required ? '<button type="button" class="fb-fav-done" data-act="fb-sheet-close">Fertig</button>' : '<button type="button" class="fb-sheet-x" data-act="fb-sheet-close" aria-label="Fertig">✕</button>'}</div>
-      ${sheet?.required ? '<p class="fb-fav-intro">Wähle mindestens ein Team. Seine Spiele erscheinen zuoberst unter «Meine Spiele» und in der Ansicht «Meine». Ändern kannst du die Auswahl jederzeit im Profilmenü.</p>' : ''}
+      ${sheet?.required ? '<p class="fb-fav-intro">Wähle mindestens ein Team. Seine Spiele erscheinen zuoberst unter «Meine Spiele» und in der Ansicht «Meine». Ändern kannst du die Auswahl jederzeit unter «Ich».</p>' : ''}
       <div class="fb-fav-search"><input type="search" id="fbFavQ" placeholder="Team suchen" aria-label="Team suchen" autocomplete="off"></div>
       <div class="fb-sheet-body">${groups.map((g) => `<section class="fb-pick-g"><h3><span class="fb-lg" style="--c:${esc(g.lg?.color || '#555')}">${esc(g.lg?.short || '')}</span>${esc(g.title || '')}</h3>
         <div class="fb-pick-list">${g.list.sort((a, b) => a.n.localeCompare(b.n, 'de')).map(btn).join('')}</div></section>`).join('') || '<p class="fb-x-note">Lade …</p>'}
@@ -1111,7 +1064,7 @@ async function openPlayer(pid) {
 function closeSheet() {
   if (sheet?.id === 'player') { const back = document.querySelector(`[data-act="fb-player"][data-pid="${CSS.escape(sheet.pid)}"]`); sheet = null; renderSheet(); back?.focus(); return; }
   const fav = sheet?.id === 'fav';
-  if (sheet?.id === 'order') { sheet = null; renderSheet(); $('#profileBtn')?.focus(); return; }
+  if (sheet?.fromMe && history.length > 1) { history.back(); return; } // «Reihenfolge der Ligen» und «API-Verbrauch» kommen von der Seite «Ich»
   if (fav && sheet.required && !FAV?.size) return; // Pflicht-Auswahl: erst mit mindestens einem Team
   const back = sheet && (fav ? document.querySelector('[data-act="fb-fav"]') || $('#profileBtn') : document.querySelector(`[data-act="fb-table"][data-id="${sheet.id}"]`));
   sheet = null; renderSheet();
@@ -1119,37 +1072,6 @@ function closeSheet() {
   back?.focus();
 }
 function openFav(required = false) { sheet = { id: 'fav', required }; renderSheet(); if (!required) document.querySelector('.fb-sheet-x')?.focus(); }
-
-// ---------- Tor-Mitteilungen (Web Push) ----------
-// Das Gerät meldet sich mit Profil (Name + PIN) bei der Funktion an; bei einem Tor eines Lieblingsteams stösst die Funktion
-// das Gerät an, der Service Worker (sw.js) holt die Meldung ab und zeigt sie. iPhone: nur in der App vom Home-Bildschirm.
-let pushOn = false;
-const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const standaloneApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-async function pushState() {
-  if (!pushSupported()) return;
-  try { const reg = await navigator.serviceWorker.getRegistration('../'); pushOn = Boolean(await reg?.pushManager.getSubscription()) && Notification.permission === 'granted'; } catch { pushOn = false; }
-  if (menuOpen) renderMenu();
-}
-async function togglePush() {
-  if (!pushSupported()) { toast(/iphone|ipad/i.test(navigator.userAgent) && !standaloneApp() ? 'Mitteilungen gehen nur in der App vom Home-Bildschirm.' : 'Dieser Browser kann keine Mitteilungen empfangen.'); return; }
-  try {
-    const reg = await navigator.serviceWorker.register('../sw.js', { scope: '../' });
-    await navigator.serviceWorker.ready;
-    const cur = await reg.pushManager.getSubscription();
-    if (pushOn && cur) {
-      await konto.pushCall({ kind: 'push-unsub', endpoint: cur.endpoint });
-      await cur.unsubscribe();
-      pushOn = false; toast('Mitteilungen ausgeschaltet.'); return;
-    }
-    if ((await Notification.requestPermission()) !== 'granted') { toast('Mitteilungen sind in den Einstellungen nicht erlaubt.'); return; }
-    const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-    const sub = cur || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-    const r = await konto.pushCall({ kind: 'push-sub', endpoint: sub.endpoint });
-    if (!r.ok) { toast(r.error === 'profil' ? 'Profil nicht gefunden – bitte neu anmelden.' : /db 40[04]/.test(r.error || '') ? 'Server: Tabelle el_fb_push fehlt in Supabase.' : `Anmelden für Mitteilungen hat nicht geklappt (${r.error || 'Server'}).`); return; }
-    pushOn = true; toast('Mitteilungen eingeschaltet: Tore und Aufstellungen deiner Lieblingsteams.');
-  } catch (err) { toast(`Mitteilungen konnten nicht eingeschaltet werden (${String(err?.message || err).slice(0, 80)}).`); }
-}
 
 async function load() {
   try {
@@ -1220,12 +1142,6 @@ loadGoals.busy = new Set();
 const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/>',
-  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-  sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
-  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
   star: '<path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
 };
@@ -1245,40 +1161,15 @@ function toggleTheme() {
   themeUi();
   renderPage();
 }
-let menuOpen = false;
-const profileName = store.get('el-profile-name', '');
-const initials = (n) => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
-function renderMenu() {
-  const btn = $('#profileBtn'), menu = $('#profileMenu');
-  btn.textContent = initials(profileName);
-  btn.setAttribute('aria-expanded', String(menuOpen));
-  btn.setAttribute('aria-label', `Profil ${profileName}`);
-  menu.hidden = !menuOpen;
-  if (!menuOpen) return;
-  const item = (act, ic, label) => `<button type="button" class="pm-item" role="menuitem" data-act="${act}">${icon(ic)}<span>${label}</span></button>`;
-  menu.innerHTML = `<div class="pm-head"><span class="pm-avatar" aria-hidden="true">${esc(initials(profileName))}</span><span><b>${esc(profileName)}</b><small>Teams: ${esc(FAV ? [...FAV.values()].join(', ') || 'keine' : LEGACY_FAV.join(', ') || 'keine')}</small></span></div>
-    ${item('fb-fav', 'star', 'Teams wählen')}${item('fb-order-open', 'sort', 'Reihenfolge der Ligen')}${item('fb-usage', 'chart', 'API-Verbrauch')}${item('fb-push', 'bell', pushOn ? 'Mitteilungen (Tore, Aufstellung): Ein' : 'Mitteilungen (Tore, Aufstellung): Aus')}${item('fb-push-test', 'bell', 'Testmeldung senden')}${item('pf-open', 'lock', 'PIN und Geräte')}${item('neu-open', 'star', 'Was ist neu')}${item('copy-link', 'share', 'Link für Home-App kopieren')}<hr>${item('profile-logout', 'logout', 'Profil abmelden')}${item('logout', 'logout', 'Von diesem Gerät abmelden')}`;
-  menu.querySelector('.pm-item')?.focus();
-}
+// Alle Einstellungen stehen auf der Seite «Ich» (Mein Sport); das Kürzel im Kopf und die Leiste unten führen dorthin
+const initials = (n) => { const w = n.trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
+$('#profileBtn').textContent = initials(store.get('el-profile-name', ''));
 function toast(msg) {
   const t = $('#toast'); if (!t) return;
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 3200);
 }
-async function copyLink() {
-  const key = store.get('el-gate-key', '');
-  if (!key) { toast('Link nicht gespeichert – im Basketball-Bereich abmelden und mit dem Zugangslink neu anmelden.'); return; }
-  const url = `${location.origin}${location.pathname.replace(/fussball\/?(index\.html)?$/, '')}?key=${encodeURIComponent(key)}`;
-  try { await navigator.clipboard.writeText(url); toast('Link kopiert – in der Home-App bei «Zugang nötig» einfügen.'); }
-  catch { window.prompt('Link kopieren:', url); }
-}
-function logout() {
-  let key = '';
-  try { key = localStorage.getItem('el-gate-key') || ''; localStorage.removeItem('el-gate-ok'); localStorage.removeItem('el-gate-key'); konto.signOut(); if (!key) sessionStorage.setItem('el-gate-relogin', '1'); } catch { /* privates Fenster */ }
-  location.href = `../${key ? `?key=${encodeURIComponent(key)}` : ''}`;
-}
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (sheet) closeSheet(); else if (page) closePage(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuOpen) { menuOpen = false; renderMenu(); $('#profileBtn')?.focus(); } });
 
 document.addEventListener('click', (e) => {
   const d = e.target.closest('.fb-day');
@@ -1290,7 +1181,6 @@ document.addEventListener('click', (e) => {
     render(); scrollTo(0, 0); return;
   }
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (menuOpen && !e.target.closest('#profileMenu, #profileBtn, [data-act="profile-menu"]')) { menuOpen = false; renderMenu(); }
   if (act === 'theme') { toggleTheme(); return; }
   // Leiste unten: aktueller Bereich nach oben; «Tabellen» im Umschalter öffnet die Tabelle der Liga deiner Teams
   if (act === 'page-top') { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
@@ -1300,40 +1190,22 @@ document.addEventListener('click', (e) => {
     if (id) openSheet(id, 'table');
     return;
   }
-  if (act === 'profile-menu') { menuOpen = !menuOpen; renderMenu(); return; }
-  if (act === 'copy-link') { menuOpen = false; renderMenu(); copyLink(); return; }
-  if (act === 'profile-logout') { konto.signOut(); location.href = '../basketball/euroleague/'; return; }
-  if (act === 'pf-open') { menuOpen = false; renderMenu(); konto.openSecurity(); return; }
-  if (act === 'logout') { logout(); return; }
-  if (act === 'fb-fav') { menuOpen = false; renderMenu(); openFav(); return; }
-  if (act === 'fb-bench-side') {
+  if (act === 'fb-fav') { openFav(); return; }
+  if (act === 'fb-lu-side') {
     // Nur umschalten, nicht neu zeichnen (Scrollstand und aufgeklappte Spiele bleiben)
-    const b = e.target.closest('[data-side]'), box = b.closest('.fb-benchbox');
-    benchSide.set(b.dataset.id, b.dataset.side);
-    box.querySelectorAll('.fb-bseg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    box.querySelectorAll('.fb-bpane').forEach((p) => { p.hidden = p.dataset.side !== b.dataset.side; });
+    const b = e.target.closest('[data-side]'), box = b.closest('.lu');
+    lineupSide.set(b.dataset.id, b.dataset.side);
+    box.querySelectorAll('.lu-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    box.querySelectorAll('.lu-t').forEach((p) => { p.hidden = p.dataset.side !== b.dataset.side; });
     return;
   }
-  if (act === 'fb-player') { openLineupPlayer(e.target.closest('[data-pid]').dataset.pid); return; }
+  if (act === 'fb-player') { const b = e.target.closest('[data-pid]'); openLineupPlayer(b.dataset.pid, b.dataset.code, b.getAttribute('aria-label')); return; }
   if (act === 'fb-goal') { 
     const b = e.target.closest('[data-mid]'), m = data?.matches.find((x) => x.id === b.dataset.mid), n = b.dataset.name.replace(/\s*\(.*\)$/, '');
     if (m?.l === 'pl') openPage({ t: 'pl', id: `${n}|${m.id}`, tab: 'main', n, teams: `${m.h}|${m.a}`, mid: m.id }); else openScorer(b.dataset.mid, b.dataset.name);
     return;
   }
-  if (act === 'fb-push-test') {
-    menuOpen = false; renderMenu();
-    // Zuerst prüfen, ob dieses Gerät überhaupt angemeldet ist – sonst sagen, woran es liegt
-    if (!pushSupported()) { toast(/iphone|ipad/i.test(navigator.userAgent) && !standaloneApp() ? 'Mitteilungen gehen nur in der App vom Home-Bildschirm.' : 'Dieser Browser kann keine Mitteilungen empfangen.'); return; }
-    if (Notification.permission !== 'granted') { toast(Notification.permission === 'denied' ? 'Mitteilungen sind blockiert – in den iPhone-Einstellungen für diese App erlauben.' : 'Zuerst «Mitteilungen» einschalten.'); return; }
-    if (!pushOn) { toast('Dieses Gerät ist noch nicht angemeldet – «Tor-Mitteilungen» einschalten.'); return; }
-    toast('Testmeldung kommt in etwa 10 Sekunden – jetzt das Handy sperren.');
-    konto.pushCall({ kind: 'push-test' }).then((r) => toast(r.ok ? `Testmeldung an ${r.devices} ${r.devices === 1 ? 'Gerät' : 'Geräte'} gesendet (Antwort Push-Dienst: ${(r.status || []).join(', ')}).` : r.error === 'keine Geräte' ? 'Kein Gerät angemeldet – Mitteilungen aus- und wieder einschalten.' : 'Testmeldung hat nicht geklappt.')).catch(() => toast('Testmeldung hat nicht geklappt.'));
-    return;
-  }
-  if (act === 'fb-push') { menuOpen = false; renderMenu(); togglePush(); return; }
-  if (act === 'fb-usage') { menuOpen = false; renderMenu(); usage = null; usageDay = 0; sheet = { id: 'usage' }; renderSheet(); document.querySelector('.fb-sheet-x')?.focus(); loadUsage(); return; }
   if (act === 'fb-use-day') { usageDay = Number(e.target.closest('[data-act]').dataset.i) || 0; renderSheet(); return; }
-  if (act === 'fb-order-open') { menuOpen = false; renderMenu(); sheet = { id: 'order' }; renderSheet(); document.querySelector('.fb-sheet-x')?.focus(); return; }
   if (act === 'fb-order') { const b = e.target.closest('[data-id]'); moveLeague(b.dataset.id, Number(b.dataset.dir)); return; }
   if (act === 'fb-order-reset') { leagueOrder = []; store.set('el-fb-order', '[]'); renderSheet(); render(); return; }
   if (act === 'fb-fav-toggle') { toggleFav(e.target.closest('[data-team]').dataset.team); return; }
@@ -1445,6 +1317,11 @@ function showNew(what) {
   const pl = (data?.matches || []).filter((m) => m.l === 'pl' && hasPage(m)).sort((a, b) => (a.utc < b.utc ? -1 : 1));
   const next = pl.filter((m) => m.st === 'pre' && Date.parse(m.utc) > Date.now()), done = pl.filter((m) => m.st === 'ft').reverse();
   if (what === 'vorschau' || what === 'bericht') { const l = what === 'bericht' ? done : next, m = l.find(isFav) || l[0]; if (m) { openReport(m); return; } }
+  if (what === 'aufstellung') { const m = done.find(isFav) || done[0]; if (m) { openReport(m, 'lineup'); return; } }
+  if (what === 'profil') {
+    const m = done.find((x) => isFav(x) && x.goals?.length) || done.find((x) => x.goals?.length), g = m?.goals.find((x) => isFavName(x.s === 2 ? m.a : m.h)) || m?.goals[0];
+    if (g?.n) { const n = g.n.replace(/\s*\(.*\)$/, ''); openPage({ t: 'pl', id: `${n}|${m.id}`, tab: 'career', n, teams: `${m.h}|${m.a}`, mid: m.id }); return; }
+  }
   if (what === 'ausfaelle' || what === 'team') {
     const m = pl.find(isFav) || next[0] || pl[0];
     if (m) { openPage({ t: 'team', id: !isFavName(m.h) && isFavName(m.a) ? m.a : m.h, tab: what === 'team' ? 'main' : 'out' }); return; }
@@ -1455,10 +1332,11 @@ function showNew(what) {
 const openFromPush = new URLSearchParams(location.search).get('m');
 DASH.addEventListener('change', () => { if (data) render(); });
 themeUi();
-renderMenu();
 load().then(() => {
   if (new URLSearchParams(location.search).get('fav') === '1') { history.replaceState(null, '', location.pathname); openFav(); }
   const q = new URLSearchParams(location.search), st = history.state;
+  const blatt = { reihenfolge: 'order', verbrauch: 'usage' }[q.get('blatt')];
+  if (blatt) { sheet = { id: blatt, fromMe: true }; renderSheet(); document.querySelector('.fb-sheet-x')?.focus(); if (blatt === 'usage') loadUsage(); return; }
   // Neu geladen: dieselbe Seite wieder zeigen; sonst nach der Adresse
   if (st?.page) { showPage(st.page, st.k); if ($('#fbRep')) return; }
   if (q.get('zeig')) { showNew(q.get('zeig')); return; }
@@ -1476,7 +1354,6 @@ load().then(() => {
   if (tab) loadDetail(m, tab); else if (!m.goals) loadGoals(m);
   document.querySelector(`.fb-match[data-id="${CSS.escape(m.id)}"]`)?.scrollIntoView({ block: 'center' });
 });
-pushState();
 pullFav();
 setupPullToRefresh();
 

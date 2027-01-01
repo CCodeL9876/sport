@@ -33,8 +33,7 @@
       </div>
       <button type="button" class="theme-btn search-btn" id="searchBtn" data-act="search" aria-label="Spieler suchen" title="Spieler suchen (/)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button type="button" class="theme-btn" id="themeBtn" data-act="theme" aria-label="Hell oder dunkel"></button>
-      <button type="button" class="theme-btn profile-btn" id="profileBtn" data-act="profile-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="profileMenu" aria-label="Profil"></button>
-      <div class="profile-menu" id="profileMenu" role="menu" aria-label="Profil" hidden></div>
+      <a class="theme-btn profile-btn" id="profileBtn" href="../../?me=1" aria-label="Ich"></a>
       <a class="ms-link" href="../../">Mein Sport</a>
     </div>
     <nav class="sect-seg el-seg" aria-label="Ansicht"><button type="button" data-tab="spiel">Spieltag</button><button type="button" data-tab="news">News<b class="badge num" id="newsBadge" hidden></b></button><button type="button" data-tab="teams">Teams</button></nav>
@@ -55,7 +54,7 @@
     <a class="mtab-fb mtab-home" href="../../"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Mein Sport</span></a>
     <button type="button" class="mtab-cur" data-act="page-top" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M6 6c3 3 3 9 0 12M18 6c-3 3-3 9 0 12"/></svg><span>Basketball</span></button>
     <a class="mtab-fb" href="../../fussball/"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.6l3.7 2.7-1.4 4.4H9.7l-1.4-4.4z"/><path d="M12 7.6V3.2M15.7 10.3l4.1-1.4M14.3 14.7l2.6 3.6M9.7 14.7l-2.6 3.6M8.3 10.3l-4.1-1.4"/></svg><span>Fussball</span></a>
-    <button type="button" data-act="profile-menu" aria-haspopup="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>Ich</span></button>
+    <a class="mtab-fb mtab-home" href="../../?me=1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>Ich</span></a>
   </nav>
   <audio id="podAudio" preload="none"></audio>
   <div class="pod-mini" id="podMini" role="region" aria-label="Podcast-Player" hidden></div>

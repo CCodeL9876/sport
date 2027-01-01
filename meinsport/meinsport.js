@@ -4,6 +4,8 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { tvOf } from '../fussball/tv.js';
 import * as konto from '../profil.js';
 import { days, nextBox, calendar, teamPage } from './partien.js';
+import { mePage } from './ich.js';
+import * as mitteilungen from '../mitteilungen.js';
 import { deep } from '../fussball/seiten.js';
 import { kitOf, kitOfName, kitCss, pair, cutOf, setMainKit, plainName } from '../teamfarben.js';
 
@@ -432,7 +434,7 @@ function render() {
   const list = games(), now = Date.now(), today = dayKey(now);
   const live = list.filter((g) => g.st === 'live');
   const pill = $('#msPill');
-  barColor();
+  barColor(); drawMe();
   pill.hidden = !live.length;
   pill.innerHTML = live.length ? `<i class="ms-dot"></i>${live.length} live` : '';
   $('#msDate').textContent = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
@@ -704,6 +706,7 @@ function openPick() {
   renderPick();
 }
 
+const initialsOf = (n) => { const w = n.trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
 const START_NAME = { meinsport: 'Mein Sport', basketball: 'Basketball', fussball: 'Fussball' };
 const startPage = () => { const v = store.get('el-start', 'meinsport'); return START_NAME[v] ? v : 'meinsport'; };
 
@@ -719,19 +722,92 @@ function barColor() {
   setMainKit(elFav.includes(main) ? main : elFav[0] || '');
   if (barMeta) barMeta.content = document.documentElement.dataset.look === 'trikot' ? document.documentElement.style.getPropertyValue('--mc') : barBase;
 }
-const lookName = () => (store.get('el-look', '') === 'trikot' ? 'Trikot' : 'Klassisch');
-function openMe() {
-  const dlg = $('#msMe');
-  dlg.innerHTML = `<h2 id="msMeT">${esc(store.get('el-profile-name', 'Profil'))}</h2><p>Deine Teams gelten für Basketball und Fussball.</p>
-    <button type="button" data-act="add-team">Teams wählen</button>
-    <button type="button" data-act="start" id="msStart">Start der App: ${START_NAME[startPage()]}</button>
-    <button type="button" data-act="spoiler" id="msSpoiler">Spoilerschutz: ${spoilerOn() ? 'Ein' : 'Aus'}</button><button type="button" data-act="look" id="msLook">Ansicht: ${lookName()}</button><button type="button" data-act="pf-open">PIN und Geräte</button><button type="button" data-act="theme">Hell oder dunkel</button><button type="button" data-act="neu-open">Was ist neu</button><button type="button" class="x" data-act="me-close">Schliessen</button>`;
-  dlg.showModal();
+// ---------- Seite «Ich» (ich.js): alle Einstellungen. Liegt über der Startseite, mit eigenem Schritt im Verlauf (Zurück schliesst sie) ----------
+const meOpen = () => document.body.classList.contains('me-on');
+const homeLinks = [...document.querySelectorAll('.ms-tabs a[href="./"], .lt-areas a[aria-current="page"]')], h1Text = $('.ms-top h1').textContent;
+const push = { busy: true, why: '', on: false, kinds: null };
+let meHtml = '', meScroll = 0, kindsSent = 0;
+function drawMe() {
+  const box = $('#msMe');
+  if (!meOpen() || document.activeElement?.matches?.('#msMe select')) return; // offene Auswahl nicht unter dem Finger wegzeichnen
+  const own = catalog().filter(isFavTeam), name = store.get('el-profile-name', ''), main = store.get('el-main', '');
+  const html = mePage({ name, initials: initialsOf(name), teams: elFav.length + fbFav.length + chFav.length, crests: own.filter((t) => t.logo).slice(0, 4).map((t) => crest(t.logo)).join(''),
+    main: elFav.includes(main) ? main : elFav[0] || '', mains: elFav.map((c) => [c, el?.teams?.[c]?.short || c]), start: startPage(), starts: Object.entries(START_NAME),
+    theme: document.documentElement.dataset.theme || 'auto', look: document.documentElement.dataset.look === 'trikot' ? 'trikot' : 'klassisch', spoiler: spoilerOn(), push });
+  if (html === meHtml && box.firstChild) return;
+  const f = box.contains(document.activeElement) && document.activeElement.dataset;
+  box.innerHTML = meHtml = html;
+  if (f) [...box.querySelectorAll('[data-set],[data-act]')].find((b) => b.dataset.set === f.set && b.dataset.v === f.v && b.dataset.act === f.act)?.focus({ preventScroll: true });
+}
+function showMe(on) {
+  if (on === meOpen()) return;
+  if (on) meScroll = scrollY;
+  document.body.classList.toggle('me-on', on);
+  $('#msMe').hidden = !on; $('#msMain').hidden = on;
+  $('.ms-top h1').textContent = on ? 'Ich' : h1Text; document.title = on ? 'Ich' : 'Mein Sport';
+  for (const a of homeLinks) if (on) a.removeAttribute('aria-current'); else a.setAttribute('aria-current', 'page');
+  for (const b of document.querySelectorAll('[data-act="me"]')) if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  if (on) { drawMe(); loadPush(); }
+  scrollTo(0, on ? 0 : meScroll);
+}
+function openMe() { if (!meOpen()) { history.pushState({ me: 1 }, ''); showMe(true); } else scrollTo(0, 0); }
+// Direkt geöffnet (?me=1 oder neu geladen) liegt die Startseite nicht im Verlauf darunter
+function closeMe() { if (history.state?.me === 1) history.back(); else { history.replaceState(null, '', location.pathname); showMe(false); } }
+addEventListener('popstate', () => showMe(Boolean(history.state?.me)));
+async function loadPush() {
+  push.why = mitteilungen.blocked(); push.on = await mitteilungen.isOn(); push.busy = false; drawMe();
+  const sent = kindsSent, kinds = push.on ? await mitteilungen.kinds() : null;
+  if (sent === kindsSent) { push.kinds = kinds; drawMe(); }
+}
+async function setPush(on) {
+  push.busy = true; drawMe();
+  const r = await mitteilungen.turn(on);
+  toast(r.text); await loadPush();
+}
+async function setKind(k) {
+  const was = push.kinds, no = ++kindsSent;
+  push.kinds = { ...was, [k]: !was[k] }; drawMe();
+  const r = await mitteilungen.kinds(push.kinds);
+  if (r || no !== kindsSent) return; // gespeichert, oder inzwischen nochmals getippt
+  push.kinds = was; drawMe(); toast('Nicht gespeichert, der Server ist gerade nicht erreichbar.');
+}
+function setTheme(v) {
+  const r = document.documentElement;
+  if (v === 'auto') { delete r.dataset.theme; try { localStorage.removeItem('el-theme'); } catch { /* privates Fenster */ } } else { r.dataset.theme = v; store.set('el-theme', v); }
+  themeIcon(); drawMe();
+}
+function setting(key, v) {
+  if (key === 'theme') setTheme(v);
+  else if (key === 'look') { setLook(v === 'trikot'); drawMe(); }
+  else if (key === 'spoiler') { store.set(msKey('spoiler'), spoilerOn() ? '0' : '1'); saveSeen(); render(); drawMe(); }
+  else if (key === 'main') { store.set('el-main', v); render(); }
+  else if (key === 'start') store.set('el-start', v);
+  else if (key === 'push') setPush(!push.on);
+  else if (key.startsWith('k:')) setKind(key.slice(2));
+}
+$('#msMe').addEventListener('click', (e) => { const b = e.target.closest('button[data-set]'); if (b) setting(b.dataset.set, b.dataset.v); });
+$('#msMe').addEventListener('change', (e) => { if (e.target.matches('select[data-set]')) setting(e.target.dataset.set, e.target.value); });
+// Die Home-App (iPhone) hat einen eigenen Speicher und keine Adresszeile: dort fügt man diesen Link im Fenster «Zugang nötig» ein (gate.js)
+async function copyLink() {
+  const key = store.get('el-gate-key', '');
+  if (!key) return toast('Link nicht gespeichert. Gerät abmelden und mit dem Zugangslink neu anmelden.');
+  const url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?key=${encodeURIComponent(key)}`;
+  try { await navigator.clipboard.writeText(url); toast('Link kopiert. In der Home-App bei «Zugang nötig» einfügen.'); } catch { prompt('Link kopieren:', url); }
+}
+// Ganz abmelden: Token auf dem Server sperren, Freischaltung (gate.js) vergessen, danach kommt wieder die Codeabfrage
+function logout() {
+  let key = '';
+  try {
+    konto.signOut(); key = localStorage.getItem('el-gate-key') || '';
+    localStorage.removeItem('el-gate-ok'); localStorage.removeItem('el-gate-key');
+    if (!key) sessionStorage.setItem('el-gate-relogin', '1');
+  } catch { /* privates Fenster */ }
+  location.href = location.pathname + (key ? `?key=${encodeURIComponent(key)}` : '');
 }
 function toggleTheme() {
   const r = document.documentElement, cur = r.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   const next = cur === 'dark' ? 'light' : 'dark';
-  r.dataset.theme = next; store.set('el-theme', next); themeIcon();
+  setTheme(next);
 }
 // Knopf im Kopf am Laptop: Sonne im Dunkelmodus, Mond im hellen (wie in den Bereichen)
 function themeIcon() {
@@ -742,6 +818,7 @@ function themeIcon() {
 }
 themeIcon();
 document.addEventListener('click', (e) => {
+  if (meOpen() && homeLinks.includes(e.target.closest?.('a'))) { e.preventDefault(); closeMe(); return; }
   // «Heute» auf «Heute»: die Seite nicht neu laden (die Leiste würde dabei springen), nur nach oben und frische Daten holen
   if (e.target.closest?.('.ms-tabs a[aria-current="page"], .lt-areas a[aria-current="page"]')) {
     e.preventDefault();
@@ -752,17 +829,15 @@ document.addEventListener('click', (e) => {
   }
   const act = e.target.closest?.('[data-act]')?.dataset.act;
   if (act === 'me') openMe();
-  else if (act === 'me-close') $('#msMe').close();
-  else if (act === 'pf-open') { $('#msMe').close(); konto.openSecurity(); }
+  else if (act === 'pf-open') konto.openSecurity();
   else if (act === 'theme') toggleTheme();
-  else if (act === 'look') { setLook(lookName() !== 'Trikot'); $('#msLook').textContent = `Ansicht: ${lookName()}`; }
-  else if (act === 'spoiler') { store.set(msKey('spoiler'), spoilerOn() ? '0' : '1'); $('#msSpoiler').textContent = `Spoilerschutz: ${spoilerOn() ? 'Ein' : 'Aus'}`; saveSeen(); render(); }
+  else if (act === 'copy-link') copyLink();
+  else if (act === 'push-test') { toast('Testmeldung kommt gleich.'); mitteilungen.test().then(toast); }
+  else if (act === 'profile-logout') { konto.signOut(); location.href = 'basketball/euroleague/'; }
+  else if (act === 'logout') logout();
   else if (act === 'reveal') { const k = e.target.closest('[data-k]').dataset.k; revealed.add(k); render(); }
-  else if (act === 'add-team') { if ($('#msMe').open) $('#msMe').close(); openPick(); }
-  else if (act === 'start') {
-    const keys = Object.keys(START_NAME), next = keys[(keys.indexOf(startPage()) + 1) % keys.length];
-    store.set('el-start', next); $('#msStart').textContent = `Start der App: ${START_NAME[next]}`;
-  } else if (act === 'pick-close') $('#msPick').close();
+  else if (act === 'add-team') openPick();
+  else if (act === 'pick-close') $('#msPick').close();
   else if (act === 'pick') { const d = e.target.closest('[data-k]').dataset; e.preventDefault(); toggleTeam(d.s, d.k); }
   else if (act === 'view') setView(e.target.closest('[data-v]').dataset.v);
   else if (act === 'seg') { Object.assign(ui, { seg: e.target.closest('[data-s]').dataset.s, days: DAYS_MAX, month: '', day: '' }); saveUi(); render(); }
@@ -772,7 +847,6 @@ document.addEventListener('click', (e) => {
   else if (act === 'reveal-all') { for (const g of schedule(games()).filter(hidden)) revealed.add(gkey(g)); render(); }
   else if (act === 'more-feed') { show.feed = !show.feed; render(); }
   else if (act === 'more-today') { show.today = !show.today; render(); }
-  else if (e.target === $('#msMe')) $('#msMe').close();
   else if (e.target === $('#msPick')) $('#msPick').close();
 });
 // Herunterziehen lädt neu wie in den Bereichen. Nur die Daten, nicht die ganze Seite: so bleibt die Leiste ruhig.
@@ -792,7 +866,7 @@ function setupPullToRefresh() {
   };
   const reset = () => { ind.style.transform = ''; ind.style.opacity = ''; ind.classList.remove('is-ready', 'is-loading'); };
   addEventListener('touchstart', (e) => {
-    if (busy || e.touches.length !== 1 || scrollY > 0 || $('#msMe').open || $('#msPick').open) return;
+    if (busy || e.touches.length !== 1 || scrollY > 0 || $('#msPick').open) return;
     startY = e.touches[0].clientY; startX = e.touches[0].clientX; dy = 0;
   }, { passive: true });
   addEventListener('touchmove', (e) => {
@@ -830,12 +904,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 if (!leaving) {
   // Profil-Kürzel auf den Basketball-Seiten SB League / 2. Liga führt hierher (?me=1): gleich «Ich» öffnen
-  if (new URLSearchParams(location.search).get('me') === '1') { history.replaceState(null, '', location.pathname); openMe(); }
+  if (new URLSearchParams(location.search).get('me') === '1') { history.replaceState({ me: 2 }, '', location.pathname); showMe(true); }
+  else if (history.state?.me) showMe(true); // neu geladen oder aus einem Blatt zurück
   setupPullToRefresh();
   syncProfile();
   refresh();
   loadNews();
 }
 // Profil-Kürzel im Kopf am Laptop (kopf.js)
-const initials = store.get('el-profile-name', '').trim().split(/\s+/).filter(Boolean);
-if ($('#profileBtn')) $('#profileBtn').textContent = (initials.length > 1 ? initials[0][0] + initials[1][0] : (initials[0] || '?').slice(0, 2)).toUpperCase();
+if ($('#profileBtn')) $('#profileBtn').textContent = initialsOf(store.get('el-profile-name', ''));

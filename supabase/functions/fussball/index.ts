@@ -28,6 +28,7 @@
 //   GET ?fbplayer=bb:<uuid> → Spielerprofil aus Big Balls (Steckbrief, Transfers, Saisonwerte) + Wikipedia
 //   GET ?fbplayer=<Sportradar-Spieler-Nr.> → Spielerprofil: Steckbrief und Saisonwerte (Sportradar, 7 Tage gespeichert), letzte Spiele (6 Std.),
 //     Karriere und Foto aus Wikipedia/Wikidata
+//   POST { kind: 'push-prefs', endpoint, token, prefs? } → Arten der Mitteilungen dieses Geräts lesen bzw. setzen (goal, lineup, phase, quarter, final)
 //   POST { kind: 'push-sub'|'push-unsub', endpoint, token } (ältere App: name, pin, gate) → Gerät für Tor-Mitteilungen an-/abmelden (Tabelle el_fb_push)
 //   GET ?usage=1 → Verbrauch der letzten 7 Tage pro Quelle, Datenelement und Liga (gezählt in el_fb_cache «use:<Tag>»)
 //   GET ?fbpushtick=1 → (Zeitplan, jede Minute) Tore der Lieblingsteams erkennen und Push senden; ?fbpushmsg=<endpoint> → Meldungen fürs Gerät
@@ -905,15 +906,17 @@ async function lineupPhotos(players) {
   }
   return { ok: true, map };
 }
+// Grösse aus Wikidata, je nach Eintrag in Metern oder Zentimetern; Unsinniges weglassen
+export function cmOf(v) { const x = Number(v), cm = Math.round(x < 3 ? x * 100 : x); return cm >= 150 && cm <= 215 ? cm : null; }
 async function wikiFootballer(name, birth) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return { career: [], img: '' };
-  const rows = await sparql(`SELECT ?l ?a ?img WHERE { ?p wdt:P106 wd:Q937857 ; wdt:P569 ?b . FILTER(?b = "${birth}T00:00:00Z"^^xsd:dateTime)
-    ?p rdfs:label ?l . FILTER(LANG(?l) = "en") ?a schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> . OPTIONAL { ?p wdt:P18 ?img } }`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return { career: [], img: '', height: null, place: '' };
+  const rows = await sparql(`SELECT ?l ?a ?img ?h ?ort WHERE { ?p wdt:P106 wd:Q937857 ; wdt:P569 "${birth}T00:00:00Z"^^xsd:dateTime .
+    ?p rdfs:label ?l . FILTER(LANG(?l) = "en") ?a schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> . OPTIONAL { ?p wdt:P18 ?img } OPTIONAL { ?p wdt:P2048 ?h } OPTIONAL { ?p wdt:P19 ?o . ?o rdfs:label ?ort . FILTER(LANG(?ort) = "de") } }`);
   const want = plainName(name), last = want.split(' ').pop();
   // Artikel „… (footballer, born 1995)“ mit anderem Jahr verwerfen (Wikidata hat dort teils falsche Geburtsdaten)
   const ok = rows.filter((r) => { const y = /born_(\d{4})/.exec(r.a.value)?.[1]; return !y || y === birth.slice(0, 4); });
   const hit = ok.find((r) => plainName(r.l.value) === want) || ok.find((r) => plainName(r.l.value).split(' ').includes(last)) || (ok.length === 1 ? ok[0] : null);
-  if (!hit) return { career: [], img: '' };
+  if (!hit) return { career: [], img: '', height: null, place: '' };
   const title = decodeURIComponent(hit.a.value.split('/wiki/')[1] || '');
   const wp = await fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&rvsection=0&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(title)}`,
     { headers: { 'user-agent': WIKI_UA }, signal: AbortSignal.timeout(TIMEOUT_MS) }).then((r) => r.json()).catch(() => null);
@@ -926,7 +929,7 @@ async function wikiFootballer(name, birth) {
     const u = String(ii?.query?.pages?.[0]?.imageinfo?.[0]?.thumburl || '').replace(/\?.*$/, '');
     if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) img = u;
   }
-  return { career, img, article: title };
+  return { career, img, article: title, height: cmOf(hit.h?.value), place: hit.ort?.value || '' };
 }
 const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 // Wikipedia-Suche über Nachname + Verein (wenn das Geburtsdatum fehlt, z. B. Big Balls mit «S. Guirassy»):
@@ -1597,7 +1600,7 @@ export function fplSummary(live, fx, boot) {
     const stat = (id) => { const x = (f.stats || []).find((y) => y.identifier === id) || { h: [], a: [] }; return new Map([...x.h, ...x.a].map((y) => [y.element, y.value])); };
     const bps = (f.stats || []).find((x) => x.identifier === 'bps') || { h: [], a: [] };
     const sideOf = new Map([...bps.h.map((x) => [x.element, 1]), ...bps.a.map((x) => [x.element, 2])]);
-    const goals = stat('goals_scored'), assists = stat('assists'), points = stat('bps');
+    const goals = stat('goals_scored'), assists = stat('assists'), points = stat('bps'), yellow = stat('yellow_cards'), sent = stat('red_cards');
     const xg = [0, 0]; let complete = true;
     const rows = [];
     for (const [id, e] of ev) {
@@ -1617,12 +1620,14 @@ export function fplSummary(live, fx, boot) {
     // Minute des Platzverweises: bei Spielern der Startelf gleich der Spielzeit (eingewechselte: unbekannt)
     const red = [...stat('red_cards').keys()].map((id) => rows.find((x) => x.id === id)).filter(Boolean).map((x) => ({ n: x.n, s: x.s, m: x.starts === 1 ? x.min : null }));
     const best = rows.filter((x) => x.p > 0).sort((a, b) => b.p - a.p || b.g - a.g || b.a - a.a).slice(0, 3).map(({ id: _i, starts: _s, ...x }) => x);
-    out[f.id] = { xg: complete && rows.length ? xg.map((x) => Math.round(x * 100) / 100) : null, best, red, fin: f.finished === true };
+    // Alle Eingesetzten für die Aufstellung: Foto-Nummer, Minuten, Tore, Vorlagen, Karten
+    const men = rows.filter((x) => x.code).map((x) => ({ code: x.code, min: x.min, g: x.g, a: x.a, y: yellow.get(x.id) || 0, r: sent.get(x.id) || 0 }));
+    out[f.id] = { men, xg: complete && rows.length ? xg.map((x) => Math.round(x * 100) / 100) : null, best, red, fin: f.finished === true };
   }
   return out;
 }
 async function fplRound(ev, f, fx, boot, now) {
-  const ck = `fplrep:${ev}`;
+  const ck = `fplrep2:${ev}`; // fplrep2: mit allen Eingesetzten
   const hit = await cacheGet(ck);
   const mine = hit?.data?.[f.id];
   if (mine && (mine.fin || now - hit.at < (f.finished_provisional ? 10 : 1) * 60 * 1000)) return mine;
@@ -1665,7 +1670,7 @@ async function fbReport(id, now = Date.now()) {
   const m = (await fbOverview(now)).matches.find((x) => x.id === id);
   if (!m || !REPORT_LEAGUES.has(m.l)) return null;
   if (!['live', 'ht', 'ft'].includes(m.st)) return { v: 1, available: false };
-  const ck = `rep1:${id}`;
+  const ck = `rep2:${id}`; // rep2: mit allen Eingesetzten
   const hit = await cacheGet(ck);
   if (hit && (hit.data.final || now - hit.at < (m.st === 'ft' ? 10 * 60 * 1000 : 45 * 1000))) return hit.data;
   const boot = await fplBoot(now);
@@ -1679,13 +1684,36 @@ async function fbReport(id, now = Date.now()) {
   const fits = (g) => !!g && g.filter((x) => x.s === 1).length === m.hs && g.filter((x) => x.s === 2).length === m.as;
   const goals = fits(bb?.goals) ? bb.goals : fits(m.goals) ? m.goals : null;
   const exact = !sum || fits(bb?.goals);
-  const data = { v: 1, available: !!(r || fd), goals: sum ? goals : [], exact: m.st !== 'ft' || exact, xg: fd?.xg || r?.xg || null, xgSrc: fd?.xg ? 'football-data.co.uk' : 'FPL', best: r?.best || [], red: r?.red || [], ref: fd?.ref || '', st: fd?.st || null,
+  const data = { v: 1, available: !!(r || fd), goals: sum ? goals : [], exact: m.st !== 'ft' || exact, xg: fd?.xg || r?.xg || null, xgSrc: fd?.xg ? 'football-data.co.uk' : 'FPL', best: r?.best || [], men: r?.men || [], red: r?.red || [], ref: fd?.ref || '', st: fd?.st || null,
     // Dauerhaft speichern, sobald alles da ist; nach 5 Tagen auch ohne football-data
     final: m.st === 'ft' && !!r?.fin && ((!!fd && exact) || now - Date.parse(m.utc) > 5 * 864e5) };
   // Quellen gerade nicht erreichbar: früheren Stand zeigen und nichts speichern, damit der nächste Aufruf es wieder versucht
   if (!r && !fd) return hit?.data || data;
   await cacheSet(ck, data);
   return data;
+}
+
+// Aufstellung der Premier League mit den Foto-Nummern von FPL ergänzen (start[].code, benchCode[]); die Rückennummern merkt sich die
+// Funktion fürs Spielerprofil (FPL selbst kennt keine). Ohne eindeutigen Treffer bleibt die Nummer weg
+export function lineupCodes(d, st, m) {
+  const side = (x, name) => {
+    const t = fplTeamOf(st.teams, name); if (!x || !t) return [x, []];
+    const find = (n) => fplPlayerOf(st.players, n, [t.id])?.code || 0;
+    const start = (x.start || []).map((p) => ({ ...p, code: find(p.n) })), benchCode = (x.bench || []).map(find);
+    const nos = [...start.map((p) => [p.code, p.no]), ...benchCode.map((c, i) => [c, x.benchNo?.[i]])].filter(([c, no]) => c && Number(no) > 0).map(([c, no]) => [c, [t.id, Number(no)]]);
+    return [{ ...x, start, benchCode }, nos];
+  };
+  const [home, hn] = side(d.home, m.h), [away, an] = side(d.away, m.a);
+  return { data: { ...d, home, away }, nos: Object.fromEntries([...hn, ...an]) };
+}
+async function withCodes(id, d, now) {
+  if (!d?.available || !d.home?.start) return d;
+  const m = (await fbOverview(now)).matches.find((x) => x.id === id);
+  const st = m?.l === 'pl' ? await fplStats(now).catch(() => null) : null;
+  if (!st) return d;
+  const x = lineupCodes(d, st, m), old = (await cacheGet('plnos'))?.data || {};
+  if (Object.entries(x.nos).some(([c, v]) => old[c]?.join() !== v.join())) await cacheSet('plnos', { ...old, ...x.nos });
+  return x.data;
 }
 
 // ---------- Teamseite und Spielerprofil der Premier League (FPL, football-data.co.uk, Wikipedia) ----------
@@ -1699,13 +1727,14 @@ const n0 = (v) => Number(v) || 0;
 // Alle Spieler mit Saisonwerten (rund 800) und die Teams; stündlich bei Bedarf
 async function fplStats(now) {
   const hit = await cacheGet('fplstats');
-  if (hit && now - hit.at < 3600 * 1000) return hit.data;
+  if (hit?.data.v === 2 && now - hit.at < 3600 * 1000) return hit.data;
   try {
     const d = await fplJson('bootstrap-static/');
     await fplBootSave(d);
-    const data = { teams: (d.teams || []).map((t) => ({ id: t.id, code: t.code, n: FPL_TEAM[t.name] || t.name, s: t.short_name })),
+    const data = { v: 2, teams: (d.teams || []).map((t) => ({ id: t.id, code: t.code, n: FPL_TEAM[t.name] || t.name, s: t.short_name })),
       rounds: (d.events || []).filter((e) => e.finished).length,
-      players: (d.elements || []).filter((p) => p.status !== 'u' || p.minutes > 0).map((p) => ({ id: p.id, code: p.code, t: p.team, pos: p.element_type, n: p.web_name, fn: `${p.first_name} ${p.second_name}`, cc: FPL_LAND[p.region] || '', birth: p.birth_date || '',
+      players: (d.elements || []).filter((p) => p.status !== 'u' || p.minutes > 0).map((p) => ({ id: p.id, code: p.code, t: p.team, pos: p.element_type, n: p.web_name, fn: `${p.first_name} ${p.second_name}`, cc: FPL_LAND[p.region] || '', birth: p.birth_date || '', join: p.team_join_date || '',
+        pen: p.penalties_order || 0, fk: p.direct_freekicks_order || 0, ck: p.corners_and_indirect_freekicks_order || 0,
         st: p.status, news: p.news || '', na: String(p.news_added || '').slice(0, 10), ch: p.chance_of_playing_next_round, form: n0(p.form), min: p.minutes, sta: p.starts, g: p.goals_scored, a: p.assists, xg: n0(p.expected_goals), xa: n0(p.expected_assists), xgc: n0(p.expected_goals_conceded), gc: p.goals_conceded,
         tk: p.tackles, rec: p.recoveries, cbi: p.clearances_blocks_interceptions, sv: p.saves, cs: p.clean_sheets, y: p.yellow_cards, r: p.red_cards })) };
     if (!data.players.length) return hit?.data || null;
@@ -1755,7 +1784,7 @@ async function fplTeamPage(q, now) {
     return { utc: f.utc, ev: f.ev, home, o: o.n, os: o.s, oc: o.code, d: home ? f.hd : f.ad, ...(f.hs != null ? { us: home ? f.hs : f.as, them: home ? f.as : f.hs, fin: f.fin } : {}) };
   });
   const row = (table?.rows || []).find((x) => fplTeamOf(st.teams, x.team) === t);
-  const squad = st.players.filter((p) => p.t === t.id && p.st !== 'u').map(({ id: _i, t: _t, xgc: _x, birth: _b, ...p }) => p);
+  const squad = st.players.filter((p) => p.t === t.id && p.st !== 'u').map(({ id: _i, t: _t, xgc: _x, birth: _b, join: _j, pen: _p, fk: _f, ck: _c, ...p }) => p);
   const sum = { n: 0, gf: 0, ga: 0, xf: 0, xa: 0 };
   for (const x of fd) {
     const home = fplTeamOf(st.teams, x.h) === t;
@@ -1894,13 +1923,13 @@ async function fplPlayerPage(params, now) {
   if (!p) return { v: 1, available: false };
   const t = st.teams.find((x) => x.id === p.t);
   if (params.get('career') === '1') {
-    const ck = `fplcar:${p.code}`, hit = await cacheGet(ck);
+    const ck = `fplcar2:${p.code}`, hit = await cacheGet(ck);
     if (hit && now - hit.at < (hit.data.career.length ? 30 : 1) * 864e5) return hit.data;
     if (!(await playerAllowed())) return hit?.data || { v: 1, available: false };
     const w = await wikiFootballer(p.fn, p.birth).catch(() => null), w2 = w?.career?.length ? w : await wikiByName(p.fn, t?.n).catch(() => null);
     // Bei der Suche über den Namen muss das Geburtsdatum passen, sonst ist es jemand anders
     const ok = w2 && (w2 === w || !w2.birth || !p.birth || w2.birth === p.birth);
-    const data = { v: 1, available: true, career: ok ? w2.career : [], height: ok ? w2.height || null : null };
+    const data = { v: 1, available: true, career: ok ? w2.career : [], height: w?.height || (ok ? w2.height : null) || null, place: w?.place || '' };
     await cacheSet(ck, data);
     return data;
   }
@@ -1916,7 +1945,8 @@ async function fplPlayerPage(params, now) {
       sum = { data, at: now };
     } catch { if (!sum) sum = { data: { games: [], past: [] } }; }
   }
-  const { id: _i, t: _t, ...me } = p, y = fbSeason(new Date(now));
+  const nos = (await cacheGet('plnos'))?.data || {}, no = nos[p.code]?.[0] === p.t ? nos[p.code][1] : null;
+  const { id: _i, t: _t, ...me } = { ...p, no }, y = fbSeason(new Date(now));
   return { v: 1, available: true, p: me, team: { n: t?.n || '', code: t?.code || 0 }, season: `${y}/${String(y + 1).slice(2)}`, rank: { g: rankOf(st.players, p.g, (x) => x.g), a: rankOf(st.players, p.a, (x) => x.a) }, cmp: fplCompare(st.players, p, st.rounds), ...sum.data };
 }
 
@@ -2028,6 +2058,10 @@ async function cleanTries(now) {
 }
 // Nur die Push-Dienste der Browser (Apple, Google, Mozilla, Microsoft): sonst liesse sich die Funktion als Absender an fremde Adressen missbrauchen
 const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|[\w-]+\.push\.apple\.com|[\w.-]+\.push\.services\.mozilla\.com|[\w.-]+\.notify\.windows\.com)\//;
+// Welche Mitteilungen ein Gerät will: gespeichert sind nur die ausgeschalteten Arten, unter pushpref:<Hash des Endpunkts>
+const PUSH_KINDS = ['goal', 'lineup', 'phase', 'quarter', 'final'];
+export const pushOff = (prefs) => Object.fromEntries(PUSH_KINDS.filter((k) => prefs?.[k] === false).map((k) => [k, false]));
+const dropPrefs = (hash) => fetch(`${SUPABASE_URL}/rest/v1/el_fb_cache?key=eq.pushpref:${hash}`, { method: 'DELETE', headers: serviceHeaders(), signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {});
 async function handlePush(body) {
   const endpoint = String(body?.endpoint || '');
   if (body.kind !== 'push-test' && (!PUSH_HOST.test(endpoint) || endpoint.length > 1000)) return { ok: false, error: 'ungültig' };
@@ -2049,10 +2083,21 @@ async function handlePush(body) {
   }
   if (body.kind === 'push-unsub') {
     await fetch(`${PUSH_URL}?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: 'DELETE', headers: serviceHeaders() });
+    await dropPrefs(await sha256Hex(endpoint));
     return { ok: true };
   }
   const who = await pushProfile(body);
   if (!who) return { ok: false, error: 'profil' };
+  if (body.kind === 'push-prefs') {
+    // Nur für Geräte des eigenen Profils; ohne prefs wird der Stand nur gelesen
+    const own = await fetch(`${PUSH_URL}?endpoint=eq.${encodeURIComponent(endpoint)}&profile_key=eq.${encodeURIComponent(who.key)}&select=endpoint`, { headers: serviceHeaders(), signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!own.ok) return { ok: false, error: `db ${own.status}` };
+    if (!(await own.json()).length) return { ok: false, error: 'gerät' };
+    const ck = `pushpref:${await sha256Hex(endpoint)}`;
+    const off = body.prefs && typeof body.prefs === 'object' ? pushOff(body.prefs) : (await cacheGet(ck))?.data || {};
+    if (body.prefs) await cacheSet(ck, off);
+    return { ok: true, prefs: Object.fromEntries(PUSH_KINDS.map((k) => [k, off[k] !== false])) };
+  }
   const r = await fetch(`${PUSH_URL}?on_conflict=endpoint`, { method: 'POST', headers: { ...serviceHeaders(), Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({ endpoint, profile_key: who.key, created_at: new Date().toISOString(), ...(who.session ? { session: who.session } : {}) }) });
   return { ok: r.ok, error: r.ok ? '' : `db ${r.status}` };
@@ -2162,9 +2207,11 @@ async function elPushTick(now, subs, profs) {
   let sent = 0;
   for (const s of subs) {
     const f = fav.get(s.profile_key);
-    const msgs = f ? events.filter((e) => f.has(e.g.home) || f.has(e.g.away)).map((e) => elMessage(e, f, nm, now)) : [];
+    const mine = f ? events.filter((e) => f.has(e.g.home) || f.has(e.g.away)) : [];
+    if (!mine.length) continue;
+    const hash = await sha256Hex(s.endpoint), off = (await cacheGet(`pushpref:${hash}`))?.data || {};
+    const msgs = mine.filter((e) => off[e.kind === 'final' ? 'final' : 'quarter'] !== false).map((e) => elMessage(e, f, nm, now));
     if (!msgs.length) continue;
-    const hash = await sha256Hex(s.endpoint);
     const old = (await cacheGet(`pushmsg:${hash}`))?.data || [];
     await cacheSet(`pushmsg:${hash}`, [...old.filter((x) => now - x.at < 30 * 60 * 1000), ...msgs].slice(-10));
     const st = await pushPing(s.endpoint).catch(() => 0);
@@ -2280,13 +2327,15 @@ async function pushTick(now, again = false) {
   for (const s of subs) {
     const f = fav.get(s.profile_key);
     const isMine = (m) => f && (f.has(m.h.toLowerCase()) || f.has(m.a.toLowerCase()));
-    const mine = events.filter((e) => isMine(e.m));
-    const luMsgs = lineups.filter((x) => isMine(x.m)).map(({ m, d }) => {
+    if (![...events, ...lineups, ...phases].some((x) => isMine(x.m))) continue;
+    const hash = await sha256Hex(s.endpoint), off = (await cacheGet(`pushpref:${hash}`))?.data || {};
+    const mine = events.filter((e) => off.goal !== false && isMine(e.m));
+    const luMsgs = lineups.filter((x) => off.lineup !== false && isMine(x.m)).map(({ m, d }) => {
       const home = f.has(m.h.toLowerCase()), team = home ? m.h : m.a, t = home ? d.home : d.away;
       return { id: m.id, kind: 'lineup', tag: `${m.id}-lineup`, at: now, url: `fussball/?m=${encodeURIComponent(m.id)}&tab=lineup`,
         title: `📋 Aufstellung ${team}`, body: `${m.h} – ${m.a} · Anpfiff ${hhmm(m.utc)}${t?.formation ? ` · ${t.formation}` : ''}` };
     });
-    const phMsgs = phases.filter((x) => isMine(x.m)).map(({ m, ph }) => {
+    const phMsgs = phases.filter((x) => off.phase !== false && isMine(x.m)).map(({ m, ph }) => {
       const favT = [m.h, m.a].find((n) => f.has(n.toLowerCase())), lg = FB_LEAGUES.find((l) => l.id === m.l)?.name || '';
       const hs = m.hs ?? 0, as = m.as ?? 0, sc = `${m.h} ${hs}:${as} ${m.a}`;
       const goals = (m.goals || []).map((g) => `${g.n}${g.m ? ` ${g.m}'` : ''}`).join(', ');
@@ -2297,7 +2346,6 @@ async function pushTick(now, again = false) {
       return { id: m.id, kind: 'phase', tag: `${m.id}-${ph}`, at: now, url: `fussball/?m=${encodeURIComponent(m.id)}`, ...msg };
     });
     if (!mine.length && !luMsgs.length && !phMsgs.length) continue;
-    const hash = await sha256Hex(s.endpoint);
     const old = (await cacheGet(`pushmsg:${hash}`))?.data || [];
     const msgs = mine.map(({ m, side }) => {
       const team = side === 1 ? m.h : m.a, last = (m.goals || []).filter((g) => g.s === side).at(-1);
@@ -2309,7 +2357,7 @@ async function pushTick(now, again = false) {
     });
     await cacheSet(`pushmsg:${hash}`, [...old.filter((x) => now - x.at < 30 * 60 * 1000), ...msgs, ...luMsgs, ...phMsgs].slice(-10));
     const st = await pushPing(s.endpoint).catch(() => 0);
-    if (st === 404 || st === 410) await fetch(`${PUSH_URL}?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: 'DELETE', headers: serviceHeaders() }).catch(() => {});
+    if (st === 404 || st === 410) { await fetch(`${PUSH_URL}?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: 'DELETE', headers: serviceHeaders() }).catch(() => {}); await dropPrefs(hash); }
     else if (st >= 200 && st < 300) sent++;
   }
   return { el, events: events.length, lineups: lineups.length, phases: phases.length, sent, refresh };
@@ -2723,7 +2771,7 @@ async function goalGet(path, q = {}) {
   throw new Error(last);
 }
 const goalList = (d) => (Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(d?.response) ? d.response : []);
-const FN_VERSION = '2027-01-01d';
+const FN_VERSION = '2027-01-01e';
 async function handle(req) {
   const cors = corsFor(req);
   const headers = { ...cors, 'Content-Type': 'application/json' };
@@ -2731,7 +2779,7 @@ async function handle(req) {
   if (req.method === 'POST') {
     let body = null;
     try { const t = await req.text(); if (t.length < 8192) body = JSON.parse(t); } catch { /* leer */ }
-    if (!body || !['push-sub', 'push-unsub', 'push-test'].includes(body.kind)) return new Response(JSON.stringify({ ok: false }), { status: 400, headers });
+    if (!body || !['push-sub', 'push-unsub', 'push-test', 'push-prefs'].includes(body.kind)) return new Response(JSON.stringify({ ok: false }), { status: 400, headers });
     try { return new Response(JSON.stringify(await handlePush(body)), { headers }); }
     catch { return new Response(JSON.stringify({ ok: false, error: 'serverfehler' }), { status: 502, headers }); }
   }
@@ -2759,7 +2807,10 @@ async function handle(req) {
     catch { return new Response(JSON.stringify({ available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
   }
   if (params.has('fbdetail')) {
-    try { return new Response(JSON.stringify(await fbDetail(String(params.get('fbdetail')), params.get('kind') === 'stats' ? 'stats' : 'lineup')), { headers }); }
+    try {
+      const id = String(params.get('fbdetail')), stats = params.get('kind') === 'stats', d = await fbDetail(id, stats ? 'stats' : 'lineup');
+      return new Response(JSON.stringify(stats ? d : await withCodes(id, d, Date.now()).catch(() => d)), { headers });
+    }
     catch { return new Response(JSON.stringify({ available: false, error: 'nicht erreichbar' }), { status: 502, headers }); }
   }
   if (params.has('fbreport')) {

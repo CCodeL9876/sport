@@ -27,6 +27,9 @@ export function dateOf(utc, time = false) {
   const o = Object.fromEntries(parts.formatToParts(d).map((x) => [x.type, x.value]));
   return `${Number(o.day)}. ${MON[Number(o.month) - 1]}${time ? `, ${o.hour}:${o.minute}` : ''}`;
 }
+// «2003-05-03» → «3. Mai 2003»
+const LONG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+export function longDate(iso) { const x = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || '')); return x && LONG[Number(x[2]) - 1] ? `${Number(x[3])}. ${LONG[Number(x[2]) - 1]} ${x[1]}` : ''; }
 // Verletzungsmeldung von FPL auf Deutsch → { what, when, level: 'ok' | 'md' | 'no' }; null = fit
 const BODY = { knee: 'Knie', hamstring: 'Oberschenkel', thigh: 'Oberschenkel', ankle: 'Knöchel', calf: 'Wade', groin: 'Leiste', achilles: 'Achillessehne', hip: 'Hüfte', foot: 'Fuss', muscular: 'Muskel', muscle: 'Muskel', head: 'Kopf', back: 'Rücken', leg: 'Bein', shin: 'Schienbein', shoulder: 'Schulter',
   wrist: 'Handgelenk', hand: 'Hand', arm: 'Arm', elbow: 'Ellbogen', rib: 'Rippe', toe: 'Zeh', neck: 'Nacken', quad: 'Oberschenkel', abdominal: 'Bauch', chest: 'Brust', eye: 'Auge', face: 'Gesicht', facial: 'Gesicht', heel: 'Ferse', unspecified: 'Verletzt', illness: 'Krank', knock: 'Prellung', concussion: 'Gehirnerschütterung' };

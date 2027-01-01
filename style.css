@@ -438,23 +438,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   display:grid;place-items:center;cursor:pointer;}
 .theme-btn:hover{color:var(--text);}
 .theme-btn .icon{width:19px;height:19px;}
-/* Profil oben rechts: Kürzel, Menü darunter */
+/* Profil oben rechts: Kürzel, führt zur Seite «Ich» */
 .theme-btn#themeBtn{right:68px;}
-.profile-btn{font-family:var(--font);font-size:0.82rem;font-weight:700;letter-spacing:0.02em;background:var(--blue);color:var(--on-color);}
-.profile-btn:hover, .profile-btn[aria-expanded="true"]{color:var(--on-color);background:color-mix(in srgb, var(--blue) 85%, black);}
-.profile-menu{position:absolute;top:72px;right:20px;z-index:40;width:min(280px, calc(100vw - 32px));display:flex;flex-direction:column;gap:2px;padding:6px;
-  background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 40px rgba(10,10,30,0.35);}
-.profile-menu[hidden]{display:none;}
-.pm-head{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px;}
-.pm-head > span:last-child{display:flex;flex-direction:column;min-width:0;}
-.pm-head b{font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.pm-head small{font-size:0.75rem;color:var(--dim);}
-.pm-avatar{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--blue);color:var(--on-color);font-weight:700;font-size:0.82rem;}
-.pm-item{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border:0;border-radius:12px;background:transparent;color:var(--text);font:inherit;font-size:0.9rem;text-align:left;text-decoration:none;cursor:pointer;}
-.pm-item:hover, .pm-item:focus-visible{background:var(--card);outline:none;}
-.pm-item .icon{width:18px;height:18px;color:var(--dim);flex:none;}
-.profile-menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px;}
-.brand{padding-right:144px;}
+.profile-btn{text-decoration:none;font-family:var(--font);font-size:0.82rem;font-weight:700;letter-spacing:0.02em;background:var(--blue);color:var(--on-color);}
+.profile-btn:hover{color:var(--on-color);background:color-mix(in srgb, var(--blue) 85%, black);}
 .theme-btn.search-btn{right:116px;}
 /* Spielersuche */
 .search-dlg{align-self:start;margin-top:min(12vh, 90px);max-width:560px;}
@@ -485,7 +472,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   .theme-btn{position:static;flex:none;order:2;}
   .theme-btn.search-btn{order:2;}
   #profileBtn{order:3;}
-  .profile-menu{top:76px;right:max(16px, env(safe-area-inset-right, 0px));}
 }
 
 /* Tabelle: Zonen, Heim/Auswärts, Serie, Team antippbar */
@@ -1536,7 +1522,6 @@ a.pm-btn.pm-yt{text-decoration:none;}
 @media (min-width:821px){
   body[data-app$="euroleague/app.js"] .brand{padding-right:0;}
   body[data-app$="euroleague/app.js"] .theme-btn{top:76px;}
-  body[data-app$="euroleague/app.js"] .profile-menu{top:124px;}
   body[data-app$="euroleague/app.js"] .ms-link{min-height:40px;display:flex;align-items:center;align-self:flex-start;}
 }
 
@@ -1556,7 +1541,7 @@ a.pm-btn.pm-yt{text-decoration:none;}
   .bx-vid{padding-bottom:0;} .bx-vid .vstage{max-width:min(100%, 60vh);} .bx-vid .vlist, .bx-vid .vstage-meta, .bx-vid .box-note{display:none;}
 }
 
-/* Fenster «PIN und Geräte» (profil.js): gleich wie das Fenster «Ich» auf Mein Sport (.ms-me) */
+/* Fenster «PIN und Geräte» (profil.js): gleich wie die Teamwahl auf Mein Sport (.ms-me) */
 .pf-dlg{box-sizing:border-box;width:min(420px, calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:18px;border:0;border-radius:22px;background:var(--panel);color:var(--text);overflow:hidden auto;overscroll-behavior:contain;}
 .pf-dlg::backdrop{background:rgba(10,10,32,0.55);}
 .pf-dlg h2{margin:0;font-size:1.1rem;font-weight:600;outline:0;}

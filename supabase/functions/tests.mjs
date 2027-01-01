@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists } from './fussball/index.ts';
+import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists, lineupCodes, cmOf, pushOff } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -206,6 +206,18 @@ eq('Verlängerung als Grund', gameExcitement({ FirstQuarter: [row('09:00', 2, 0)
   eq('Nachgezogen: nichts fehlt', tableGap(rows.map((r) => (r.team === 'Liverpool' || r.team === 'Manchester United' ? { ...r, p: r.p + 1 } : r)), [...ms, last], now).length, 0);
 }
 }
+}
+
+// --- Aufstellung mit Foto-Nummern, Steckbrief, Arten der Mitteilungen ---
+{
+  const st = { teams: [{ id: 1, code: 14, n: 'Liverpool' }, { id: 2, code: 7, n: 'Aston Villa' }],
+    players: [{ code: 11, t: 1, n: 'Wirtz', fn: 'Florian Wirtz' }, { code: 12, t: 1, n: 'Chiesa', fn: 'Federico Chiesa' }, { code: 21, t: 2, n: 'McGinn', fn: 'John McGinn' }] };
+  const x = lineupCodes({ available: true, home: { start: [{ n: 'J. McGinn', no: 7 }, { n: 'Unbekannt', no: 9 }], bench: [] }, away: { start: [{ n: 'F. Wirtz', no: 7 }], bench: ['F. Chiesa', 'J. McGinn'], benchNo: [14, 3] } }, st, { h: 'Aston Villa', a: 'Liverpool' });
+  eq('lineupCodes Startelf', [x.data.home.start.map((p) => p.code), x.data.away.start[0].code], [[21, 0], 11]);
+  eq('lineupCodes Bank nur eigenes Team', x.data.away.benchCode, [12, 0]);
+  eq('lineupCodes Rückennummern', x.nos, { 11: [1, 7], 12: [1, 14], 21: [2, 7] });
+  eq('cmOf', [cmOf('1.76'), cmOf('195'), cmOf(undefined), cmOf('19')], [176, 195, null, null]);
+  eq('pushOff nur Ausgeschaltetes, keine fremden Felder', pushOff({ goal: false, lineup: true, x: false, final: 0 }), { goal: false });
 }
 
 out(`${passed} bestanden, ${failed} fehlgeschlagen`);

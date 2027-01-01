@@ -35,8 +35,7 @@
         <a class="fb-nav-ms" href="../">Mein Sport</a>
       </nav>
       <button type="button" class="theme-btn" id="themeBtn" data-act="theme" aria-label="Hell oder dunkel"></button>
-      <button type="button" class="theme-btn profile-btn" id="profileBtn" data-act="profile-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="profileMenu" aria-label="Profil"></button>
-      <div class="profile-menu" id="profileMenu" role="menu" aria-label="Profil" hidden></div>
+      <a class="theme-btn profile-btn" id="profileBtn" href="../?me=1" aria-label="Ich"></a>
     </header>
     <nav class="sect-seg fb-seg-top" aria-label="Ansicht"><button type="button" data-view="all" aria-current="page">Spiele</button><button type="button" data-view="mine">Meine</button><button type="button" data-act="fb-tables" aria-haspopup="dialog">Tabellen</button></nav>
     <nav class="fb-days" id="fbDays" aria-label="Tag"></nav>
@@ -51,7 +50,7 @@
     <a class="fb-tab-bb fb-tab-ms" href="../"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Mein Sport</span></a>
     <a class="fb-tab-bb" href="../basketball/euroleague/"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M6 6c3 3 3 9 0 12M18 6c-3 3-3 9 0 12"/></svg><span>Basketball</span></a>
     <button type="button" class="fb-tab-cur" data-act="page-top" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.6l3.7 2.7-1.4 4.4H9.7l-1.4-4.4z"/><path d="M12 7.6V3.2M15.7 10.3l4.1-1.4M14.3 14.7l2.6 3.6M9.7 14.7l-2.6 3.6M8.3 10.3l-4.1-1.4"/></svg><span>Fussball</span></button>
-    <button type="button" data-act="profile-menu" aria-haspopup="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>Ich</span></button>
+    <a class="fb-tab-bb fb-tab-ms" href="../?me=1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>Ich</span></a>
   </nav>
   <div class="toast" id="toast" role="status" hidden></div>
   <script type="module" src="../gate.js"></script>

@@ -1,5 +1,5 @@
 /* Trikot-Ansicht (Schalter «Ansicht» im Profil-Menü): liegt als eigene Schicht über style.css und gilt nur mit data-look="trikot"
-   auf <html> (theme-boot.js, app.js setLook). Ohne das Attribut ändert diese Datei nichts.
+   auf <html> (theme-boot.js, Seite «Ich»). Ohne das Attribut ändert diese Datei nichts.
    Farben: --mc/--mx = Hauptteam (Kopf, Reiter), --mt = Ton für den hellen Hintergrund (bei weissen Trikots die Schriftfarbe), --ka/--kb/--kl = Fläche, Schrift und Balken eines Teams (app.js KIT),
    --hl/--al = Balken Heim/Gast im Spielbericht, --ma/--mb = Beginn und Ende des Farbübergangs (app.js kits).
    Der zweite Teil unten («Verlauf») macht daraus die weiche Fassung: runde Körper, ineinanderlaufende Farben. */
@@ -40,11 +40,7 @@
   .ms-link{padding-inline:12px;}
   .theme-btn, .ms-link, .box-close{background:transparent;color:inherit;border:2px solid currentColor;}
   .theme-btn:hover, .ms-link:hover, .box-close:hover{color:inherit;background:color-mix(in srgb, currentColor 16%, transparent);}
-  .bb-menu, .profile-menu{color:var(--text);border:2px solid var(--text);background:var(--bg);}
-  .pm-main{padding:4px 10px 10px;font-size:0.8rem;color:var(--dim);}
-  .pm-main div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
-  .pm-main button{min-height:44px;padding:0 12px;border:0;background:var(--ka);color:var(--kb);font:600 1.05rem/1 var(--cond);cursor:pointer;box-shadow:inset 0 0 0 1px #8886;}
-  .pm-main button[aria-pressed="true"]{outline:3px solid var(--text);outline-offset:1px;}
+  .bb-menu{color:var(--text);border:2px solid var(--text);background:var(--bg);}
   .el-seg{margin:0;padding:0;gap:0;}
   .el-seg button{color:inherit;border-bottom:5px solid transparent;font-size:0.95rem;}
   .el-seg button:hover{color:inherit;}
@@ -226,8 +222,7 @@
   /* ---------- Knöpfe, Reiter, Leiste ---------- */
   .theme-btn, .ms-link, .round-btn, .box-close{border:0;border-radius:99px;background:color-mix(in srgb, currentColor 16%, transparent);}
   .theme-btn:hover, .ms-link:hover, .round-btn:hover, .box-close:hover{background:color-mix(in srgb, currentColor 28%, transparent);}
-  .bb-menu, .profile-menu{border:0;border-radius:var(--r);box-shadow:0 14px 44px rgba(0,0,0,.32);}
-  .pm-main button{border-radius:14px;}
+  .bb-menu{border:0;border-radius:var(--r);box-shadow:0 14px 44px rgba(0,0,0,.32);}
   .el-seg{position:relative;padding:0 12px 10px;gap:4px;border-radius:0;}
   .el-seg button{min-height:44px;border:0;border-radius:99px;}
   .el-seg button[aria-current="page"]{background:var(--mx, #fff);color:var(--mc, #121212);}
