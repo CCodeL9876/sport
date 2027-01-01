@@ -413,7 +413,7 @@ button.fb-bpl:hover span{text-decoration:underline;}
 .fb-seg-top{display:flex;}
 @media (min-width:1100px){ .fb-seg-top{display:none;} }
 
-/* Spielbericht (bericht.js): eigene Ebene über der Liste */
+/* Seiten über der Liste: Spielbericht, Team, Spieler (bericht.js, team.js, spieler.js) */
 body.fb-rep-open{overflow:hidden;}
 .rp{position:fixed;inset:0;z-index:65;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);color:var(--text);outline:0;animation:rp-in .22s cubic-bezier(.2,.8,.2,1);}
 @keyframes rp-in{from{opacity:0;transform:translateY(12px);}}
@@ -422,7 +422,7 @@ body.fb-rep-open{overflow:hidden;}
 .rp-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;} .rp-top h2{margin:0;font-size:0.95rem;font-weight:600;}
 .rp-back{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:var(--card);color:var(--text);cursor:pointer;}
 .rp-box{position:relative;display:grid;grid-template-columns:1fr 1fr;border-radius:22px;overflow:hidden;}
-.rp-side{display:grid;justify-items:center;align-content:start;gap:6px;min-width:0;padding:16px 8px 54px;text-align:center;font-size:0.94rem;line-height:1.2;}
+.rp-side{border:0;font:inherit;cursor:pointer;display:grid;justify-items:center;align-content:start;gap:6px;min-width:0;padding:16px 8px 54px;text-align:center;font-size:0.94rem;line-height:1.2;}
 .rp-side:first-child{padding-right:52px;} .rp-side:nth-child(3){padding-left:52px;}
 .rp-side b{font-weight:600;max-width:100%;overflow-wrap:break-word;hyphens:auto;}
 .rp-side .fb-logo{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:#fff;} .rp-side .fb-logo img{width:34px;height:34px;object-fit:contain;}
@@ -445,7 +445,7 @@ body.fb-rep-open{overflow:hidden;}
 .rp-xg{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;font-size:1.5rem;} .rp-xg b{font-weight:600;}
 .rp-xg div,.rp-bar div{height:12px;border-radius:99px;background:var(--ra);overflow:hidden;} .rp-xg i,.rp-bar i{display:block;height:100%;background:var(--rh);border-right:3px solid var(--card);}
 .rp-bar + .rp-bar{margin-top:10px;} .rp-bar p{display:flex;justify-content:space-between;margin:0 0 4px;font-size:0.94rem;} .rp-bar span{color:var(--dim);} .rp-bar b{font-weight:600;} .rp-bar div{height:7px;}
-.rp-best{list-style:none;margin:0;padding:0;} .rp-best li{display:flex;align-items:center;gap:12px;padding:6px 0;}
+.rp-best{list-style:none;margin:0;padding:0;} 
 .rp-ph{position:relative;width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:var(--card-2);color:var(--dim);font-size:1.1rem;} .rp-ph.photo b{visibility:hidden;} .rp-ph img{position:absolute;left:0;top:2px;width:100%;height:auto;}
 .rp-who{flex:1;min-width:0;line-height:1.3;} .rp-who > b{font-weight:600;} .rp-who small{display:flex;align-items:center;gap:6px;font-size:0.84rem;color:var(--dim);} .rp-who .fb-logo,.rp-who .fb-logo img{width:16px;height:16px;}
 .rp-best em{font-style:normal;font-size:1.4rem;font-weight:700;}
@@ -454,3 +454,34 @@ body.fb-rep-open{overflow:hidden;}
 @media (max-width:350px){ .rp-score{font-size:2.5rem;} .rp-side{font-size:0.86rem;} }
 @media (min-width:900px){ .rp-in{max-width:1000px;padding-top:20px;} .rp-side{padding-bottom:58px;} .rp-side:first-child{padding-left:150px;} .rp-side:nth-child(3){padding-right:150px;} .rp-tabs{max-width:460px;} .fb-seg.rp-tabs{margin-inline:auto;}
   .rp-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;} .rp-body > .fb-lu,.rp-body > .rp-card{max-width:560px;margin-inline:auto;} }
+.rp button:focus-visible{outline:3px solid var(--pitch-hi);outline-offset:2px;} .rp-side:focus-visible{outline-offset:-5px;outline-color:currentColor;}
+.rp-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.rp-body{margin-top:10px;} .rp-list{list-style:none;margin:0;padding:0;}
+.rp-crest{width:36px;height:36px;flex:none;display:grid;grid-template:100% / 100%;place-items:center;border-radius:50%;background:#fff;} .rp-crest img{width:72%;height:72%;object-fit:contain;}
+.rp-chip{flex:none;padding:3px 11px;border-radius:99px;font-size:0.84rem;font-style:normal;font-weight:600;white-space:nowrap;background:#1e6a41;color:#dcffe9;} .rp-chip.md{background:#6d5214;color:#ffedc0;} .rp-chip.no{background:#7a2530;color:#ffdfe2;}
+:root[data-theme="light"] .rp-chip{background:#c3e8d0;color:#0d4b28;} :root[data-theme="light"] .rp-chip.md{background:#f6e3b4;color:#5a4000;} :root[data-theme="light"] .rp-chip.no{background:#f8cfd2;color:#7d0f1b;}
+@media (prefers-color-scheme:light){ :root:not([data-theme="dark"]) .rp-chip{background:#c3e8d0;color:#0d4b28;} :root:not([data-theme="dark"]) .rp-chip.md{background:#f6e3b4;color:#5a4000;} :root:not([data-theme="dark"]) .rp-chip.no{background:#f8cfd2;color:#7d0f1b;} }
+/* Teamseite */
+.rp-head{display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;} .rp-head .rp-crest{width:72px;height:72px;} .rp-head h3{margin:0;font-size:1.75rem;line-height:1.1;letter-spacing:-0.02em;} .rp-head p{margin:4px 0 0;font-size:1rem;}
+.rp-form{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;} .rp-f{display:grid;justify-items:center;padding:8px 0 7px;border:0;border-radius:12px;background:var(--card-2);color:var(--text);font:inherit;} button.rp-f{cursor:pointer;}
+.rp-f b{font-size:1.05rem;font-weight:700;} .rp-f small{font-size:0.8rem;} .rp-f.w{background:#1c7a46;color:#fff;} .rp-f.l{background:#b3202c;color:#fff;}
+.rp-hurt{display:grid;grid-template-columns:1.2fr 1fr 96px;align-items:center;gap:8px;width:100%;min-height:42px;padding:3px 0;border:0;background:none;color:inherit;font:inherit;font-size:0.94rem;text-align:left;cursor:pointer;} .rp-hurt em{justify-self:end;} .rp-hurt b{font-weight:600;} .rp-hurt span{color:var(--dim);}
+.rp-duo + .rp-duo{margin-top:12px;} .rp-duo p{margin:0 0 4px;font-size:0.94rem;} .rp-duo div{display:flex;align-items:center;gap:8px;margin-top:4px;} .rp-duo i{height:14px;flex:none;border-radius:4px;background:var(--pitch-hi);} .rp-duo .x i{background:none;box-shadow:inset 0 0 0 2px var(--pitch-hi);} .rp-duo b{font-size:0.88rem;font-weight:600;white-space:nowrap;}
+.rp-game{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:5px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;} button.rp-game{cursor:pointer;} .rp-game.off{opacity:.62;} .rp-game .dt{flex:0 0 58px;font-size:0.84rem;color:var(--dim);}
+.rp-game + .rp-game{border-top:1px solid var(--line);}
+.rp-res{flex:none;min-width:46px;padding:3px 8px;border-radius:9px;font-style:normal;font-weight:700;text-align:center;background:var(--card-2);} .rp-res.w{background:#1c7a46;color:#fff;} .rp-res.l{background:#b3202c;color:#fff;}
+/* Spielerprofil */
+.rp-pl{display:flex;justify-content:space-between;gap:8px;min-height:176px;padding:14px 8px 0 18px;border-radius:22px;overflow:hidden;} .rp-pl > div{min-width:0;padding-bottom:16px;} .rp-pl p{margin:0;font-size:0.94rem;}
+.rp-club{display:flex;align-items:center;gap:8px;min-height:44px;margin:-6px 0 0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:0.94rem;font-weight:600;cursor:pointer;} .rp-club .rp-crest{width:28px;height:28px;}
+.rp-pl h3{margin:4px 0 6px;font-size:2.05rem;line-height:1.02;letter-spacing:-0.025em;overflow-wrap:break-word;} .rp-pl h3.long{font-size:1.5rem;line-height:1.08;}
+.rp-pl .rp-out{display:inline-block;margin-top:8px;padding:3px 11px;border-radius:99px;background:#101c16;color:#fff;font-size:0.84rem;font-weight:600;}
+.rp-big{flex:0 0 126px;align-self:flex-end;height:160px;display:none;} .rp-big.photo{display:block;} .rp-big img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;}
+.rp-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;} .rp-tiles div{display:grid;align-content:start;padding:12px 12px 10px;border-radius:18px;background:var(--card);} .rp-tiles b{font-size:1.85rem;line-height:1.05;letter-spacing:-0.03em;} .rp-tiles span{font-size:0.9rem;font-weight:600;line-height:1.25;} .rp-tiles small{font-size:0.8rem;color:var(--dim);}
+.rp-bars{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;align-items:end;min-height:110px;} .rp-bars > div{display:grid;justify-items:center;align-content:end;gap:3px;min-width:0;} .rp-bars span{display:grid;gap:2px;} .rp-bars u{width:100%;border-radius:5px 5px 2px 2px;background:var(--pitch-hi);} .rp-bars small{font-size:0.68rem;color:var(--dim);} .rp-bars b{color:var(--dim);font-weight:400;}
+.rp-bars i,.rp-note i,.rp-marks i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:0.68rem;font-style:normal;font-weight:700;} .rp-bars .g,.rp-note .g,.rp-marks .g{background:var(--text);color:var(--card);} .rp-bars .a,.rp-note .a,.rp-marks .a{box-shadow:inset 0 0 0 2px var(--text);color:var(--text);} .rp-note i{vertical-align:middle;position:relative;top:-1px;} .rp-marks{display:flex;gap:2px;flex:none;}
+.rp-cmp{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;} .rp-cmp + .rp-cmp{margin-top:10px;} .rp-cmp p{grid-column:1/-1;display:flex;justify-content:space-between;margin:0;font-size:0.94rem;} .rp-cmp b{font-weight:600;} .rp-cmp div{height:8px;border-radius:99px;background:var(--card-2);overflow:hidden;} .rp-cmp i{display:block;height:100%;border-radius:99px;background:var(--pitch-hi);} .rp-cmp small{width:76px;text-align:right;font-size:0.8rem;color:var(--dim);}
+.rp-tab{width:100%;border-collapse:collapse;font-size:0.94rem;} .rp-tab td,.rp-tab thead th{padding:5px 0;text-align:right;} .rp-tab thead th{font-size:0.8rem;font-weight:400;color:var(--dim);} .rp-tab tbody th{text-align:left;font-weight:600;}
+.rp-card > .fb-ps-sec:first-child{margin-top:0;}
+.fb-tab button.nm{min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;} .fb-tab button.nm:hover{text-decoration:underline;text-underline-offset:3px;}
+@media (max-width:350px){ .rp-game{gap:7px;} .rp-game .dt{flex-basis:50px;font-size:0.78rem;} .rp-game .rp-crest{width:28px;height:28px;} .rp-pl h3{font-size:1.7rem;} .rp-big{flex-basis:96px;} .rp-tiles{gap:6px;} .rp-tiles div{padding:10px;} .rp-bars small{font-size:0.6rem;} }
+@media (min-width:900px){ .rp-pl{padding-inline:28px;} .rp-body > .rp-card,.rp-body > .rp-src{max-width:640px;margin-inline:auto;} }

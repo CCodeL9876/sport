@@ -2,19 +2,13 @@
 // Hier steht nur die Darstellung; Laden, Öffnen und Schliessen liegen in fussball.js. Daten: ?fbreport= (siehe supabase/functions/fussball).
 // Weitere Ligen: REPORT hier und REPORT_LEAGUES in der Funktion ergänzen.
 import { kitOfName, pair, readable } from '../teamfarben.js';
+import { esc, card, comma, count, deep, face, spaced, tabBar, topBar } from './seiten.js';
 
 const REPORT = new Set(['pl']);
 export const hasReport = (m) => REPORT.has(m.l) && ['live', 'ht', 'ft'].includes(m.st);
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PHOTO = (code) => `https://resources.premierleague.com/premierleague25/photos/players/110x140/${code}.png`;
-const comma = (x) => Number(x).toFixed(2).replace('.', ',');
-const spaced = (n) => String(n).replace(/\.(?=[^\s.])/, '. '); // FPL schreibt «B.Fernandes»
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // «45+8» → [45, 8]; unbekannt → null
 const minuteOf = (v) => { const x = /^(\d+)(?:\+(\d+))?/.exec(String(v ?? '')); return x ? [Number(x[1]), Number(x[2] || 0)] : null; };
-// Helle Schrift- und Vereinsfarben (z. B. Gelb auf Blau) als Fläche mit weisser Schrift, wie beim Spiel des Tages
-const deep = (k) => (k[1] === '#ffffff' || k[1] === '#111111' || k[0].startsWith('#1') ? k : [k[1], '#ffffff']);
 
 // Tore in Reihenfolge mit laufendem Stand; null, wenn sie nicht zum Spielstand passen
 export function goalLine(m, goals) {
@@ -87,12 +81,11 @@ function courseHtml(m, line, goals, rep, exact) {
   return card('Spielverlauf', `${chart}${list.length ? `<ol class="rp-goals${exact ? '' : ' plain'}">${list.map(goal).join('')}</ol>` : `<p class="rp-note">${sum ? 'Noch keine Angaben zu den Torschützen.' : m.st === 'ft' ? 'Keine Tore in diesem Spiel.' : 'Noch keine Tore.'}</p>`}
     ${reds.length ? `<p class="rp-note">${reds.map((r) => `Rot: ${esc(r.n)}${r.m != null ? `, ${r.m}. Minute` : ''}`).join('<br>')}</p>` : ''}`);
 }
-const card = (title, body, sub = '') => `<section class="rp-card"><h3>${title}${sub ? `<small>${sub}</small>` : ''}</h3>${body}</section>`;
 function bestHtml(m, rep, logo) {
   const facts = (p) => [p.g ? count(p.g, 'Tor', 'Tore') : '', p.a ? count(p.a, 'Vorlage', 'Vorlagen') : '', !p.g && p.pos === 1 && p.sv ? count(p.sv, 'Parade', 'Paraden') : '',
     !p.g && !p.a && p.pos <= 2 && (p.s === 1 ? m.as : m.hs) === 0 ? 'ohne Gegentor' : '', p.pos !== 1 && p.g + p.a < 2 && p.rec >= 5 ? `${p.rec} Ballgewinne` : '', `${p.min} Min.`].filter(Boolean).slice(0, 3).join(', ');
   return card('Beste Spieler', `<ul class="rp-best">${rep.best.map((p) => { const name = spaced(p.n);
-    return `<li><span class="rp-ph${p.code ? ' photo' : ''}"><b>${esc(name.replace(/^.*\. /, '').slice(0, 1))}</b>${p.code ? `<img class="ph" src="${PHOTO(Number(p.code))}" alt="" loading="lazy">` : ''}</span><span class="rp-who"><b>${esc(name)}</b><small>${logo(p.s === 1 ? m.hl : m.al)}${esc(facts(p))}</small></span><em>${Number(p.p)}</em></li>`; }).join('')}</ul>`, 'Punkte der Spielwertung');
+    return `<li><button type="button" class="rp-row" data-act="pl-open" data-code="${Number(p.code)}">${face(p.code, p.n)}<span class="rp-who"><b>${esc(name)}</b><small>${logo(p.s === 1 ? m.hl : m.al)}${esc(facts(p))}</small></span><em>${Number(p.p)}</em></button></li>`; }).join('')}</ul>`, 'Punkte der Spielwertung');
 }
 const bar = (name, a, b, u = '') => { const t = a + b; return `<div class="rp-bar"><p><b>${a}${u}</b><span>${name}</span><b>${b}${u}</b></p><div><i style="width:${t ? (a / t * 100).toFixed(1) : 50}%"></i></div></div>`; };
 function statCard(m, st, ref) {
@@ -108,7 +101,7 @@ export function reportHtml({ m, rep, goals, stats, tab, bg, logo, lineup, statsB
   const ink = (k) => readable(k[2] || (k[0] === '#ffffff' ? k[1] : k[0]), bg);
   const list = rep?.goals || goals, exact = rep?.goals ? rep.exact !== false : m.st !== 'ft', line = goalLine(m, list);
   const done = m.hs != null && m.as != null;
-  const side = (k, n, u) => `<div class="rp-side" style="background:${k[0]};color:${k[1]}">${logo(u)}<b>${esc(n)}</b></div>`;
+  const side = (k, n, u) => `<button type="button" class="rp-side" style="background:${k[0]};color:${k[1]}" data-act="fb-team" data-team="${esc(n)}">${logo(u)}<b>${esc(n)}</b></button>`;
   const round = m.round ? (/^\d+$/.test(m.round) ? `${m.round}. Spieltag` : m.round) : '';
   const wait = '<p class="rp-note">Lade …</p>';
   let body;
@@ -122,8 +115,8 @@ export function reportHtml({ m, rep, goals, stats, tab, bg, logo, lineup, statsB
       ${rep?.available ? `<p class="rp-src">Quellen: Fantasy Premier League, Big Balls${rep.ref || rep.xgSrc === 'football-data.co.uk' ? ', football-data.co.uk' : ''}</p>` : ''}`;
   }
   return `<div class="rp-in" style="--rh:${ink(h)};--ra:${ink(a)}">
-    <div class="rp-top"><button type="button" class="rp-back" data-act="rep-close" aria-label="Zurück zu den Spielen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="repTitle">Premier League${round ? `, ${esc(round)}` : ''}</h2></div>
+    ${topBar(`Premier League${round ? `, ${round}` : ''}`)}
     <div class="rp-box">${side(h, m.h, m.hl)}<div class="rp-score" role="img" aria-label="${done ? `${m.hs} zu ${m.as}` : 'Spielstand folgt'}"><b style="color:${h[1]}">${done ? m.hs : '–'}</b><b style="color:${a[1]}">${done ? m.as : '–'}</b></div>${side(a, m.a, m.al)}<p class="rp-story${m.st === 'ft' ? '' : ' live'}">${esc(storyLine(m, exact ? line : null))}</p></div>
-    <div class="fb-seg rp-tabs" role="tablist">${[['report', 'Bericht'], ['stats', 'Statistik'], ['lineup', 'Aufstellung']].map(([k, t]) => `<button type="button" role="tab" data-act="rep-tab" data-tab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}</div>
+    ${tabBar([['report', 'Bericht'], ['stats', 'Statistik'], ['lineup', 'Aufstellung']], tab)}
     <div class="rp-body" role="tabpanel">${body}</div></div>`;
 }

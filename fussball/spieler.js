@@ -1,0 +1,44 @@
+// Spielerprofil (Premier League): Saison, letzte Spiele, Vergleich auf der Position, alle Spiele, Karriere.
+// Daten: ?fbstats= (supabase/functions/fussball); andere Ligen behalten das bisherige Blatt in fussball.js
+import { esc, card, note, crest, spaced, count, comma, dateOf, injury, photoUrl, topBar, tabBar, teamKit } from './seiten.js';
+
+const POS = { 1: 'Torhüter', 2: 'Verteidigung', 3: 'Mittelfeld', 4: 'Sturm' };
+const MATES = { 1: 'Torhüter', 2: 'Verteidiger', 3: 'Mittelfeldspieler', 4: 'Stürmer' };
+const marks = (g) => `${'<i class="g">T</i>'.repeat(Math.min(g.g, 4))}${'<i class="a">V</i>'.repeat(Math.min(g.a, 4))}`;
+const tile = (v, t, s) => `<div><b>${v}</b><span>${t}</span><small>${s}</small></div>`;
+const nth = (r, v) => (v > 0 && r <= 20 ? `${r}. der Liga` : '');
+
+function seasonTab(d) {
+  const { p } = d, attack = p.pos >= 3, last = d.games.slice(-10);
+  const goals = tile(p.g, p.g === 1 ? 'Tor' : 'Tore', nth(d.rank.g, p.g) || `erwartet ${comma(p.xg, 1)}`), assists = tile(p.a, p.a === 1 ? 'Vorlage' : 'Vorlagen', nth(d.rank.a, p.a) || `erwartet ${comma(p.xa, 1)}`);
+  const min = tile(p.min, 'Minuten', `${p.sta}-mal Startelf`), clean = tile(p.cs, 'ohne Gegentor', `von ${count(d.games.filter((g) => g.min > 0).length, 'Einsatz', 'Einsätzen')}`);
+  const tiles = p.pos === 1 ? tile(p.sv, 'Paraden', p.min ? `${comma(p.sv / p.min * 90, 1)} pro 90 Min.` : '') + clean + min
+    : p.pos === 2 ? clean + tile(p.g + p.a, 'Tore und Vorlagen', `${p.g} und ${p.a}`) + min : (p.a > p.g ? assists + goals : goals + assists) + min;
+  const val = (g) => (attack ? g.xg + g.xa : Math.max(0, g.p)), max = Math.max(attack ? 0.5 : 20, ...last.map(val));
+  const bars = last.map((g) => `<div${g.min ? '' : ' class="off"'} title="${esc(`${dateOf(g.utc)} ${g.home ? 'gegen' : 'bei'} ${g.o}: ${g.min ? `${g.min} Min.` : 'kein Einsatz'}`)}"><span>${marks(g)}</span>${g.min ? `<u style="height:${Math.max(2, val(g) / max * 84).toFixed(0)}px"></u>` : '<b>–</b>'}<small>${esc(g.os)}</small></div>`).join('');
+  const label = last.map((g) => `${g.o}: ${g.min ? `${g.min} Minuten${g.g ? `, ${count(g.g, 'Tor', 'Tore')}` : ''}${g.a ? `, ${count(g.a, 'Vorlage', 'Vorlagen')}` : ''}` : 'kein Einsatz'}`).join('; ');
+  const key = last.some((g) => g.g || g.a) ? '<i class="g">T</i> Tor <i class="a">V</i> Vorlage. ' : '';
+  const course = last.length ? card(`Letzte ${last.length === 1 ? 'Partie' : `${last.length} Spiele`}`, `<div class="rp-bars" role="img" aria-label="${esc(label)}">${bars}</div>${note(`${key}${attack ? 'Die Balken zeigen, wie viele Tore und Vorlagen nach den Chancen zu erwarten waren.' : 'Die Balken zeigen die Punkte der Spielwertung.'}`)}`) : '';
+  const c = d.cmp || { rows: [] };
+  const compare = card('Im Vergleich', c.rows.length ? c.rows.map((x) => `<div class="rp-cmp"><p><span>${esc(x.k)}</span><b>${comma(x.v)}</b></p><div><i style="width:${(100 - (x.r - 1) / Math.max(1, c.n) * 100).toFixed(1)}%"></i></div><small>${x.r}. von ${c.n}</small></div>`).join('')
+    : note(`Zu wenig gespielt für einen Vergleich (nötig sind ${c.need || 180} Minuten).`), c.rows.length ? `${MATES[p.pos] || 'Spieler'}, pro 90 Min.` : '');
+  const cols = p.pos === 1 ? [['cs', 'Ohne Gegentor'], ['sv', 'Paraden']] : [['g', 'Tore'], ['a', 'Vorlagen']];
+  const rows = [{ s: d.season, ...p }, ...d.past];
+  const seasons = d.past.length ? card('Saisons', `<table class="rp-tab"><thead><tr><th><span class="sr-only">Saison</span></th>${cols.map(([, t]) => `<th>${t}</th>`).join('')}<th>Minuten</th></tr></thead><tbody>${rows.map((x) => `<tr><th>${esc(x.s)}</th>${cols.map(([k]) => `<td>${Number(x[k]) || 0}</td>`).join('')}<td>${Number(x.min) || 0}</td></tr>`).join('')}</tbody></table>`, 'Premier League') : '';
+  return `<div class="rp-tiles">${tiles}</div><div class="rp-cols"><div>${course}</div><div>${compare}${seasons}</div></div>`;
+}
+function gamesTab(d, fixture) {
+  const list = d.games.filter((g) => g.us != null).reverse();
+  const row = (g) => fixture(g, `<span class="dt">${dateOf(g.utc)}</span>${crest(g.oc)}<span class="rp-who"><b>${esc(g.o)}</b><small>${g.home ? 'zu Hause' : 'auswärts'}, ${g.min ? `${g.min}&nbsp;Min.` : 'kein Einsatz'}${d.p.pos === 1 && g.sv ? `, ${count(g.sv, 'Parade', 'Paraden')}` : ''}${g.r ? ', Rot' : g.y ? ', Gelb' : ''}</small></span><span class="rp-marks">${marks(g)}</span><em class="rp-res ${g.us > g.them ? 'w' : g.us < g.them ? 'l' : 'd'}">${g.us}:${g.them}</em>`, `rp-game${g.min ? '' : ' off'}`);
+  return card('Alle Spiele der Saison', list.length ? list.map(row).join('') : note('Noch keine Spiele in dieser Saison.'));
+}
+// d = Antwort (null = lädt), name/team = bekannt, bevor die Daten da sind, career = fertiger Reiter «Karriere», land = Name des Landes
+export function playerPage({ d, name, team, tab, fixture, career, land, age }) {
+  const p = d?.p, club = d?.team?.n || team || '', [bg, fg] = teamKit(club), full = p ? p.fn : spaced(name || 'Spieler'), cut = full.search(/ (?:van|von|de|der|den|dos|da|di|el|le|la|mac) /i) > 0 ? full.search(/ (?:van|von|de|der|den|dos|da|di|el|le|la|mac) /i) : full.lastIndexOf(' '); // «Virgil | van Dijk»
+  const i = p && injury(p), facts = [POS[p?.pos], age ? `${age} Jahre` : '', land].filter(Boolean).join(', ');
+  const head = `<div class="rp-pl" style="background:${bg};color:${fg}"><div>${club ? `<button type="button" class="rp-club" data-act="fb-team" data-team="${esc(club)}">${crest(d?.team?.code)}${esc(club)}</button>` : ''}
+      <h3${full.length > 22 ? ' class="long"' : ''}>${cut > 0 ? `${esc(full.slice(0, cut))}<br>${esc(full.slice(cut + 1))}` : esc(full)}</h3><p>${esc(facts)}</p>${i ? `<p class="rp-out">${i.level === 'no' ? `${esc(i.what)}, ${i.when === 'offen' ? 'Rückkehr offen' : esc(i.when)}` : `${esc(i.what)}, ${esc(i.when)} Chance auf Einsatz`}</p>` : ''}</div>
+    <span class="rp-big${p?.code ? ' photo' : ''}">${p?.code ? `<img class="ph" src="${photoUrl(p.code)}" alt="Foto von ${esc(full)}">` : ''}</span></div>`;
+  const body = !d ? card('Saison', note('Lade …')) : !d.available ? card('Keine Daten', note('Zu diesem Spieler gibt es gerade kein Profil.')) : tab === 'games' ? gamesTab(d, fixture) : tab === 'career' ? career : seasonTab(d);
+  return `<div class="rp-in">${topBar('Spielerprofil')}${head}${d && !d.available ? '' : tabBar([['main', 'Saison'], ['games', 'Spiele'], ['career', 'Karriere']], tab)}<div class="rp-body" role="tabpanel">${body}</div></div>`;
+}

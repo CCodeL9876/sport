@@ -6,6 +6,8 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC } from '../config.js';
 import { tvOf } from './tv.js';
 import * as konto from '../profil.js';
 import { hasReport, reportHtml } from './bericht.js';
+import { teamHtml } from './team.js';
+import { playerPage } from './spieler.js';
 
 const DATA_URL = `${SUPABASE_URL}/functions/v1/fussball`;
 const LIVE_POLL_MS = 60 * 1000;
@@ -107,7 +109,7 @@ const leagueCache = new Map(); // `${id}|${kind}` → Antwort von ?fbleague=
 // Desktop-Dashboard (drei Spalten, Grenze wie in fussball.css): links Ligen und Teams, rechts Tabelle, Torschützen, letzte Tore
 const DASH = matchMedia('(min-width:1100px)');
 let focusLg = '', tableLg = ''; // Filter der Spielliste; gewählte Tabelle (leer = erste Liga des Tages)
-let rep = null; // offener Spielbericht: { id, tab: 'report' | 'stats' | 'lineup' }
+let page = null; // offene Seite über der Liste: { t: 'rep' | 'team' | 'pl', id, tab, … }
 const repCache = new Map(); // id → Antwort von ?fbreport=
 let sheet = null; // { id, tab: 'table' | 'scorers' } // Spielstand-Zeichen der letzten Anzeige: geänderte Blätter klappen um
 
@@ -404,15 +406,41 @@ function mobileExtraHtml() {
 // Ligawahl für Tabellen: wischbare Leiste mit Kürzel und Namen (Handy-Blatt und rechte Spalte)
 const lgChips = (cur, act) => `<div class="fb-lgchips" role="tablist" aria-label="Liga wählen">${orderedLeagues().filter((l) => TABLE_LEAGUES.has(l.id)).map((l) => `<button type="button" role="tab" data-act="${act}" data-id="${esc(l.id)}" aria-selected="${l.id === cur}"><span class="fb-lg" style="--c:${esc(l.color)}">${esc(l.short)}</span>${esc(l.name)}</button>`).join('')}</div>`;
 const centerChip = (root) => { const box = root?.querySelector('.fb-lgchips'), b = box?.querySelector('[aria-selected="true"]'); if (box && b) box.scrollLeft = b.offsetLeft - box.clientWidth / 2 + b.clientWidth / 2; };
-// ---------- Spielbericht (bericht.js): eigene Ebene über der Liste, mit Eintrag im Verlauf (Zurück-Taste und Wischen schliessen ihn) ----------
-let repHtml = '';
-function renderReport() {
-  let el = $('#fbRep');
-  const m = rep && data?.matches.find((x) => x.id === rep.id);
-  if (!m) { if (el) { el.remove(); document.body.classList.remove('fb-rep-open'); document.querySelectorAll('.fb, .fb-tabs').forEach((x) => { x.inert = false; }); } repHtml = ''; return; }
-  const stats = detailCache.get(`${m.id}|stats`), tab = rep.tab;
+// ---------- Seiten über der Liste: Spielbericht, Team, Spieler. Jede hat einen Eintrag im Verlauf (Zurück-Taste und Wischen gehen eine Seite zurück) ----------
+let repHtml = '', pageKey = 0, afterBack = null;
+const pageTop = new Map(); // Eintrag im Verlauf → Scrollstand
+const plCache = new Map(); // «team:Liverpool» | «pl:494595» | «car:494595» → { d, at }
+const PAGE_TTL = 10 * 60 * 1000;
+const pageId = (p) => `${p.t}:${p.id}`;
+const pageUrl = (p) => (p.t === 'rep' ? `?m=${encodeURIComponent(p.id)}` : p.t === 'team' ? `?team=${encodeURIComponent(p.id)}` : p.n ? `?spieler=${encodeURIComponent(p.n)}&bei=${encodeURIComponent(p.teams)}` : `?spieler=${encodeURIComponent(p.id)}`);
+const repGame = () => (page?.t === 'rep' ? data?.matches.find((x) => x.id === page.id) : null);
+// Spiel einer Team- oder Spielerseite in der Übersicht suchen (nur dort gibt es den Bericht): gleiche Zeit, passendes Team
+const clubName = (n) => String(n || '').replace(/^AFC /, '').toLowerCase();
+const gameAt = (g) => data?.matches.find((m) => m.l === 'pl' && Math.abs(Date.parse(m.utc) - Date.parse(g.utc)) < 40 * 60 * 1000 && clubName(g.home ? m.a : m.h).startsWith(clubName(g.o)));
+function fixture(g, inner, cls, label = '') {
+  const m = gameAt(g), at = label ? ` aria-label="${esc(label)}"` : '';
+  return m && hasReport(m) ? `<button type="button" class="${cls}"${at} data-act="rep-open" data-id="${esc(m.id)}">${inner}</button>` : `<div class="${cls}"${label ? ` role="img"${at}` : ''}>${inner}</div>`;
+}
+function careerTab(p, d) {
+  const w = plCache.get(`car:${d.p.code}`)?.d, bb = page.pid ? playerCache.get(page.pid) : null;
+  if (!w) return '<section class="rp-card"><p class="rp-note">Lade Karriere …</p></section>';
+  const html = careerHtml({ career: w.career?.length ? w.career : bb?.career || [], transfers: bb?.transfers });
+  return `<section class="rp-card">${html || '<p class="rp-note">Zur Karriere gibt es keine Angaben.</p>'}</section>${html ? `<p class="rp-src">Quelle: Wikipedia${bb?.transfers?.length ? ', Big Balls' : ''}</p>` : ''}`;
+}
+function pageHtml() {
+  if (page.t === 'team') return teamHtml({ name: page.id, d: plCache.get(pageId(page))?.d, tab: page.tab, fixture });
+  if (page.t === 'pl') {
+    const d = plCache.get(pageId(page))?.d;
+    return playerPage({ d, name: page.n, team: page.team, tab: page.tab, fixture, career: page.tab === 'career' && d?.available ? careerTab(page, d) : '', land: d?.p ? natInfo(d.p.cc)?.name : '', age: d?.p?.birth ? ageOf(d.p.birth) : null });
+  }
+  const m = repGame(), tab = page.tab;
   const bg = currentTheme() === 'dark' ? '#264534' : '#eef5f0'; // --card in fussball.css
-  const html = reportHtml({ m, rep: repCache.get(m.id) || null, goals: goalsOf(m), stats, tab, bg, logo, lineup: tab === 'lineup' ? lineupHtml(m) : '', statsBody: tab === 'stats' ? statsHtml(m) : '' });
+  return reportHtml({ m, rep: repCache.get(m.id) || null, goals: goalsOf(m), stats: detailCache.get(`${m.id}|stats`), tab, bg, logo, lineup: tab === 'lineup' ? lineupHtml(m) : '', statsBody: tab === 'stats' ? statsHtml(m) : '' });
+}
+function renderPage() {
+  let el = $('#fbRep');
+  if (!page || (page.t === 'rep' && !repGame())) { if (el) { el.remove(); document.body.classList.remove('fb-rep-open'); document.querySelectorAll('.fb, .fb-tabs').forEach((x) => { x.inert = false; }); } repHtml = ''; return; }
+  const html = pageHtml();
   if (!el) {
     el = document.createElement('div'); el.id = 'fbRep'; el.className = 'rp'; el.tabIndex = -1;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'repTitle');
@@ -423,51 +451,104 @@ function renderReport() {
   if (html === repHtml) return;
   repHtml = html;
   const cur = el.contains(document.activeElement) ? document.activeElement.closest('[data-act]') : null, top = el.scrollTop;
-  const back = cur && `[data-act="${cur.dataset.act}"]${cur.dataset.tab ? `[data-tab="${cur.dataset.tab}"]` : ''}${cur.dataset.name ? `[data-name="${CSS.escape(cur.dataset.name)}"]` : ''}`;
+  const back = cur && `[data-act="${cur.dataset.act}"]${['tab', 'name', 'code', 'team', 'id'].map((k) => (cur.dataset[k] ? `[data-${k}="${CSS.escape(cur.dataset[k])}"]` : '')).join('')}`;
   el.innerHTML = html; el.scrollTop = top;
   if (back) el.querySelector(back)?.focus({ preventScroll: true });
+}
+async function getPage(query) {
+  try {
+    const res = await fetch(`${DATA_URL}?${query}`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(30000) });
+    const d = await res.json();
+    return res.ok && d?.v === 1 ? d : null; // ältere Funktion ohne diese Abfrage: antwortet mit der Übersicht
+  } catch { return null; } // Netz oder Zeitüberschreitung
 }
 async function loadReport(m) {
   if (repCache.get(m.id)?.final || loadReport.busy.has(m.id)) return;
   loadReport.busy.add(m.id);
-  let d = null;
-  try {
-    const res = await fetch(`${DATA_URL}?fbreport=${encodeURIComponent(m.id)}`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(30000) });
-    d = await res.json();
-    if (!res.ok || d?.v !== 1) d = null; // ältere Funktion ohne Spielbericht: antwortet mit der Übersicht
-  } catch { /* Netz oder Zeitüberschreitung */ }
+  const d = await getPage(`fbreport=${encodeURIComponent(m.id)}`);
   loadReport.busy.delete(m.id);
   // Fehler: einen früheren Stand behalten, sonst die Karten ohne Daten weglassen
   if (d) repCache.set(m.id, d); else if (!repCache.has(m.id)) repCache.set(m.id, { available: false });
-  renderReport();
+  renderPage();
 }
 loadReport.busy = new Set();
-function openReport(m, tab = 'report', push = true) {
-  rep = { id: m.id, tab };
-  if (push) history.pushState({ rep: m.id }, '', `?m=${encodeURIComponent(m.id)}`);
-  renderReport();
-  const el = $('#fbRep'); el.scrollTop = 0; el.focus({ preventScroll: true });
-  loadReport(m);
-  if (!m.goals) loadGoals(m);
-  loadDetail(m, 'stats', isLive(m));
-  if (tab === 'lineup') loadDetail(m, 'lineup');
+// Team, Spieler oder Karriere laden; liefert die Daten (null = nicht erreichbar)
+async function loadPl(key, query) {
+  const hit = plCache.get(key);
+  if (hit?.d?.available && Date.now() - hit.at < PAGE_TTL) return hit.d;
+  const d = await getPage(query);
+  if (d || !hit?.d?.available) plCache.set(key, { d: d || { available: false }, at: Date.now() });
+  return plCache.get(key).d;
 }
-function closeReport() {
-  if (history.state?.rep) { history.back(); return; } // popstate schliesst
-  history.replaceState(null, '', location.pathname); dropReport();
+async function loadPage() {
+  const p = page;
+  if (p.t === 'rep') {
+    const m = repGame(); if (!m) return;
+    loadReport(m);
+    if (!m.goals) loadGoals(m);
+    loadDetail(m, 'stats', isLive(m));
+    if (p.tab === 'lineup') loadDetail(m, 'lineup');
+    return;
+  }
+  if (p.t === 'team') { await loadPl(pageId(p), `fbteam=${encodeURIComponent(p.id)}`); if (page === p) renderPage(); return; }
+  const d = await loadPl(pageId(p), p.n ? `fbstats=1&n=${encodeURIComponent(p.n)}&teams=${encodeURIComponent(p.teams)}` : `fbstats=${encodeURIComponent(p.id)}`);
+  if (page !== p) return;
+  // Kein Profil aus FPL: das bisherige Blatt zeigen
+  if (!d.available && (p.pid || p.mid)) { plCache.delete(pageId(p)); afterBack = () => (p.pid ? openPlayer(p.pid) : openScorer(p.mid, p.n)); closePage(); return; }
+  renderPage();
+  if (p.tab === 'career' && d.available) {
+    await Promise.all([loadPl(`car:${d.p.code}`, `fbstats=${d.p.code}&career=1`), p.pid ? fetchPlayer(p.pid) : null]);
+    if (page === p) renderPage();
+  }
 }
-function dropReport() {
-  const id = rep?.id; rep = null; renderReport();
-  if (id) document.querySelector(`.fb-match[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+// p = { t: 'rep' | 'team' | 'pl', id, tab, … }; push = false: Adresse steht schon (Mitteilung, Link)
+function openPage(p, push = true) {
+  const el0 = $('#fbRep'); if (el0) pageTop.set(pageKey, el0.scrollTop);
+  if (sheet) { sheet = null; renderSheet(); }
+  page = p; pageKey = Date.now() + Math.random();
+  if (push) history.pushState({ page, k: pageKey }, '', pageUrl(p)); else history.replaceState({ page, k: pageKey, first: true }, '', pageUrl(p));
+  renderPage();
+  const el = $('#fbRep'); if (!el) return;
+  el.scrollTop = 0; el.focus({ preventScroll: true });
+  loadPage();
+}
+const openReport = (m, tab = 'report', push = true) => openPage({ t: 'rep', id: m.id, tab }, push);
+const openTeam = (name) => openPage({ t: 'team', id: name, tab: 'main' });
+function closePage() {
+  if (history.state?.page && !history.state.first) { history.back(); return; } // popstate zeigt die vorherige Seite
+  history.replaceState(null, '', location.pathname); showPage(null);
+}
+function showPage(p, k = 0) {
+  const old = page, el0 = $('#fbRep'); if (el0) pageTop.set(pageKey, el0.scrollTop);
+  page = p; pageKey = k; renderPage();
+  const el = $('#fbRep');
+  if (el) { el.scrollTop = pageTop.get(k) || 0; el.focus({ preventScroll: true }); loadPage(); }
+  else if (old?.t === 'rep') document.querySelector(`.fb-match[data-id="${CSS.escape(old.id)}"]`)?.focus({ preventScroll: true });
+  const next = afterBack; afterBack = null; next?.();
 }
 addEventListener('popstate', () => {
-  const m = history.state?.rep && data?.matches.find((x) => x.id === history.state.rep);
   if (sheet) { sheet = null; renderSheet(); }
-  if (m && hasReport(m)) openReport(m, 'report', false); else if (rep) dropReport();
+  showPage(history.state?.page || null, history.state?.k);
 });
+// Spieler aus einer Aufstellung der Premier League: Name und Team für die Suche bei FPL
+function plPlayer(pid) {
+  for (const m of data?.matches || []) {
+    if (m.l !== 'pl') continue;
+    const d = detailCache.get(`${m.id}|lineup`);
+    for (const [t, team] of [[d?.home, m.h], [d?.away, m.a]]) {
+      const i = (t?.benchIds || []).indexOf(pid), n = (t?.start || []).find((x) => x.id === pid)?.n || (i >= 0 ? t.bench[i] : '');
+      if (n) return { n, team };
+    }
+  }
+  return null;
+}
+function openLineupPlayer(pid) {
+  const p = plPlayer(pid);
+  if (p) openPage({ t: 'pl', id: `${p.n}|${p.team}`, tab: 'main', n: p.n, teams: p.team, team: p.team, pid }); else openPlayer(pid);
+}
 
 function render() {
-  renderReport();
+  renderPage();
   const days = $('#fbDays'), list = $('#fbList');
   if (!data) { days.innerHTML = ''; list.innerHTML = `<p class="fb-empty">${esc(error || 'Lade Spiele …')}</p>`; return; }
   // Verschobene Spiele ohne neues Datum stehen bei Sportradar mit dem alten Termin: nach 2 Tagen ausblenden
@@ -553,7 +634,7 @@ function sideRightHtml(lg) {
     const lt = liveTable(lg.id, t);
     const rows = (lt || t.rows).filter((r) => r.rank <= 12 || isFavName(r.team) || r.live);
     table = `${lt ? liveHead(lt) : ''}<table class="fb-tab"><thead><tr><th>#</th><th class="tm">Team</th><th><abbr title="Spiele">Sp</abbr></th><th><abbr title="Tordifferenz">+/-</abbr></th><th><abbr title="Punkte">Pkt</abbr></th></tr></thead>
-      <tbody>${rows.map((r) => `<tr class="${zone(r.rank) ? `z-${zone(r.rank)}` : ''}${isFavName(r.team) ? ' fav' : ''}${r.live ? ` is-live${r.old > r.rank ? ' gained' : ''}` : ''}"><td class="pos">${lt ? livePos(r) : esc(r.rank)}</td><td class="tm"><span class="fb-tmw">${logo(r.logo).replace(' loading="lazy"', '')}<span class="nm">${esc(r.team)}</span>${lt ? liveChip(r) : ''}</span></td>
+      <tbody>${rows.map((r) => `<tr class="${zone(r.rank) ? `z-${zone(r.rank)}` : ''}${isFavName(r.team) ? ' fav' : ''}${r.live ? ` is-live${r.old > r.rank ? ' gained' : ''}` : ''}"><td class="pos">${lt ? livePos(r) : esc(r.rank)}</td><td class="tm"><span class="fb-tmw">${logo(r.logo).replace(' loading="lazy"', '')}${teamCell(lg.id, r.team)}${lt ? liveChip(r) : ''}</span></td>
         <td>${esc(r.p)}</td><td>${r.gf - r.ga > 0 ? '+' : ''}${esc(r.gf - r.ga)}</td><td class="pts">${esc(r.pts)}</td></tr>`).join('')}</tbody></table>`;
   }
   const scorers = s?.available && s.rows?.length ? `<section class="fb-card"><h3 class="fb-card-h"><b>Torschützen</b><small>${esc(lg.name)}</small></h3>
@@ -633,6 +714,8 @@ function liveTable(id, d) {
 }
 const livePos = (r) => { const d = r.old - r.rank; return `${esc(r.rank)}${r.live && d ? `<span class="fb-mv ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>` : ''}`; };
 const liveChip = (r) => (r.live ? `<span class="fb-lsc ${r.live.res}">${esc(r.live.s)}${r.live.t ? ` ${esc(r.live.t)}` : ''}</span>` : '');
+// Premier League: Team antippen öffnet die Teamseite
+const teamCell = (id, n) => (id === 'pl' ? `<button type="button" class="nm" data-act="fb-team" data-team="${esc(n)}">${esc(n)}</button>` : `<span class="nm">${esc(n)}</span>`);
 const liveHead = (lt) => (lt.live ? '<p class="fb-livehead"><b>Live-Tabelle</b>Laufende Spiele eingerechnet · farbig = spielt gerade, grün = Plätze gewonnen</p>'
   : '<p class="fb-livehead done"><b>Aktuell</b>Neueste Resultate schon eingerechnet</p>');
 
@@ -649,7 +732,7 @@ function sheetBody(id, tab) {
   const zone = (rank) => (d.zones || []).find(([a, b]) => rank >= a && rank <= b)?.[2] || '';
   const lt = liveTable(id, d);
   return `${lt ? liveHead(lt) : ''}<table class="fb-tab"><thead><tr><th>#</th><th class="tm">Team</th><th><abbr title="Spiele">Sp</abbr></th><th><abbr title="Tore">Tore</abbr></th><th><abbr title="Tordifferenz">+/-</abbr></th><th><abbr title="Punkte">Pkt</abbr></th></tr></thead>
-    <tbody>${(lt || d.rows).map((r) => `<tr class="${zone(r.rank) ? `z-${zone(r.rank)}` : ''}${isFavName(r.team) ? ' fav' : ''}${r.live ? ` is-live${r.old > r.rank ? ' gained' : ''}` : ''}"><td class="pos">${lt ? livePos(r) : esc(r.rank)}</td><td class="tm"><span class="fb-tmw">${logo(r.logo).replace(' loading="lazy"', '')}<span class="nm">${esc(r.team)}</span>${lt ? liveChip(r) : ''}</span></td>
+    <tbody>${(lt || d.rows).map((r) => `<tr class="${zone(r.rank) ? `z-${zone(r.rank)}` : ''}${isFavName(r.team) ? ' fav' : ''}${r.live ? ` is-live${r.old > r.rank ? ' gained' : ''}` : ''}"><td class="pos">${lt ? livePos(r) : esc(r.rank)}</td><td class="tm"><span class="fb-tmw">${logo(r.logo).replace(' loading="lazy"', '')}${teamCell(id, r.team)}${lt ? liveChip(r) : ''}</span></td>
       <td>${esc(r.p)}</td><td>${esc(r.gf)}:${esc(r.ga)}</td><td>${r.gf - r.ga > 0 ? '+' : ''}${esc(r.gf - r.ga)}</td><td class="pts">${esc(r.pts)}</td></tr>`).join('')}</tbody></table>
     <p class="fb-zones">${(d.zones || []).map((z) => `<span class="z-${z[2]}">${ZONE_NAME[z[2]] || ''}</span>`).join('')}</p><p class="fb-x-src">Quelle: ${esc(d.source || 'Big Balls')}</p>`;
 }
@@ -853,6 +936,17 @@ function ageOf(birth) {
   return a;
 }
 const dash = (v) => (v == null ? '–' : esc(v));
+// Transfers und Karriere (Blatt und Spielerseite)
+function careerHtml(d0) {
+  const d = { ...d0, career: d0.career || [] };
+  const fee = (t) => (t.fee ? `${t.fee >= 1e6 ? `${Math.round(t.fee / 1e5) / 10} Mio.` : `${Math.round(t.fee / 1e3)}'`} €` : /loan|leih/i.test(t.type) ? 'Leihe' : /free|ablösefrei/i.test(t.type) ? 'ablösefrei' : '');
+  const transfers = (d.transfers || []).map((t) => `<div class="fb-ps-st"><span class="nm">${esc(t.from)} → ${esc(t.to)}${fee(t) ? ` <small>${esc(fee(t))}</small>` : ''}</span><span class="yrs">${esc(String(t.date).slice(0, 4))}</span></div>`).join('');
+  const clubs = d.career.filter((c) => c.kind !== 'youth'), youth = d.career.filter((c) => c.kind === 'youth');
+  const yrs = (c) => (c.to == null ? `seit ${c.from}` : c.to > c.from ? `${c.from}–${c.to}` : String(c.from));
+  const career = clubs.map((c, i) => `<div class="fb-ps-st${c.to == null && c.kind === 'club' && i === 0 ? ' now' : ''}"><span class="nm">${esc(c.team)}${c.loan ? ' <small>Leihe</small>' : ''}${c.kind === 'nat' ? ' <small>Nationalteam</small>' : ''}</span>
+    ${c.gp != null ? `<span class="cg">${c.gp} Sp.${c.g != null ? ` · ${c.g} T.` : ''}</span>` : ''}<span class="yrs">${yrs(c)}</span></div>`).join('');
+  return `${transfers ? `<div class="fb-ps-sec"><h4>Transfers</h4><div class="fb-ps-career">${transfers}</div></div>` : ''}${career ? `<div class="fb-ps-sec"><h4>Karriere</h4><div class="fb-ps-career">${career}</div>${youth.length ? `<p class="fb-ps-youth">Jugend: ${esc(youth.map((c) => c.team).join(', '))}</p>` : ''}</div>` : ''}`;
+}
 function playerHtml(d) {
   if (!d) return '<p class="fb-x-note">Lade Profil …</p>';
   if (!d.available) return `<p class="fb-x-note">${esc(d.message || 'Profil gerade nicht verfügbar.')}</p>`;
@@ -864,8 +958,6 @@ function playerHtml(d) {
   // Saisonwerte: nur die jüngste Saison, pro Wettbewerb eine Zeile
   const year = d.seasons.map((x) => x.year).sort().at(-1);
   const seas = d.seasons.filter((x) => (x.cur || x.year === year) && x.st.gp);
-  const fee = (t) => (t.fee ? `${t.fee >= 1e6 ? `${Math.round(t.fee / 1e5) / 10} Mio.` : `${Math.round(t.fee / 1e3)}'`} €` : /loan|leih/i.test(t.type) ? 'Leihe' : /free|ablösefrei/i.test(t.type) ? 'ablösefrei' : '');
-  const transfers = (d.transfers || []).map((t) => `<div class="fb-ps-st"><span class="nm">${esc(t.from)} → ${esc(t.to)}${fee(t) ? ` <small>${esc(fee(t))}</small>` : ''}</span><span class="yrs">${esc(String(t.date).slice(0, 4))}</span></div>`).join('');
   const tiles = (st, full) => `<div class="fb-ps-tiles"><div><b>${dash(st.gp)}</b><small>Spiele</small></div><div class="hi"><b>${dash(st.g)}</b><small>Tore</small></div><div class="hi"><b>${dash(st.a)}</b><small>Vorlagen</small></div><div><b>${dash(st.min)}</b><small>Minuten</small></div></div>`
     + (full && (st.sh != null || st.y != null) ? `<div class="fb-ps-tiles"><div><b>${dash(st.sh)}</b><small>Schüsse</small></div><div><b>${dash(st.on)}</b><small>aufs Tor</small></div><div><b>${dash(st.y)}</b><small>Gelb</small></div><div><b>${dash(st.r)}</b><small>Rot</small></div></div>` : '');
   const games = d.games.map((g) => {
@@ -875,17 +967,12 @@ function playerHtml(d) {
     const me = [g.g ? `<b>${g.g}</b> ${g.g === 1 ? 'Tor' : 'Tore'}` : '', g.ast ? `<b>${g.ast}</b> Vorl.` : ''].filter(Boolean).join(' · ') || (g.min != null ? `${g.min}'` : g.in ? 'eingewechselt' : '');
     return `<div class="fb-ps-g"><span class="dt">${t.getDate()}.${t.getMonth() + 1}.</span><span class="vs">${esc(opp)}${g.comp ? `<small>${esc(g.comp)}</small>` : ''}</span><span class="res ${res}">${dash(g.hs)}:${dash(g.as)}</span><span class="me">${me}</span></div>`;
   }).join('');
-  const clubs = d.career.filter((c) => c.kind !== 'youth'), youth = d.career.filter((c) => c.kind === 'youth');
-  const yrs = (c) => (c.to == null ? `seit ${c.from}` : c.to > c.from ? `${c.from}–${c.to}` : String(c.from));
-  const career = clubs.map((c, i) => `<div class="fb-ps-st${c.to == null && c.kind === 'club' && i === 0 ? ' now' : ''}"><span class="nm">${esc(c.team)}${c.loan ? ' <small>Leihe</small>' : ''}${c.kind === 'nat' ? ' <small>Nationalteam</small>' : ''}</span>
-    ${c.gp != null ? `<span class="cg">${c.gp} Sp.${c.g != null ? ` · ${c.g} T.` : ''}</span>` : ''}<span class="yrs">${yrs(c)}</span></div>`).join('');
   return `<div class="fb-ps-head"><span class="fb-ps-av">${d.img ? `<img src="${esc(d.img)}" alt="">` : esc(ini)}${d.no !== '' && d.no != null ? `<span class="no">${esc(d.no)}</span>` : ''}</span>
       <div><h3 id="fbSheetTitle">${esc(d.name)}</h3><p>${esc([d.club, d.pos].filter(Boolean).join(' · '))}</p></div></div>
     ${facts.length ? `<div class="fb-ps-sec"><div class="fb-ps-facts">${facts.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div></div>` : ''}
     ${seas.map((x, i) => `<div class="fb-ps-sec"><h4>Saison ${esc(x.year || x.season)} · ${esc(x.comp)}</h4>${tiles(x.st, i === 0)}</div>`).join('')}
     ${games ? `<div class="fb-ps-sec"><h4>Letzte Spiele</h4><div class="fb-ps-games">${games}</div></div>` : ''}
-    ${transfers ? `<div class="fb-ps-sec"><h4>Transfers</h4><div class="fb-ps-career">${transfers}</div></div>` : ''}
-    ${career ? `<div class="fb-ps-sec"><h4>Karriere</h4><div class="fb-ps-career">${career}</div>${youth.length ? `<p class="fb-ps-youth">Jugend: ${esc(youth.map((c) => c.team).join(', '))}</p>` : ''}</div>` : ''}
+    ${careerHtml(d)}
     <p class="fb-x-src">Quellen: ${String(d.id).startsWith("bb:") ? "Big Balls" : "Sportradar"}${d.career.length || d.img ? ` · Karriere${d.img ? ' und Foto' : ''}: Wikipedia/Wikimedia` : ''}</p>`;
 }
 // Torschütze ohne ID (Big Balls): in der Aufstellung des Spiels (Sportradar) über den Namen suchen
@@ -908,18 +995,23 @@ async function openScorer(mid, name) {
     || cand.filter((p) => normName(p.n).split(' ').pop() === last).find((p, _, arr) => arr.length === 1 || normName(p.n)[0] === first);
   if (hit) openPlayer(hit.id); else toast('Zu diesem Torschützen gibt es kein Profil.');
 }
-async function openPlayer(pid) {
-  sheet = { id: 'player', pid }; renderSheet();
-  document.querySelector('.fb-sheet-x')?.focus();
-  if (playerCache.has(pid)) return;
+async function fetchPlayer(pid) {
+  if (playerCache.has(pid)) return playerCache.get(pid);
   let d = null;
   try {
     const res = await fetch(`${DATA_URL}?fbplayer=${encodeURIComponent(pid)}`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(45000) });
     d = await res.json();
     if (!res.ok || !d || typeof d !== 'object') d = null;
   } catch { /* Netz oder Zeitüberschreitung */ }
-  // Nur gültige Profile merken; sonst Meldung zeigen und beim nächsten Antippen erneut versuchen
   if (d?.available) playerCache.set(pid, d);
+  return d;
+}
+async function openPlayer(pid) {
+  sheet = { id: 'player', pid }; renderSheet();
+  document.querySelector('.fb-sheet-x')?.focus();
+  if (playerCache.has(pid)) return;
+  // Nur gültige Profile merken; sonst Meldung zeigen und beim nächsten Antippen erneut versuchen
+  const d = await fetchPlayer(pid);
   if (sheet?.id === 'player' && sheet.pid === pid) {
     if (!d?.available) playerCache.set(pid, { available: false, message: d?.message || 'Profil gerade nicht erreichbar – bitte nochmals antippen.' });
     try { renderSheet(); } catch { /* Darstellung fehlgeschlagen */ }
@@ -990,7 +1082,7 @@ async function load() {
   window.dispatchEvent(new Event('app-ready'));
   if (sheet?.tab === 'table' && leagueCache.get(`${sheet.id}|table`)?.available) { try { renderSheet(); } catch { /* Darstellung fehlgeschlagen */ } }
   // Offener Spielbericht: bis zum Schluss nachführen
-  const rm = rep && data?.matches.find((x) => x.id === rep.id);
+  const rm = repGame();
   if (rm && document.visibilityState !== 'hidden') { loadReport(rm); if (!rm.goals) loadGoals(rm); if (!detailCache.get(`${rm.id}|stats`)?.final) loadDetail(rm, 'stats', true); }
   // Aufgeklappte Spiele: Torschützen nachführen, bis die Quelle das Spiel als beendet meldet
   for (const id of open) {
@@ -1061,7 +1153,7 @@ function toggleTheme() {
   document.documentElement.dataset.theme = next;
   store.set('el-theme', next);
   themeUi();
-  renderReport();
+  renderPage();
 }
 let menuOpen = false;
 const profileName = store.get('el-profile-name', '');
@@ -1095,7 +1187,7 @@ function logout() {
   try { key = localStorage.getItem('el-gate-key') || ''; localStorage.removeItem('el-gate-ok'); localStorage.removeItem('el-gate-key'); konto.signOut(); if (!key) sessionStorage.setItem('el-gate-relogin', '1'); } catch { /* privates Fenster */ }
   location.href = `../${key ? `?key=${encodeURIComponent(key)}` : ''}`;
 }
-document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (sheet) closeSheet(); else if (rep) closeReport(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (sheet) closeSheet(); else if (page) closePage(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuOpen) { menuOpen = false; renderMenu(); $('#profileBtn')?.focus(); } });
 
 document.addEventListener('click', (e) => {
@@ -1132,8 +1224,12 @@ document.addEventListener('click', (e) => {
     box.querySelectorAll('.fb-bpane').forEach((p) => { p.hidden = p.dataset.side !== b.dataset.side; });
     return;
   }
-  if (act === 'fb-player') { openPlayer(e.target.closest('[data-pid]').dataset.pid); return; }
-  if (act === 'fb-goal') { const b = e.target.closest('[data-mid]'); openScorer(b.dataset.mid, b.dataset.name); return; }
+  if (act === 'fb-player') { openLineupPlayer(e.target.closest('[data-pid]').dataset.pid); return; }
+  if (act === 'fb-goal') { 
+    const b = e.target.closest('[data-mid]'), m = data?.matches.find((x) => x.id === b.dataset.mid), n = b.dataset.name.replace(/\s*\(.*\)$/, '');
+    if (m?.l === 'pl') openPage({ t: 'pl', id: `${n}|${m.id}`, tab: 'main', n, teams: `${m.h}|${m.a}`, mid: m.id }); else openScorer(b.dataset.mid, b.dataset.name);
+    return;
+  }
   if (act === 'fb-push-test') {
     menuOpen = false; renderMenu();
     // Zuerst prüfen, ob dieses Gerät überhaupt angemeldet ist – sonst sagen, woran es liegt
@@ -1161,12 +1257,17 @@ document.addEventListener('click', (e) => {
   if (act === 'fb-table') { openSheet(e.target.closest('[data-id]').dataset.id, 'table'); return; }
   if (act === 'fb-sheet-close') { closeSheet(); return; }
   if (act === 'fb-sheet-tab') { openSheet(sheet.id, e.target.closest('[data-tab]').dataset.tab); return; }
-  if (act === 'rep-close') { closeReport(); return; }
+  if (act === 'rep-close') { closePage(); return; }
+  if (act === 'rep-open') { const m = data?.matches.find((x) => x.id === e.target.closest('[data-id]').dataset.id); if (m) openReport(m); return; }
+  if (act === 'fb-team') { openTeam(e.target.closest('[data-team]').dataset.team); return; }
+  if (act === 'pl-open') { openPage({ t: 'pl', id: e.target.closest('[data-code]').dataset.code, tab: 'main' }); return; }
   if (act === 'rep-tab') {
-    const k = e.target.closest('[data-tab]').dataset.tab, m = data?.matches.find((x) => x.id === rep?.id);
-    if (!m) return;
-    rep.tab = k; renderReport();
-    if (k !== 'report') loadDetail(m, k);
+    if (!page) return;
+    page = { ...page, tab: e.target.closest('[data-tab]').dataset.tab };
+    history.replaceState({ ...history.state, page }, '');
+    renderPage();
+    const m = repGame();
+    if (m) { if (page.tab !== 'report') loadDetail(m, page.tab); } else loadPage();
     return;
   }
   if (act === 'fb-tab') {
@@ -1211,7 +1312,7 @@ function setupPullToRefresh() {
   };
   const reset = () => { ind.style.transform = ''; ind.style.opacity = ''; ind.classList.remove('is-ready'); };
   window.addEventListener('touchstart', (e) => {
-    if (busy || e.touches.length !== 1 || window.scrollY > 0 || sheet || rep) return;
+    if (busy || e.touches.length !== 1 || window.scrollY > 0 || sheet || page) return;
     startY = e.touches[0].clientY; startX = e.touches[0].clientX; dy = 0;
   }, { passive: true });
   window.addEventListener('touchmove', (e) => {
@@ -1241,6 +1342,11 @@ themeUi();
 renderMenu();
 load().then(() => {
   if (new URLSearchParams(location.search).get('fav') === '1') { history.replaceState(null, '', location.pathname); openFav(); }
+  const q = new URLSearchParams(location.search), st = history.state;
+  // Neu geladen: dieselbe Seite wieder zeigen; sonst nach der Adresse
+  if (st?.page) { showPage(st.page, st.k); if ($('#fbRep')) return; }
+  if (q.get('team')) { openPage({ t: 'team', id: q.get('team').slice(0, 60), tab: 'main' }, false); return; }
+  if (q.get('spieler')) { const n = q.get('spieler').slice(0, 60), bei = (q.get('bei') || '').slice(0, 120); openPage({ t: 'pl', tab: 'main', ...(bei ? { id: `${n}|${bei}`, n, teams: bei } : { id: n }) }, false); return; }
   const m = openFromPush && data?.matches.find((x) => x.id === openFromPush);
   if (!m) return;
   mineOnly = false; sel = zDate(new Date(m.utc)); open.add(m.id);

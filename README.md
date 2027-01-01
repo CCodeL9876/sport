@@ -163,6 +163,10 @@ mit Spielverlauf, Chancen (xG), besten Spielern, Statistik und Aufstellung. Date
 xG während des Spiels), Big Balls (Torminuten nach Spielende) und football-data.co.uk (xG, Schiedsrichter und Teamwerte nach Spielende). Spielerfotos kommen von
 `resources.premierleague.com`. Nach Spielende wird der Bericht dauerhaft gespeichert. Weitere Ligen: `REPORT` in `bericht.js` und `REPORT_LEAGUES` in der Funktion ergänzen.
 
+**Teamseite und Spielerprofil (Premier League):** Ein Tipp auf ein Team (Bericht, Tabelle) öffnet `fussball/?team=<Name>` (`team.js`, Daten `?fbteam=`), ein Tipp auf einen Spieler
+`fussball/?spieler=<Foto-Nummer>` (`spieler.js`, Daten `?fbstats=`). Werte aus Fantasy Premier League, Tore gegen xG aus football-data.co.uk, Karriere aus Wikipedia.
+Spieler aus Aufstellungen und Torlisten sucht die Funktion über Name und Team; ohne Treffer erscheint das bisherige Blatt (wie in allen anderen Ligen). Gemeinsame Bausteine: `seiten.js`.
+
 Versionsabgleich: Jede Funktion antwortet auf `?version=1` mit `{ fn, version }` (Konstante `FN_VERSION` im Code, bei jeder Änderung erhöhen). So lässt sich prüfen, ob die bei Supabase laufende Version dem Repository entspricht.
 
 Tests der reinen Funktionen (ohne Netz): `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs`

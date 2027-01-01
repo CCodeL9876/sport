@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary } from './fussball/index.ts';
+import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -11,6 +11,20 @@ const eq = (name, got, want) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
   if (ok) passed++; else { failed++; out(`FEHLER ${name}\n  erhalten: ${JSON.stringify(got)}\n  erwartet: ${JSON.stringify(want)}`); }
 };
+
+// --- Fussball: Teamseite und Spielerprofil ---
+{
+  const T = [['Arsenal', 3], ['Manchester City', 43], ['Manchester United', 1], ['Tottenham Hotspur', 6], ['Nottingham Forest', 17], ['Hull City', 88], ['Brighton', 36], ['Bournemouth', 91], ['Liverpool', 14]].map(([n, code], id) => ({ id, code, n }));
+  const c = (q) => fplTeamOf(T, q)?.code ?? null;
+  eq('fplTeamOf', ['Manchester United', 'Man United', 'Man City', 'Tottenham', "Nott'm Forest", 'Hull', 'Brighton & Hove Albion', 'AFC Bournemouth', '14', 'Real Madrid', ''].map(c), [1, 1, 43, 6, 17, 88, 36, 91, 14, null, null]);
+  const P = [['Wirtz', 'Florian Wirtz', 8], ['Nyoni', 'Trey Nyoni', 8], ['João Pedro', 'João Pedro Junqueira de Jesus', 8], ['Ødegaard', 'Martin Ødegaard', 0], ['B.Fernandes', 'Bruno Borges Fernandes', 2], ['M.Fernandes', 'Mateus Fernandes', 2], ['Mac Allister', 'Alexis Mac Allister', 8]].map(([n, fn, t]) => ({ n, fn, t }));
+  const f = (n, t) => fplPlayerOf(P, n, t)?.n ?? null;
+  eq('fplPlayerOf', [f('F. Wirtz', [8]), f('Treymaurice Nyoni', [8, 0]), f('J. Pedro', [8]), f('G. Jesus', [8]), f('M. Odegaard', [0]), f('B. Fernandes (Pen.)', [2]), f('Fernandes', [2]), f('A. Mac Allister', [8]), f('F. Wirtz', [0])],
+    ['Wirtz', 'Nyoni', 'João Pedro', null, 'Ødegaard', 'B.Fernandes', null, 'Mac Allister', null]);
+  const q = (min, xa) => ({ pos: 3, min, xa, a: 0, xg: 0, rec: 0, tk: 0 }), list = [q(900, 1), q(900, 3), q(1800, 4), q(90, 5)];
+  eq('fplCompare Rang pro 90 Min.', [fplCompare(list, list[2], 18).n, fplCompare(list, list[2], 18).rows[0]], [3, { k: 'Erwartete Vorlagen', v: 0.2, r: 2 }]);
+  eq('fplCompare zu wenig Minuten', fplCompare(list, list[3], 18), { need: 700, n: 0, rows: [] });
+}
 
 // --- Fussball: Spielbericht ---
 {
