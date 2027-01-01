@@ -17,7 +17,7 @@ export function luckText(name, x) {
 }
 function overview(d, fixture) {
   const done = d.games.filter((g) => g.fin), next = d.games.filter((g) => g.us == null && g.utc).slice(0, 5), by = (x) => d.squad.find((p) => p.code === x?.code);
-  const form = done.slice(-5).map((g) => fixture(g, `<b>${g.us}:${g.them}</b><small>${esc(g.os)}</small>`, `rp-f ${resOf(g)}`, `${{ w: 'Sieg', l: 'Niederlage', d: 'Unentschieden' }[resOf(g)]} ${g.us}:${g.them} ${g.home ? 'gegen' : 'bei'} ${g.o}`)).join('');
+  const form = done.slice(-5).map((g) => fixture(g, `<b>${esc(g.us)}:${esc(g.them)}</b><small>${esc(g.os)}</small>`, `rp-f ${resOf(g)}`, `${{ w: 'Sieg', l: 'Niederlage', d: 'Unentschieden' }[resOf(g)]} ${esc(g.us)}:${esc(g.them)} ${g.home ? 'gegen' : 'bei'} ${esc(g.o)}`)).join('');
   const opp = next.map((g) => { const [t, c] = HARD(g.d); return `<li><button type="button" class="rp-row" data-act="fb-team" data-team="${esc(g.o)}">${crest(g.oc)}<span class="rp-who"><b>${esc(g.o)}</b><small>${g.home ? 'zu Hause' : 'auswärts'}, ${dateOf(g.utc)}</small></span><em class="rp-chip ${c}">${t}</em></button></li>`; }).join('');
   const LV = { ok: 0, md: 1, no: 2 };
   const out = d.squad.map((p) => ({ p, i: injury(p) })).filter((x) => x.i).sort((a, b) => LV[a.i.level] - LV[b.i.level] || (Number(b.p.ch) || 0) - (Number(a.p.ch) || 0) || (a.i.when === 'offen') - (b.i.when === 'offen') || b.p.min - a.p.min);
@@ -31,7 +31,7 @@ function overview(d, fixture) {
     <div>${card('Ausfälle und Fragezeichen', hurt ? `<ul class="rp-list">${hurt}</ul>` : note('Zurzeit sind alle fit.'), hurt ? 'Chance auf Einsatz oder Rückkehr' : '')}${best ? card('Beste Spieler', `<ul class="rp-best">${best}</ul>`) : ''}</div></div>`;
 }
 function gamesTab(d, fixture) {
-  const row = (g) => fixture(g, `<span class="dt">${dateOf(g.utc)}</span>${crest(g.oc)}<span class="rp-who"><b>${esc(g.o)}</b><small>${g.home ? 'zu Hause' : 'auswärts'}</small></span>${g.us != null ? `<em class="rp-res ${g.fin ? resOf(g) : ''}">${g.us}:${g.them}</em>` : `<em class="rp-chip ${HARD(g.d)[1]}">${HARD(g.d)[0]}</em>`}`, 'rp-game');
+  const row = (g) => fixture(g, `<span class="dt">${dateOf(g.utc)}</span>${crest(g.oc)}<span class="rp-who"><b>${esc(g.o)}</b><small>${g.home ? 'zu Hause' : 'auswärts'}</small></span>${g.us != null ? `<em class="rp-res ${g.fin ? resOf(g) : ''}">${esc(g.us)}:${esc(g.them)}</em>` : `<em class="rp-chip ${HARD(g.d)[1]}">${HARD(g.d)[0]}</em>`}`, 'rp-game');
   const next = d.games.filter((g) => g.us == null), done = d.games.filter((g) => g.us != null).reverse();
   return `<div class="rp-cols"><div>${done.length ? card('Gespielt', done.map(row).join(''), 'neustes zuerst') : ''}</div><div>${next.length ? card('Kommende Spiele', next.map(row).join('')) : ''}</div></div>`;
 }
@@ -47,7 +47,7 @@ function squadTab(d) {
 // fixture(Spiel, Inhalt, Klasse, Beschriftung) baut eine Zeile, die den Spielbericht öffnet, wenn das Spiel in der Übersicht ist
 export function teamHtml({ name, d, tab, fixture }) {
   const [bg, fg] = teamKit(d?.n || name);
-  const head = `<div class="rp-head" style="background:${bg};color:${fg}">${crest(d?.code)}<div><h3>${esc(d?.n || name)}</h3><p>${d?.rank ? `${d.rank}. Platz, ${count(d.pts, 'Punkt', 'Punkte')}` : 'Premier League'}</p></div></div>`;
+  const head = `<div class="rp-head" style="background:${bg};color:${fg}">${crest(d?.code)}<div><h3>${esc(d?.n || name)}</h3><p>${d?.rank ? `${esc(d.rank)}. Platz, ${count(d.pts, 'Punkt', 'Punkte')}` : 'Premier League'}</p></div></div>`;
   const body = !d ? card('Übersicht', note('Lade …')) : !d.available ? card('Keine Daten', note('Die Teamseite ist gerade nicht verfügbar. Bitte später nochmals versuchen.'))
     : tab === 'games' ? gamesTab(d, fixture) : tab === 'squad' ? squadTab(d) : overview(d, fixture);
   return `<div class="rp-in">${topBar('Premier League')}${head}${d && !d.available ? '' : tabBar([['main', 'Übersicht'], ['games', 'Spiele'], ['squad', 'Kader']], tab)}<div class="rp-body" role="tabpanel">${body}</div></div>`;

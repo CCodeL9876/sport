@@ -124,7 +124,7 @@ function dayLabel(key) {
 function status(m) {
   if (m.st === 'ft') return '<span class="fb-st ft">Ende</span>';
   if (m.st === 'ht') return '<span class="fb-st live">HZ</span>';
-  if (m.st === 'live') return `<span class="fb-st live">${m.min ? `${m.min}'` : '<i class="live-dot" aria-hidden="true"></i>Live'}</span>`;
+  if (m.st === 'live') return `<span class="fb-st live">${m.min ? `${esc(m.min)}'` : '<i class="live-dot" aria-hidden="true"></i>Live'}</span>`;
   if (m.st === 'off') return `<span class="fb-st off">${esc(/postpon/i.test(m.note) ? 'Verschoben' : /cancel/i.test(m.note) ? 'Abgesagt' : 'Unterbr.')}</span>`;
   // Anpfiff vorbei, aber noch ohne Live-Stand (Quelle hinkt nach): nicht wie ein kommendes Spiel aussehen lassen
   const since = Date.now() - Date.parse(m.utc);
@@ -297,7 +297,7 @@ function row(m) {
   return `<button type="button" class="fb-match${live ? ' is-live' : ''}${isFav(m) ? ' fav' : ''}" data-id="${esc(m.id)}" ${hasReport(m) ? 'aria-haspopup="dialog"' : `aria-expanded="${ex}"`}>${status(m)}
     <span class="fb-teams"><span class="fb-t${hw ? ' win' : aw ? ' lose' : ''}${isFavName(m.h) ? ' fav' : ''}">${logo(m.hl)}<span>${esc(m.h)}</span></span>
       <span class="fb-t${aw ? ' win' : hw ? ' lose' : ''}${isFavName(m.a) ? ' fav' : ''}">${logo(m.al)}<span>${esc(m.a)}</span></span>${tvHtml(m)}</span>
-    <span class="fb-sc">${done ? `<span class="${aw ? 'lose' : ''}">${m.hs}</span><span class="${hw ? 'lose' : ''}">${m.as}</span>` : ''}</span>
+    <span class="fb-sc">${done ? `<span class="${aw ? 'lose' : ''}">${esc(m.hs)}</span><span class="${hw ? 'lose' : ''}">${esc(m.as)}</span>` : ''}</span>
     <span class="fb-chev" aria-hidden="true">›</span></button>${ex ? (hasExtra(m) ? extraHtml(m) : `<div class="fb-detail">${goalsHtml(m)}</div>`) : ''}`;
 }
 
@@ -706,7 +706,7 @@ function liveTable(id, d) {
     n++;
     for (const [T, f, a] of [[H, m.hs, m.as], [A, m.as, m.hs]]) {
       T.p += 1; T.gf += f; T.ga += a; T.pts += f > a ? 3 : f === a ? 1 : 0;
-      if (isLive(m)) T.live = { s: `${f}:${a}`, res: f > a ? 'w' : f < a ? 'l' : 'd', t: m.st === 'ht' ? 'HZ' : m.min ? `${m.min}'` : '' };
+      if (isLive(m)) T.live = { s: `${f}:${a}`, res: f > a ? 'w' : f < a ? 'l' : 'd', t: m.st === 'ht' ? 'HZ' : m.min ? `${esc(m.min)}'` : '' };
     }
   }
   if (!n) return null;
@@ -716,7 +716,7 @@ function liveTable(id, d) {
   return rows;
 }
 const livePos = (r) => { const d = r.old - r.rank; return `${esc(r.rank)}${r.live && d ? `<span class="fb-mv ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>` : ''}`; };
-const liveChip = (r) => (r.live ? `<span class="fb-lsc ${r.live.res}">${esc(r.live.s)}${r.live.t ? ` ${esc(r.live.t)}` : ''}</span>` : '');
+const liveChip = (r) => (r.live ? `<span class="fb-lsc ${esc(r.live.res)}">${esc(r.live.s)}${r.live.t ? ` ${esc(r.live.t)}` : ''}</span>` : '');
 // Premier League: Team antippen öffnet die Teamseite
 const teamCell = (id, n) => (id === 'pl' ? `<button type="button" class="nm" data-act="fb-team" data-team="${esc(n)}">${esc(n)}</button>` : `<span class="nm">${esc(n)}</span>`);
 const liveHead = (lt) => (lt.live ? '<p class="fb-livehead"><b>Live-Tabelle</b>Laufende Spiele eingerechnet · farbig = spielt gerade, grün = Plätze gewonnen</p>'
@@ -947,7 +947,7 @@ function careerHtml(d0) {
   const clubs = d.career.filter((c) => c.kind !== 'youth'), youth = d.career.filter((c) => c.kind === 'youth');
   const yrs = (c) => (c.to == null ? `seit ${c.from}` : c.to > c.from ? `${c.from}–${c.to}` : String(c.from));
   const career = clubs.map((c, i) => `<div class="fb-ps-st${c.to == null && c.kind === 'club' && i === 0 ? ' now' : ''}"><span class="nm">${esc(c.team)}${c.loan ? ' <small>Leihe</small>' : ''}${c.kind === 'nat' ? ' <small>Nationalteam</small>' : ''}</span>
-    ${c.gp != null ? `<span class="cg">${c.gp} Sp.${c.g != null ? ` · ${c.g} T.` : ''}</span>` : ''}<span class="yrs">${yrs(c)}</span></div>`).join('');
+    ${c.gp != null ? `<span class="cg">${esc(c.gp)} Sp.${c.g != null ? ` · ${esc(c.g)} T.` : ''}</span>` : ''}<span class="yrs">${yrs(c)}</span></div>`).join('');
   return `${transfers ? `<div class="fb-ps-sec"><h4>Transfers</h4><div class="fb-ps-career">${transfers}</div></div>` : ''}${career ? `<div class="fb-ps-sec"><h4>Karriere</h4><div class="fb-ps-career">${career}</div>${youth.length ? `<p class="fb-ps-youth">Jugend: ${esc(youth.map((c) => c.team).join(', '))}</p>` : ''}</div>` : ''}`;
 }
 function playerHtml(d) {
@@ -967,7 +967,7 @@ function playerHtml(d) {
     const t = new Date(g.utc), opp = g.home === false ? `bei ${g.h}` : g.home ? `gegen ${g.a}` : `${g.h} – ${g.a}`;
     const my = g.home === false ? g.as : g.hs, ot = g.home === false ? g.hs : g.as;
     const res = g.home == null || my == null ? 'd' : my > ot ? 'w' : my < ot ? 'l' : 'd';
-    const me = [g.g ? `<b>${g.g}</b> ${g.g === 1 ? 'Tor' : 'Tore'}` : '', g.ast ? `<b>${g.ast}</b> Vorl.` : ''].filter(Boolean).join(' · ') || (g.min != null ? `${g.min}'` : g.in ? 'eingewechselt' : '');
+    const me = [g.g ? `<b>${esc(g.g)}</b> ${g.g === 1 ? 'Tor' : 'Tore'}` : '', g.ast ? `<b>${esc(g.ast)}</b> Vorl.` : ''].filter(Boolean).join(' · ') || (g.min != null ? `${esc(g.min)}'` : g.in ? 'eingewechselt' : '');
     return `<div class="fb-ps-g"><span class="dt">${t.getDate()}.${t.getMonth() + 1}.</span><span class="vs">${esc(opp)}${g.comp ? `<small>${esc(g.comp)}</small>` : ''}</span><span class="res ${res}">${dash(g.hs)}:${dash(g.as)}</span><span class="me">${me}</span></div>`;
   }).join('');
   return `<div class="fb-ps-head"><span class="fb-ps-av">${d.img ? `<img src="${esc(d.img)}" alt="">` : esc(ini)}${d.no !== '' && d.no != null ? `<span class="no">${esc(d.no)}</span>` : ''}</span>

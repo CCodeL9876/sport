@@ -20,7 +20,7 @@ function seasonTab(d) {
   const key = last.some((g) => g.g || g.a) ? '<i class="g">T</i> Tor <i class="a">V</i> Vorlage. ' : '';
   const course = last.length ? card(`Letzte ${last.length === 1 ? 'Partie' : `${last.length} Spiele`}`, `<div class="rp-bars" role="img" aria-label="${esc(label)}">${bars}</div>${note(`${key}${attack ? 'Die Balken zeigen, wie viele Tore und Vorlagen nach den Chancen zu erwarten waren.' : 'Die Balken zeigen die Punkte der Spielwertung.'}`)}`) : '';
   const c = d.cmp || { rows: [] };
-  const compare = card('Im Vergleich', c.rows.length ? c.rows.map((x) => `<div class="rp-cmp"><p><span>${esc(x.k)}</span><b>${comma(x.v)}</b></p><div><i style="width:${(100 - (x.r - 1) / Math.max(1, c.n) * 100).toFixed(1)}%"></i></div><small>${x.r}. von ${c.n}</small></div>`).join('')
+  const compare = card('Im Vergleich', c.rows.length ? c.rows.map((x) => `<div class="rp-cmp"><p><span>${esc(x.k)}</span><b>${comma(x.v)}</b></p><div><i style="width:${(100 - (x.r - 1) / Math.max(1, c.n) * 100).toFixed(1)}%"></i></div><small>${esc(x.r)}. von ${esc(c.n)}</small></div>`).join('')
     : note(`Zu wenig gespielt für einen Vergleich (nötig sind ${c.need || 180} Minuten).`), c.rows.length ? `${MATES[p.pos] || 'Spieler'}, pro 90 Min.` : '');
   const cols = p.pos === 1 ? [['cs', 'Ohne Gegentor'], ['sv', 'Paraden']] : [['g', 'Tore'], ['a', 'Vorlagen']];
   const rows = [{ s: d.season, ...p }, ...d.past];
@@ -29,7 +29,7 @@ function seasonTab(d) {
 }
 function gamesTab(d, fixture) {
   const list = d.games.filter((g) => g.us != null).reverse();
-  const row = (g) => fixture(g, `<span class="dt">${dateOf(g.utc)}</span>${crest(g.oc)}<span class="rp-who"><b>${esc(g.o)}</b><small>${g.home ? 'zu Hause' : 'auswärts'}, ${g.min ? `${g.min}&nbsp;Min.` : 'kein Einsatz'}${d.p.pos === 1 && g.sv ? `, ${count(g.sv, 'Parade', 'Paraden')}` : ''}${g.r ? ', Rot' : g.y ? ', Gelb' : ''}</small></span><span class="rp-marks">${marks(g)}</span><em class="rp-res ${g.us > g.them ? 'w' : g.us < g.them ? 'l' : 'd'}">${g.us}:${g.them}</em>`, `rp-game${g.min ? '' : ' off'}`);
+  const row = (g) => fixture(g, `<span class="dt">${dateOf(g.utc)}</span>${crest(g.oc)}<span class="rp-who"><b>${esc(g.o)}</b><small>${g.home ? 'zu Hause' : 'auswärts'}, ${g.min ? `${esc(g.min)}&nbsp;Min.` : 'kein Einsatz'}${d.p.pos === 1 && g.sv ? `, ${count(g.sv, 'Parade', 'Paraden')}` : ''}${g.r ? ', Rot' : g.y ? ', Gelb' : ''}</small></span><span class="rp-marks">${marks(g)}</span><em class="rp-res ${g.us > g.them ? 'w' : g.us < g.them ? 'l' : 'd'}">${esc(g.us)}:${esc(g.them)}</em>`, `rp-game${g.min ? '' : ' off'}`);
   return card('Alle Spiele der Saison', list.length ? list.map(row).join('') : note('Noch keine Spiele in dieser Saison.'));
 }
 // d = Antwort (null = lädt), name/team = bekannt, bevor die Daten da sind, career = fertiger Reiter «Karriere», land = Name des Landes

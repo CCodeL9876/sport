@@ -80,7 +80,7 @@ export function teamPage(h, t, { pl, top, heroes }) {
   const squad = pl?.squad || [], by = (x) => squad.find((p) => p.code === x?.code);
   if (pl) stars = [['g', 'Tore'], ['a', 'Vorlagen'], ['form', 'Form']].map(([k, txt]) => { const x = pl.top?.[k], p = by(x); return p && { img: photoUrl(p.code), n: spaced(p.n), v: String(x.v).replace('.', ','), txt, href: `fussball/?spieler=${Number(p.code)}` }; }).filter(Boolean);
   else if (top) stars = top.map((p) => ({ img: p.img, n: p.name, v: comma(p.pts, 1), txt: 'Punkte pro Spiel', href: t.href }));
-  const starHtml = stars.length ? `<h3>Beste Spieler</h3><div class="mp-tri">${stars.map((s) => `<a class="mp-star" href="${h.esc(s.href)}">${s.img ? `<img class="mp-ph" src="${h.esc(s.img)}" alt="" loading="lazy">` : ''}<b class="num">${h.esc(s.v)}</b><span>${h.esc(s.n)}</span><small>${s.txt}</small></a>`).join('')}</div>` : '';
+  const starHtml = stars.length ? `<h3>Beste Spieler</h3><div class="mp-tri">${stars.map((s) => `<a class="mp-star" href="${h.esc(s.href)}">${s.img ? `<img class="mp-ph" src="${h.esc(s.img)}" alt="" loading="lazy">` : ''}<b class="num">${h.esc(s.v)}</b><span>${h.esc(s.n)}</span><small>${h.esc(s.txt)}</small></a>`).join('')}</div>` : '';
   const hurt = squad.map((p) => ({ p, i: injury(p) })).filter((x) => x.i).sort((a, b) => b.p.min - a.p.min);
   const names = (l, chance) => l.map(({ p, i }) => `${h.esc(spaced(p.n))}${chance ? `&nbsp;${h.esc(i.when).replace(' ', '&nbsp;')}` : ''}`).join(', ');
   const out = hurt.filter((x) => x.i.level === 'no'), maybe = hurt.filter((x) => x.i.level !== 'no');
@@ -88,6 +88,6 @@ export function teamPage(h, t, { pl, top, heroes }) {
   const more = next.filter((g) => g !== nx && !heroes.has(h.gkey(g))).slice(0, 3);
   const moreHtml = more.length ? `<h3>Danach</h3><div class="mp-tri">${more.map((g) => `<a class="mp-star" href="${h.esc(g.href)}">${oppLogo(g, 'lg')}<span>${h.esc(opp(g))}</span><small>${h.esc(short(h.dayKey(g.at)))}<br>${home(g) ? 'zu Hause' : 'auswärts'}</small>${level(g)}</a>`).join('')}</div>` : '';
   const x = pl?.xg, df = x ? Math.round(x.gf - x.xf) : 0, max = x ? Math.max(x.gf, x.xf, 1) : 1;
-  const luck = x?.n ? `<h3>${df < 0 ? `${-df} ${df === -1 ? 'Tor' : 'Tore'} weniger als erwartet` : df > 0 ? `${df} ${df === 1 ? 'Tor' : 'Tore'} mehr als erwartet` : 'So viele Tore wie erwartet'}</h3><p class="mp-luck">${x.gf} geschossen, nach den Chancen wären es ${comma(x.xf, 1)}.</p><div class="mp-bar" aria-hidden="true"><i style="width:${(x.gf / max * 100).toFixed(1)}%"></i><u style="left:${(x.xf / max * 100).toFixed(1)}%"></u></div>` : '';
+  const luck = x?.n ? `<h3>${df < 0 ? `${-df} ${df === -1 ? 'Tor' : 'Tore'} weniger als erwartet` : df > 0 ? `${df} ${df === 1 ? 'Tor' : 'Tore'} mehr als erwartet` : 'So viele Tore wie erwartet'}</h3><p class="mp-luck">${h.esc(x.gf)} geschossen, nach den Chancen wären es ${comma(x.xf, 1)}.</p><div class="mp-bar" aria-hidden="true"><i style="width:${(x.gf / max * 100).toFixed(1)}%"></i><u style="left:${(x.xf / max * 100).toFixed(1)}%"></u></div>` : '';
   return `<section class="mp-team" style="${t.kit}" aria-label="${h.esc(t.name)}">${head}<div class="mp-tb"><div>${nextHtml}${lastHtml}${moreHtml}</div><div>${starHtml}${hurtHtml}${luck}</div></div>${t.href ? `<a class="mp-more" href="${h.esc(t.href)}">${h.esc(t.hrefText)}</a>` : ''}</section>`;
 }

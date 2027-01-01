@@ -69,7 +69,7 @@ function chartHtml(m, line, red) {
   return `<div class="rp-chart" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
       <clipPath id="rpUp"><rect width="100" height="${Y(0)}"/></clipPath><clipPath id="rpDn"><rect y="${Y(0)}" width="100" height="${H}"/></clipPath>
       <path class="hf" d="M50 ${cards.length * 18}V${H}"/><path d="${d}" fill="var(--rh)" clip-path="url(#rpUp)"/><path d="${d}" fill="var(--ra)" clip-path="url(#rpDn)"/><path class="z" d="M0 ${Y(0)}H100"/></svg>${cards.map(card).join('')}</div>
-    <p class="rp-axis"><span>Anpfiff</span><span>${m.ht ? `Halbzeit ${esc(m.ht)}` : 'Halbzeit'}</span><span>${over ? `Ende ${m.hs}:${m.as}` : '90\''}</span></p>`;
+    <p class="rp-axis"><span>Anpfiff</span><span>${m.ht ? `Halbzeit ${esc(m.ht)}` : 'Halbzeit'}</span><span>${over ? `Ende ${esc(m.hs)}:${esc(m.as)}` : '90\''}</span></p>`;
 }
 function courseHtml(m, line, goals, rep, exact) {
   const red = rep?.red || [], sum = (m.hs ?? 0) + (m.as ?? 0);
@@ -77,13 +77,13 @@ function courseHtml(m, line, goals, rep, exact) {
   const chart = line?.list.length && line.known && exact ? chartHtml(m, line, red) : '';
   const reds = chart ? red.filter((r) => r.m == null) : red;
   const list = line?.list || goals || [], timed = exact && line?.known; // ohne Minuten stimmt auch die Reihenfolge nicht: keinen Zwischenstand zeigen
-  const goal = (g) => `<li class="${g.s === 1 ? 'h' : 'a'}">${exact ? `<span>${g.m ? `${esc(g.m)}'` : ''}</span>` : ''}<button type="button" data-act="fb-goal" data-mid="${esc(m.id)}" data-name="${esc(g.n)}">${esc(spaced(g.n).replace(/ \(Pen\.\)/, ', Penalty').replace(/ \(Eigentor\)/, ', Eigentor'))}</button>${timed ? `<b>${g.h}:${g.a}</b>` : ''}</li>`;
+  const goal = (g) => `<li class="${g.s === 1 ? 'h' : 'a'}">${exact ? `<span>${g.m ? `${esc(g.m)}'` : ''}</span>` : ''}<button type="button" data-act="fb-goal" data-mid="${esc(m.id)}" data-name="${esc(g.n)}">${esc(spaced(g.n).replace(/ \(Pen\.\)/, ', Penalty').replace(/ \(Eigentor\)/, ', Eigentor'))}</button>${timed ? `<b>${esc(g.h)}:${esc(g.a)}</b>` : ''}</li>`;
   return card('Spielverlauf', `${chart}${list.length ? `<ol class="rp-goals${exact ? '' : ' plain'}">${list.map(goal).join('')}</ol>` : `<p class="rp-note">${sum ? 'Noch keine Angaben zu den Torschützen.' : m.st === 'ft' ? 'Keine Tore in diesem Spiel.' : 'Noch keine Tore.'}</p>`}
-    ${reds.length ? `<p class="rp-note">${reds.map((r) => `Rot: ${esc(r.n)}${r.m != null ? `, ${r.m}. Minute` : ''}`).join('<br>')}</p>` : ''}`);
+    ${reds.length ? `<p class="rp-note">${reds.map((r) => `Rot: ${esc(r.n)}${r.m != null ? `, ${esc(r.m)}. Minute` : ''}`).join('<br>')}</p>` : ''}`);
 }
 function bestHtml(m, rep, logo) {
   const facts = (p) => [p.g ? count(p.g, 'Tor', 'Tore') : '', p.a ? count(p.a, 'Vorlage', 'Vorlagen') : '', !p.g && p.pos === 1 && p.sv ? count(p.sv, 'Parade', 'Paraden') : '',
-    !p.g && !p.a && p.pos <= 2 && (p.s === 1 ? m.as : m.hs) === 0 ? 'ohne Gegentor' : '', p.pos !== 1 && p.g + p.a < 2 && p.rec >= 5 ? `${p.rec} Ballgewinne` : '', `${p.min} Min.`].filter(Boolean).slice(0, 3).join(', ');
+    !p.g && !p.a && p.pos <= 2 && (p.s === 1 ? m.as : m.hs) === 0 ? 'ohne Gegentor' : '', p.pos !== 1 && p.g + p.a < 2 && p.rec >= 5 ? `${esc(p.rec)} Ballgewinne` : '', `${esc(p.min)} Min.`].filter(Boolean).slice(0, 3).join(', ');
   return card('Beste Spieler', `<ul class="rp-best">${rep.best.map((p) => { const name = spaced(p.n);
     return `<li><button type="button" class="rp-row" data-act="pl-open" data-code="${Number(p.code)}">${face(p.code, p.n)}<span class="rp-who"><b>${esc(name)}</b><small>${logo(p.s === 1 ? m.hl : m.al)}${esc(facts(p))}</small></span><em>${Number(p.p)}</em></button></li>`; }).join('')}</ul>`, 'Punkte der Spielwertung');
 }

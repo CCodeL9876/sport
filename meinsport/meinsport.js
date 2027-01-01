@@ -182,23 +182,23 @@ function feedItems(list) {
       for (const x of g.goals || []) {
         if (x.s === 1) h++; else a++;
         const min = parseInt(x.m, 10) || 0;
-        out.push({ at: g.at + (min + (min > 45 ? 15 : 0)) * 60e3, sport: 'f', tag: `${x.m}'`, html: `<b>Tor für ${esc(x.s === 1 ? g.h : g.a)}</b>${x.n ? ` · ${esc(x.n)}` : ''} · ${esc(g.h)} ${h}:${a} ${esc(g.a)}` });
+        out.push({ at: g.at + (min + (min > 45 ? 15 : 0)) * 60e3, sport: 'f', tag: `${esc(x.m)}'`, html: `<b>Tor für ${esc(x.s === 1 ? g.h : g.a)}</b>${x.n ? ` · ${esc(x.n)}` : ''} · ${esc(g.h)} ${h}:${a} ${esc(g.a)}` });
       }
       // Ohne Torschützen von der Quelle: die selbst erkannten Tore (nur die, die über die gelieferten hinausgehen)
       const own = (seenGoals[g.id] || []).filter((x) => x.score[0] + x.score[1] > (g.goals || []).length);
-      for (const x of own) out.push({ at: x.at, sport: 'f', tag: x.m !== '' ? `${x.m}'` : 'Tor', html: `<b>Tor für ${esc(x.s === 1 ? g.h : g.a)}</b> · ${esc(g.h)} ${x.score[0]}:${x.score[1]} ${esc(g.a)}` });
+      for (const x of own) out.push({ at: x.at, sport: 'f', tag: x.m !== '' ? `${esc(x.m)}'` : 'Tor', html: `<b>Tor für ${esc(x.s === 1 ? g.h : g.a)}</b> · ${esc(g.h)} ${esc(x.score[0])}:${esc(x.score[1])} ${esc(g.a)}` });
     } else if (g.sport === 'b') {
       const f = flows.get(g.id);
       for (const r of f?.runs || []) {
         const own = r.s > 0 ? r.ra : r.rb, opp = r.s > 0 ? r.rb : r.ra;
-        out.push({ at: g.at + r.t1 * 3000, sport: 'b', tag: quarterTag(r.t1), html: `<b>${own}:${opp}-Lauf von ${esc(r.s > 0 ? g.h : g.a)}</b> · ${r.to[0]}:${r.to[1]}` });
+        out.push({ at: g.at + r.t1 * 3000, sport: 'b', tag: quarterTag(r.t1), html: `<b>${own}:${opp}-Lauf von ${esc(r.s > 0 ? g.h : g.a)}</b> · ${esc(r.to[0])}:${esc(r.to[1])}` });
       }
       for (const [q, name] of [[600, '1. Viertel'], [1200, 'Halbzeit'], [1800, '3. Viertel']]) {
         const last = f?.ev?.filter((e) => e[0] <= q).at(-1);
         if (last && f.ev.at(-1)[0] > q) out.push({ at: g.at + q * 3000, sport: 'b', tag: quarterTag(q - 1), html: `${name === 'Halbzeit' ? 'Halbzeit' : `Ende ${name}`} · ${esc(g.h)} ${last[1]}:${last[2]} ${esc(g.a)}` });
       }
     }
-    if (g.st === 'ft') out.push({ at: endsAt(g), sport: g.sport, tag: 'Ende', html: `<b>Endstand</b> · ${esc(g.h)} ${g.hs}:${g.as} ${esc(g.a)}` });
+    if (g.st === 'ft') out.push({ at: endsAt(g), sport: g.sport, tag: 'Ende', html: `<b>Endstand</b> · ${esc(g.h)} ${esc(g.hs)}:${esc(g.as)} ${esc(g.a)}` });
   }
   return out.sort((x, y) => y.at - x.at).slice(0, FEED_ALL);
 }
@@ -343,7 +343,7 @@ function livePoster(g, rk) {
   let det = '';
   if (g.sport === 'b') {
     const qs = quarters(g);
-    if (qs) det = `<span class="msx-qs">${qs.list.map((x) => `<span class="${x.cur ? 'cur' : ''}">${x.q <= 4 ? `Q${x.q}` : `V${x.q - 4}`}<b class="num">${x.s ? `${x.s[0]}:${x.s[1]}` : '–'}</b></span>`).join('')}</span>`;
+    if (qs) det = `<span class="msx-qs">${qs.list.map((x) => `<span class="${x.cur ? 'cur' : ''}">${x.q <= 4 ? `Q${esc(x.q)}` : `V${x.q - 4}`}<b class="num">${x.s ? `${esc(x.s[0])}:${esc(x.s[1])}` : '–'}</b></span>`).join('')}</span>`;
   } else if (!bk) {
     const sc = (s) => (g.goals || []).filter((x) => x.s === s).map((x) => `<b>${esc(String(x.n || '').replace(/\s*\(Pen\.\)$/, ' (P)'))}</b>${x.m !== '' && x.m != null ? ` ${esc(x.m)}'` : ''}`).join(', ') || '–';
     const st = liveStats.get(g.id)?.d, hm = st?.available ? st.home : null, aw = st?.available ? st.away : null;
@@ -355,7 +355,7 @@ function livePoster(g, rk) {
       ${hm?.poss != null && aw?.poss != null ? `<span class="msx-poss"><span class="num">${esc(hm.poss)}%</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, Number(hm.poss)))}%"></i></span><span class="num">${esc(aw.poss)}%</span></span><span class="msx-poss-l">Ballbesitz</span>` : ''}
       ${chips.length ? `<span class="msx-chips">${chips.map((c) => `<span>${c}</span>`).join('')}</span>` : ''}`;
   }
-  return `<a class="msx-poster ${g.sport}" href="${esc(g.href)}" style="--tc:${tintOf(g)}" aria-label="${esc(`${g.h} ${g.hs ?? 0}, ${g.a} ${g.as ?? 0}, ${stateTxt}`)}">
+  return `<a class="msx-poster ${esc(g.sport)}" href="${esc(g.href)}" style="--tc:${tintOf(g)}" aria-label="${esc(`${g.h} ${g.hs ?? 0}, ${g.a} ${g.as ?? 0}, ${stateTxt}`)}">
     <span class="msx-k"><span><i class="ms-dot"></i>Live</span><span>${esc(g.lg)}${g.sport === 'b' ? ` · Spieltag ${esc(g.round)}` : ''} ★</span></span>
     <span class="live-hero msx-board">${row1}${row2}<span class="flap-bar"><span class="flap-q"><i class="live-dot" aria-hidden="true"></i>${esc(stateTxt)}</span>${right}</span></span>
     ${det ? `<span class="msx-det">${det}</span>` : ''}</a>`;
@@ -483,13 +483,13 @@ function render() {
   if (tRows.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Deine Tabellen</span></span><div class="msx-tbl">${tRows.sort((a, b) => a.rank - b.rank).map((r) => `<div style="${r.kit}"><span class="num">${esc(r.rank)}.</span><b>${esc(r.name)}<small> · ${esc(r.lg)}</small></b>${r.mv ? `<i class="${r.mv > 0 ? 'up' : 'down'}">${r.mv > 0 ? '▲' : '▼'}</i>` : ''}<span class="num">${esc(r.rec)}</span></div>`).join('')}</div></div>`);
   // Live-Feed (Tore, Läufe, Endstände)
   const feed = feedItems(list);
-  if (feed.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Live-Feed</span></span><ul class="ms-feed">${(show.feed ? feed : feed.slice(0, FEED_MAX)).map((f) => `<li class="${f.sport}"><span class="num">${esc(f.tag)}</span><p>${f.html}</p></li>`).join('')}</ul>
+  if (feed.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Live-Feed</span></span><ul class="ms-feed">${(show.feed ? feed : feed.slice(0, FEED_MAX)).map((f) => `<li class="${esc(f.sport)}"><span class="num">${esc(f.tag)}</span><p>${f.html}</p></li>`).join('')}</ul>
     ${feed.length > FEED_MAX ? `<button type="button" class="ms-more" data-act="more-feed">${show.feed ? 'Weniger zeigen' : `Alle ${feed.length} Ereignisse`}</button>` : ''}</div>`);
   // Heute sonst: die übrigen Spiele des Tages
   const others = list.filter((g) => !heroIds.has(gkey(g)) && dayKey(g.at) === today && !(g.fav && g.st === 'pre')).sort((x, y) => (x.st === 'live' ? -1 : 0) - (y.st === 'live' ? -1 : 0) || (x.st === 'ft') - (y.st === 'ft') || x.at - y.at);
   if (others.length) {
     const row = (g) => { const sc = g.hs != null && g.st !== 'pre' && !hidden(g);
-      return `<a class="msx-row ${g.sport}" style="${kitsOf(g).both}" href="${esc(g.href)}"><span class="num${g.st === 'live' ? ' on' : ''}">${g.st === 'live' ? 'live' : g.st === 'ft' ? 'Ende' : hhmm(g.at)}</span><b>${esc(g.h)} – ${esc(g.a)}</b><span class="num">${sc ? `${esc(g.hs)}:${esc(g.as)}` : ''}</span></a>`; };
+      return `<a class="msx-row ${esc(g.sport)}" style="${kitsOf(g).both}" href="${esc(g.href)}"><span class="num${g.st === 'live' ? ' on' : ''}">${g.st === 'live' ? 'live' : g.st === 'ft' ? 'Ende' : hhmm(g.at)}</span><b>${esc(g.h)} – ${esc(g.a)}</b><span class="num">${sc ? `${esc(g.hs)}:${esc(g.as)}` : ''}</span></a>`; };
     wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Heute sonst</span></span><div class="msx-rows">${(show.today ? others : others.slice(0, TODAY_MAX)).map(row).join('')}</div>
       ${others.length > TODAY_MAX ? `<button type="button" class="ms-more" data-act="more-today">${show.today ? 'Weniger zeigen' : `Alle ${others.length} Spiele`}</button>` : ''}</div>`);
   }
@@ -689,7 +689,7 @@ function renderPick() {
   const mine = new Set(all.filter((t) => t.s === 'f' && isFavTeam(t)).map((t) => t.lg));
   const own = all.filter(isFavTeam), list = q ? all.filter((t) => plain(t.n).includes(q) || plain(t.lg).includes(q))
     : [...all.filter((t) => !isFavTeam(t) && t.s === 'f' && mine.has(t.lg)), ...all.filter((t) => !isFavTeam(t) && t.s === 'b'), ...all.filter((t) => !isFavTeam(t) && t.s === 'c'), ...all.filter((t) => !isFavTeam(t) && t.s === 'f' && !mine.has(t.lg))];
-  const rowsOf = (l) => l.map((t) => `<button type="button" class="ms-pr" data-act="pick" data-s="${t.s}" data-k="${esc(t.k)}" aria-pressed="${isFavTeam(t)}">${crest(t.logo, '', t.ab)}<span>${esc(t.n)}<small>${esc(t.lg)}</small></span><i aria-hidden="true">★</i></button>`).join(''), rows = rowsOf(list.slice(0, PICK_MAX));
+  const rowsOf = (l) => l.map((t) => `<button type="button" class="ms-pr" data-act="pick" data-s="${esc(t.s)}" data-k="${esc(t.k)}" aria-pressed="${isFavTeam(t)}">${crest(t.logo, '', t.ab)}<span>${esc(t.n)}<small>${esc(t.lg)}</small></span><i aria-hidden="true">★</i></button>`).join(''), rows = rowsOf(list.slice(0, PICK_MAX));
   $('#msOwn').innerHTML = !q && own.length ? `<h3>Deine Teams, zum Entfernen antippen</h3><div class="ms-results">${rowsOf(own)}</div>` : '';
   $('#msPickH').textContent = q ? 'Treffer' : 'Vorschläge';
   $('#msRes').innerHTML = rows || '<p class="ms-note">Kein Team gefunden.</p>';

@@ -66,6 +66,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 function el(tag, cls, html) { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; }
 // Die Funktion schreibt Namen mit grossem Anfangsbuchstaben («Clark Iii»): Namenszusätze II, III und IV hier wieder ganz gross
 const esc = (s) => String(s ?? '').replace(/ (Iii|Ii|Iv)(?!\p{L})/gu, (x) => x.toUpperCase()).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => (/^https:\/\//i.test(u || '') ? u : '#'); // Links aus fremden Quellen: nur https
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON = {
   ball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M6 6c3 3 3 9 0 12M18 6c-3 3-3 9 0 12"/>',
@@ -581,7 +582,7 @@ function preview(m, g) {
     if (pm < 3) reasons.push(['±', 'Prognose: fast ausgeglichen', `${name(m, fav)} ${pm < 0.5 ? 'minimal' : `+${de1(pm)}`} vorne`]);
     else if (pm < 6) reasons.push(['±', `Prognose: ${name(m, fav)} +${de1(pm)}`, 'leichter Favorit, offen']);
     const lead = Math.min(ga, gb) >= 5;
-    if (lead && a.rank <= 6 && b.rank <= 6) { score += 20; reasons.push([String(Math.min(a.rank, b.rank)), `Tabellen-${a.rank}. gegen ${b.rank}.`, 'zwei Teams aus den Top 6']); }
+    if (lead && a.rank <= 6 && b.rank <= 6) { score += 20; reasons.push([String(Math.min(a.rank, b.rank)), `Tabellen-${esc(a.rank)}. gegen ${esc(b.rank)}.`, 'zwei Teams aus den Top 6']); }
     else if (lead && a.rank <= 10 && b.rank <= 10) score += 8;
     const n = m.table.length, wd = Math.abs(a.s - b.s), line = (r, l) => Math.abs(r - (l + 0.5)) <= 2.5;
     if (Math.min(ga, gb) >= 8 && wd <= 1) {
@@ -651,11 +652,11 @@ function gameRow(m, g, hl) {
     return `<div class="${cls}" style="${kt[away ? 1 : 0]}">${logo(m, c)}<span class="nm"><span class="full">${esc(name(m, c))}</span><span class="short">${esc(shortName(m, c))}</span><small>${esc(rec(m, c))}</small></span></div>`;
   };
   const kr = isKrimi(g), top = isTopGame(m, g);
-  const mid = g.status === 'final' ? `<span class="result num${hl ? ' hl' : ''}${kr ? ' krimi' : ''}"${kr ? ` title="${esc(krimiWhy(g))}"` : ''}><span>${g.hs} : ${g.as}</span>${kr ? `<small class="krimi-b">${FLAME_SVG}Krimi</small>` : ''}</span>`
-    : g.status === 'live' ? `<span class="result live num"><small><i class="live-dot" aria-hidden="true"></i>${esc(liveLabel(g) || 'Live')}</small>${g.hs} : ${g.as}</span>`
+  const mid = g.status === 'final' ? `<span class="result num${hl ? ' hl' : ''}${kr ? ' krimi' : ''}"${kr ? ` title="${esc(krimiWhy(g))}"` : ''}><span>${esc(g.hs)} : ${esc(g.as)}</span>${kr ? `<small class="krimi-b">${FLAME_SVG}Krimi</small>` : ''}</span>`
+    : g.status === 'live' ? `<span class="result live num"><small><i class="live-dot" aria-hidden="true"></i>${esc(liveLabel(g) || 'Live')}</small>${esc(g.hs)} : ${esc(g.as)}</span>`
     : `<span class="result open num${top ? ' top' : ''}"><small>${esc(rel(g.date))}</small>${esc(g.time)}${top ? `<small class="top-b">${STAR_SVG}Topspiel</small>` : ''}</span>`;
   const v = done ? mainVideo(g.code) : null;
-  const midCol = v ? `<div class="g-mid">${mid}<button type="button" class="g-video" data-act="box-video" data-code="${g.code}" aria-label="Spielzusammenfassung ansehen, ${mmss(v.d)}" title="Spielzusammenfassung">${CAM_SVG}${PLAY_SVG}<span class="num">${mmss(v.d)}</span></button></div>` : mid;
+  const midCol = v ? `<div class="g-mid">${mid}<button type="button" class="g-video" data-act="box-video" data-code="${esc(g.code)}" aria-label="Spielzusammenfassung ansehen, ${mmss(v.d)}" title="Spielzusammenfassung">${CAM_SVG}${PLAY_SVG}<span class="num">${mmss(v.d)}</span></button></div>` : mid;
   const row = el('div', `game${g.status === 'live' ? ' is-live' : ''}${top ? ' is-top' : ''}${FAV.includes(g.home) || FAV.includes(g.away) ? ' fav' : ''}`, side(g.home, g.hs > g.as, false) + midCol + side(g.away, g.as > g.hs, true));
   boxTarget(row, m, g);
   return row;
@@ -696,8 +697,8 @@ function nextHtml(m, c) {
   const g = m.games.find((x) => x.status !== 'final' && (x.home === c || x.away === c) && x.at > Date.now() - 4 * 3600e3);
   if (!g) return `<div class="who">${logo(m, c)}<div><span class="label">Nächstes Spiel</span><strong>Noch nicht im Spielplan</strong></div></div>`;
   const home = g.home === c, opp = home ? g.away : g.home;
-  const when = g.status === 'live' ? `<span class="live-text"><i class="live-dot" aria-hidden="true"></i>${g.hs}:${g.as}</span><small>${esc(liveLabel(g) || 'Live')}</small>`
-    : `${esc(rel(g.date))} ${esc(g.time)}<small>Spieltag ${g.round} · ${home ? 'Heimspiel' : 'Auswärts'}</small>`;
+  const when = g.status === 'live' ? `<span class="live-text"><i class="live-dot" aria-hidden="true"></i>${esc(g.hs)}:${esc(g.as)}</span><small>${esc(liveLabel(g) || 'Live')}</small>`
+    : `${esc(rel(g.date))} ${esc(g.time)}<small>Spieltag ${esc(g.round)} · ${home ? 'Heimspiel' : 'Auswärts'}</small>`;
   return `<div class="who"><span class="pair" aria-hidden="true">${logo(m, c)}${logo(m, opp)}</span>
       <div><span class="label">${g.status === 'live' ? 'Läuft gerade' : 'Nächstes Spiel'} · ${esc(short(c))}</span><strong>${home ? 'gegen ' : 'bei '}${esc(name(m, opp))}</strong></div></div>
     <div class="next-foot"><button type="button" class="btn-ghost" data-act="open-next" data-r="${g.round}">Spielplan</button><div class="when num">${when}</div></div>`;
@@ -714,7 +715,7 @@ function renderLeft(m) {
   const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>';
   const cards = [...FAV].sort((a, b) => (m.st[a]?.rank || 99) - (m.st[b]?.rank || 99)).filter((c) => m.st[c]).map((c) => {
     const t = m.st[c], form = (m.hist[c] || []).slice(-5);
-    return `<article class="team-card" style="${kit(c)}" data-act="team" data-c="${c}" role="button" tabindex="0" aria-label="Teamseite ${esc(name(m, c))}"><span class="rank">${t.rank === 1 ? star : ''}<span>Platz <span class="rk">${t.rank}</span></span></span><span class="tname">${esc(name(m, c))}</span>
+    return `<article class="team-card" style="${kit(c)}" data-act="team" data-c="${c}" role="button" tabindex="0" aria-label="Teamseite ${esc(name(m, c))}"><span class="rank">${t.rank === 1 ? star : ''}<span>Platz <span class="rk">${esc(t.rank)}</span></span></span><span class="tname">${esc(name(m, c))}</span>
       <span class="rec num">${esc(rec(m, c))}</span>
       <span class="form" role="img" aria-label="Form: ${form.map((f) => (f.w ? 'Sieg' : 'Niederlage')).join(', ')}">${form.map((f) => `<i${f.w ? '' : ' class="l"'}>${f.w ? 'S' : 'N'}</i>`).join('')}</span></article>`;
   }).join('');
@@ -788,7 +789,7 @@ function seasonHtml(m) {
   const top = players ? topScorer() : null, ts = teamStats.data?.teams, n = ts ? Object.keys(ts).length : 0;
   const bar = (label, k, dir) => { const r = statRank(k, dir, c); return `<span class="sz-m"><span>${label}<b>${r}.</b></span><i><i style="width:${Math.round((n - r + 1) / n * 100)}%"></i></i></span>`; };
   return `<h2 class="sz-h">Saison ${seasonName()}</h2><div class="sz">
-    <button type="button" class="sz-c sz-t" data-act="toggle-table" aria-expanded="${open.table}" aria-controls="tableBox"><strong>Tabelle${go}</strong>${rows.map((t) => `<span class="sz-r${t.c === me ? ' me' : ''}" style="${kit(t.c)}"><b>${t.rank}</b>${logo(m, t.c, 'xxs')}<span>${esc(name(m, t.c))}</span><span>${t.s}–${t.n}</span></span>`).join('')}</button>
+    <button type="button" class="sz-c sz-t" data-act="toggle-table" aria-expanded="${open.table}" aria-controls="tableBox"><strong>Tabelle${go}</strong>${rows.map((t) => `<span class="sz-r${t.c === me ? ' me' : ''}" style="${kit(t.c)}"><b>${esc(t.rank)}</b>${logo(m, t.c, 'xxs')}<span>${esc(name(m, t.c))}</span><span>${esc(t.s)}–${esc(t.n)}</span></span>`).join('')}</button>
     <button type="button" class="sz-c sz-l" data-act="toggle-leaders" aria-expanded="${open.leaders}" aria-controls="leadersBox" style="${top ? kit(top.team) : ''}"><strong>Bestenlisten${go}</strong>${top ? `<em>${num1(top.pts)}</em><small>Punkte</small>${playerImg(top)}<span class="sz-n"><b>${esc(top.name)}</b><small>führt<span class="sz-w"> die Liga</span> an</small></span>` : '<small>Punkte, Rebounds, Assists und mehr</small>'}</button>
     <button type="button" class="sz-c sz-a" data-act="stats" aria-haspopup="dialog" style="${c ? kit(c) : ''}"><strong>Team-Analyse${go}</strong>${ts?.[c] ? `<small>${esc(name(m, c))}, Rang von ${n}</small>${bar('Abwehr', 'drtg', 'lo')}${bar('Angriff', 'ortg', 'hi')}` : '<small>Wer ist wirklich stark, und wer lebt von der Bank?</small>'}</button>
     <button type="button" class="sz-c sz-f" data-act="facts" aria-haspopup="dialog"><strong>Nice things to know${go}</strong></button></div>`;
@@ -801,7 +802,7 @@ function leadersHtml(m) {
   const unit = cat === 'ts' ? '%' : 'pro Spiel';
   return `<div class="cats" role="group" aria-label="Kategorie">${cats().map(([k, l]) => `<button type="button" data-act="leader-cat" data-cat="${k}" aria-pressed="${k === cat}">${l}</button>`).join('')}</div>
     <label class="fav-only"><input type="checkbox" data-act="leader-fav" ${leaderState.fav ? 'checked' : ''}> Nur deine Teams</label>
-    <ol class="leaders">${list.map((p, i) => `<li><span class="rk num">${i + 1}</span>${playerImg(p)}<span class="who"><b>${playerBtn(p)}</b><small><button type="button" class="team-link" data-act="team" data-c="${esc(p.team)}">${esc(name(m, p.team))}</button> · ${p.gp} Spiele</small></span><span class="val num">${cat === 'ts' || cat === 'eff' ? de1(p[cat]) : num1(p[cat])}<small>${unit}</small></span></li>`).join('') || '<li class="label">Keine Spieler.</li>'}</ol>
+    <ol class="leaders">${list.map((p, i) => `<li><span class="rk num">${i + 1}</span>${playerImg(p)}<span class="who"><b>${playerBtn(p)}</b><small><button type="button" class="team-link" data-act="team" data-c="${esc(p.team)}">${esc(name(m, p.team))}</button> · ${esc(p.gp)} Spiele</small></span><span class="val num">${cat === 'ts' || cat === 'eff' ? de1(p[cat]) : num1(p[cat])}<small>${unit}</small></span></li>`).join('') || '<li class="label">Keine Spieler.</li>'}</ol>
     <p class="standings-note">${STAT_INFO[cat] ? `<button type="button" class="info-link" data-act="stat-info" data-k="${cat}">Was ist ${label === 'Effizienz' ? 'der Effizienz-Wert' : label}? ⓘ</button> ` : ''}${label}${cat === 'ts' ? '' : ' pro Spiel'}, nur Spieler mit mindestens der Hälfte der Spiele. <a href="https://www.euroleaguebasketball.net/en/euroleague/stats/" target="_blank" rel="noopener">Alle Statistiken der EuroLeague ↗</a></p>`;
 }
 
@@ -862,19 +863,19 @@ function splitHero(m, g) {
     const p = bestOf(b?.teams?.[i]);
     if (!p) return '';
     const u = shirt ? '' : photoOf(p);
-    return `<div class="sd-p">${u ? `<i><img src="${esc(u)}" alt="" loading="lazy"></i>` : ''}<span>${playerBtn(p, c)}<small class="num">${p.pts} Pkt<span${p.reb < p.ast ? ' class="lo"' : ''}> · ${p.reb} Reb</span><span${p.reb >= p.ast ? ' class="lo"' : ''}> · ${p.ast} Ass</span></small></span></div>`;
+    return `<div class="sd-p">${u ? `<i><img src="${esc(u)}" alt="" loading="lazy"></i>` : ''}<span>${playerBtn(p, c)}<small class="num">${esc(p.pts)} Pkt<span${p.reb < p.ast ? ' class="lo"' : ''}> · ${esc(p.reb)} Reb</span><span${p.reb >= p.ast ? ' class="lo"' : ''}> · ${esc(p.ast)} Ass</span></small></span></div>`;
   });
   const team = (c) => `<span class="sd-t">${logo(m, c)}<span>${esc(name(m, c))}</span></span>`;
   const why = `<p class="sd-k">${isKrimi(g) ? FLAME_SVG : ''}${esc(closeWhy(g))}</p>`, duo = best.some(Boolean) ? `<div class="sd-b">${best.map((x) => x || '<div></div>').join('')}</div>` : '';
-  const splitBody = `<div class="sd-s" ${boxAttrs(m, g)}>${team(g.home)}<span class="sd-z num"><b>${g.hs}</b><i>:</i><b>${g.as}</b></span>${team(g.away)}</div>
+  const splitBody = `<div class="sd-s" ${boxAttrs(m, g)}>${team(g.home)}<span class="sd-z num"><b>${esc(g.hs)}</b><i>:</i><b>${esc(g.as)}</b></span>${team(g.away)}</div>
     ${why}
-    ${chart || quarters ? `<div class="sd-m" data-act="box" data-code="${g.code}">${chart}${quarters}</div>` : ''}
+    ${chart || quarters ? `<div class="sd-m" data-act="box" data-code="${esc(g.code)}">${chart}${quarters}</div>` : ''}
     ${duo}`;
   const side = (c, pts) => `<span class="kh-t"><span>${logo(m, c)}${esc(name(m, c))}</span><b${pts > 99 ? ' class="l"' : ''}>${pts}</b></span>`;
   const men = codes.map((c, i) => { const p = bestOf(b?.teams?.[i]), u = p && photoOf(p); return u ? `<img class="kh-i" src="${esc(u)}" alt="" loading="lazy">` : '<i></i>'; }).join('');
   const shirtBody = `<div class="kh-m" aria-hidden="true">${men}</div><div class="sd-s num" ${boxAttrs(m, g)}>${side(g.home, g.hs)}${side(g.away, g.as)}</div>
     <div class="kh-d">${duo}${quarters || (!b && !heroBox.off ? '<div class="sd-wait" aria-hidden="true"></div>' : '')}${why}</div>`;
-  return `<section class="sd${shirt ? ' kh' : ''}" aria-label="Spiel des Tages" style="--ha:${h[0]};--hb:${h[1]};--aa:${a[0]};--ab:${a[1]}${cutOf(h, a)}"><div class="sd-h"><h2>Spiel des Tages <span>· Spieltag ${g.round}</span></h2>${v ? `<button type="button" data-act="box-video" data-code="${g.code}" aria-label="Highlights ansehen, ${mmss(v.d)}">${PLAY_SVG}<span class="num">${mmss(v.d)}</span></button>` : ''}</div><div class="sd-c">${shirt ? shirtBody : splitBody}</div></section>`;
+  return `<section class="sd${shirt ? ' kh' : ''}" aria-label="Spiel des Tages" style="--ha:${h[0]};--hb:${h[1]};--aa:${a[0]};--ab:${a[1]}${cutOf(h, a)}"><div class="sd-h"><h2>Spiel des Tages <span>· Spieltag ${esc(g.round)}</span></h2>${v ? `<button type="button" data-act="box-video" data-code="${esc(g.code)}" aria-label="Highlights ansehen, ${mmss(v.d)}">${PLAY_SVG}<span class="num">${mmss(v.d)}</span></button>` : ''}</div><div class="sd-c">${shirt ? shirtBody : splitBody}</div></section>`;
 }
 
 function renderCenter(m) {
@@ -948,7 +949,7 @@ function renderCenter(m) {
   // Tabelle (aus allen Resultaten berechnet)
   const tableBox = el('section', 'standings-wrap'); tableBox.id = 'tableBox'; tableBox.hidden = !open.table;
   tableBox.innerHTML = `<table class="standings-table"><thead><tr><th>#</th><th class="team-h">Team</th><th><abbr title="Spiele">Sp</abbr></th><th><abbr title="Siege">S</abbr></th><th><abbr title="Niederlagen">N</abbr></th><th class="pts"><abbr title="Korbdifferenz">+/-</abbr></th><th class="ha"><abbr title="Bilanz zu Hause">Heim</abbr></th><th class="ha"><abbr title="Bilanz auswärts">Ausw.</abbr></th><th class="streak-h"><abbr title="Serie: S = Siege, N = Niederlagen am Stück">Serie</abbr></th><th class="form-h"><abbr title="Letzte 5 Spiele, das neuste rechts">Form</abbr></th></tr></thead>
-    <tbody>${m.table.map((t) => `<tr class="${t.rank <= 6 ? 'zone-po' : t.rank <= 10 ? 'zone-pi' : ''}${t.rank === 6 ? ' line-po' : t.rank === 10 ? ' line-pi' : ''}${FAV.includes(t.c) ? ' fav' : ''}" style="${kit(t.c)}"><td class="pos">${t.rank}</td><td class="team"><button type="button" class="team-link" data-act="team" data-c="${t.c}">${logo(m, t.c, 'xxs')}${esc(name(m, t.c))}</button></td><td>${t.s + t.n}</td><td>${t.s}</td><td>${t.n}</td><td class="pts">${t.d > 0 ? '+' : ''}${t.d}</td><td class="ha">${t.hs}–${t.hn}</td><td class="ha">${t.as}–${t.an}</td><td class="streak ${t.streak.startsWith('S') ? 'win' : 'loss'}">${esc(t.streak)}</td><td class="form-c">${formDots(m, t.c)}</td></tr>`).join('')}</tbody></table>
+    <tbody>${m.table.map((t) => `<tr class="${t.rank <= 6 ? 'zone-po' : t.rank <= 10 ? 'zone-pi' : ''}${t.rank === 6 ? ' line-po' : t.rank === 10 ? ' line-pi' : ''}${FAV.includes(t.c) ? ' fav' : ''}" style="${kit(t.c)}"><td class="pos">${esc(t.rank)}</td><td class="team"><button type="button" class="team-link" data-act="team" data-c="${esc(t.c)}">${logo(m, t.c, 'xxs')}${esc(name(m, t.c))}</button></td><td>${t.s + t.n}</td><td>${esc(t.s)}</td><td>${esc(t.n)}</td><td class="pts">${t.d > 0 ? '+' : ''}${esc(t.d)}</td><td class="ha">${esc(t.hs)}–${esc(t.hn)}</td><td class="ha">${esc(t.as)}–${esc(t.an)}</td><td class="streak ${t.streak.startsWith('S') ? 'win' : 'loss'}">${esc(t.streak)}</td><td class="form-c">${formDots(m, t.c)}</td></tr>`).join('')}</tbody></table>
     <p class="zones"><span class="z-po">Platz 1–6: Playoffs</span><span class="z-pi">Platz 7–10: Play-in</span></p>
     <p class="standings-note">Aus allen Resultaten berechnet; bei gleicher Bilanz zählen die direkten Duelle, sobald alle gespielt sind, sonst die Korbdifferenz. Team antippen öffnet die Teamseite.</p>`;
   center.appendChild(tableBox);
@@ -974,7 +975,7 @@ function renderCenter(m) {
     if (withVideo.length) {
       const strip = el('section', 'vstrip', `<div class="vstrip-list" data-keep-scroll="videos">${withVideo.map((g) => {
         const v = mainVideo(g.code);
-        return `<button type="button" class="vcard" data-act="box-video" data-code="${g.code}" aria-label="Highlights ${esc(name(m, g.home))} gegen ${esc(name(m, g.away))}, ${mmss(v.d)}">
+        return `<button type="button" class="vcard" data-act="box-video" data-code="${esc(g.code)}" aria-label="Highlights ${esc(name(m, g.home))} gegen ${esc(name(m, g.away))}, ${mmss(v.d)}">
           <span class="vposter"><img src="${ytThumb(v.id)}" alt="" loading="lazy"><span class="vplay">${PLAY_SVG}</span><span class="vdur num">${mmss(v.d)}</span></span>
           <b>${esc(short(g.home))} – ${esc(short(g.away))}</b><small class="num">${g.hs}:${g.as}</small></button>`;
       }).join('')}</div>`);
@@ -1016,7 +1017,7 @@ function newsInfo(it) {
   const quote = /«([^»]+)»/.exec(it.title || '');
   return { cat, teamTxt, team, color, ic, quote: quote ? quote[1] : '', who: quote ? String(it.title).split(/\s(?:nach|vor|über)\s|:/)[0] : '' };
 }
-const newsCat = (n) => `<span class="nf-cat" style="--c:var(--${n.color})"><svg viewBox="0 0 24 24" aria-hidden="true">${NEWS_ICON[n.ic]}</svg>${esc(n.cat)}${n.teamTxt ? ` · ${esc(n.teamTxt)}` : ''}</span>`;
+const newsCat = (n) => `<span class="nf-cat" style="--c:var(--${esc(n.color)})"><svg viewBox="0 0 24 24" aria-hidden="true">${NEWS_ICON[n.ic]}</svg>${esc(n.cat)}${n.teamTxt ? ` · ${esc(n.teamTxt)}` : ''}</span>`;
 const newsWhen = (it, todayCH) => { const [d, t] = String(it.time || '').split(' · '); return d === todayCH ? `Heute ${t || ''}` : d ? `${d.slice(0, 6)} ${t || ''}` : ''; };
 const newsActs = (it, i) => `<span class="nf-acts"><button type="button" class="share-btn" data-act="share" data-i="${i}" aria-label="Meldung teilen: ${esc(it.title)}">${icon('share', '')}Teilen</button>
   <a href="${esc(/^https:\/\//.test(it.url) ? it.url : '#')}" target="_blank" rel="noopener">${esc(it.source)} ↗</a></span>`;
@@ -1169,7 +1170,7 @@ function renderFeed() {
     const p = pub(it);
     const open = feedState.expanded.has(i), unread = newsUnread(it);
     const early = p.d && p.d !== shown ? `<small>${esc(p.d.replace(/^0?(\d+)\.0?(\d+)\..*$/, '$1.$2.'))}</small>` : '';
-    return `<li class="nf-tl-i${open ? ' is-open' : ''}${FAV.includes(n.team) ? ' fav' : ''}${unread ? ' unread' : ''}" id="news-${i}" style="--c:var(--${n.color});${n.team ? kit(n.team) : '--ka:var(--mc);--kb:var(--mx)'}">
+    return `<li class="nf-tl-i${open ? ' is-open' : ''}${FAV.includes(n.team) ? ' fav' : ''}${unread ? ' unread' : ''}" id="news-${i}" style="--c:var(--${esc(n.color)});${n.team ? kit(n.team) : '--ka:var(--mc);--kb:var(--mx)'}">
       <time class="num">${esc(p.t)}${early}</time><span class="nf-dot" aria-hidden="true"><span class="nf-logo">${n.team && data?.teams?.[n.team]?.crest ? crestImg(data.teams[n.team].crest) : `<svg viewBox="0 0 24 24">${NEWS_ICON[n.ic]}</svg>`}</span></span>
       <div class="nf-tl-main">${newsCat(n)}<button type="button" class="nf-tl-t" data-act="more" data-i="${i}" aria-expanded="${open}">${esc(it.title)}</button>
         ${open ? `<p>${esc(it.text)}</p><span class="nf-meta"><b>${esc(it.source)}</b><i aria-hidden="true"></i><span class="num">${esc(newsWhen(it, todayCH))}</span></span>${newsActs(it, i)}` : ''}</div></li>`;
@@ -1293,7 +1294,7 @@ function kitHead(m, g, kt, status) {
   const quarter = (i) => { const h = q[0]?.[i], a = q[1]?.[i], has = h != null && a != null;
     return `<span${has && h !== a ? ` style="${kt[h > a ? 0 : 1]}"` : ' class="none"'}><small>${i < 4 ? `${i + 1}. Viertel` : `Verl.${n > 5 ? ` ${i - 3}` : ''}`}</small><b class="num">${has ? `${h}:${a}` : '–'}</b></span>`; };
   const extra = `${isKrimi(g) ? `<span class="krimi-why">${FLAME_SVG}${esc(krimiWhy(g))}</span>` : ''}${tvWindow(g) ? tvLink('sm', g.status === 'live' ? 'Live auf EuroLeague TV' : 'Auf EuroLeague TV schauen') : ''}`;
-  return `<section class="sb ${g.status}"><i class="sb-bg" style="${kt[0]}"></i><i class="sb-bg a" style="${kt[1]}"></i>
+  return `<section class="sb ${esc(g.status)}"><i class="sb-bg" style="${kt[0]}"></i><i class="sb-bg a" style="${kt[1]}"></i>
     <div class="sb-t"><h2 id="boxTitle"><span class="sr-only">Spielbericht, </span>Spieltag ${g.round} · ${status}</h2><button type="button" class="box-close" data-act="box-close" aria-label="Schliessen">×</button></div>
     <div class="sb-r">${team(g.home, 0)}${team(g.away, 1)}</div>
     ${extra ? `<div class="sb-x">${extra}</div>` : ''}
@@ -1312,10 +1313,10 @@ function renderBox() {
   const kt = kits(g.home, g.away); // Farben für Vergleich und Verlauf (Trikot-Ansicht)
   const lineOf = (css) => /--kl:([^;]+)/.exec(css)[1];
   dlg.style.setProperty('--hl', lineOf(kt[0])); dlg.style.setProperty('--al', lineOf(kt[1]));
-  const head = trikot() ? kitHead(m, g, kt, status) : `<div class="box-top"><h2 id="boxTitle">Spielbericht · Spieltag ${g.round}</h2><button type="button" class="box-close" data-act="box-close" aria-label="Schliessen">×</button></div>
+  const head = trikot() ? kitHead(m, g, kt, status) : `<div class="box-top"><h2 id="boxTitle">Spielbericht · Spieltag ${esc(g.round)}</h2><button type="button" class="box-close" data-act="box-close" aria-label="Schliessen">×</button></div>
     <div class="box-score">
       <button type="button" class="box-team" style="${kits(g.home, g.away)[0]}" data-act="team" data-c="${g.home}">${logo(m, g.home)}<b>${esc(name(m, g.home))}</b><small>${esc(rec(m, g.home))}</small></button>
-      <div class="box-mid"><span class="num">${g.status === 'pre' ? '–:–' : `${g.hs} : ${g.as}`}</span><small>${status}</small>${isKrimi(g) ? `<small class="krimi-why">${FLAME_SVG}${esc(krimiWhy(g))}</small>` : ''}${tvWindow(g) ? tvLink('sm', g.status === 'live' ? 'Live auf EuroLeague TV' : 'Auf EuroLeague TV schauen') : ''}</div>
+      <div class="box-mid"><span class="num">${g.status === 'pre' ? '–:–' : `${esc(g.hs)} : ${esc(g.as)}`}</span><small>${status}</small>${isKrimi(g) ? `<small class="krimi-why">${FLAME_SVG}${esc(krimiWhy(g))}</small>` : ''}${tvWindow(g) ? tvLink('sm', g.status === 'live' ? 'Live auf EuroLeague TV' : 'Auf EuroLeague TV schauen') : ''}</div>
       <button type="button" class="box-team" style="${kits(g.home, g.away)[1]}" data-act="team" data-c="${g.away}">${logo(m, g.away)}<b>${esc(name(m, g.away))}</b><small>${esc(rec(m, g.away))}</small></button>
     </div>`;
   if (g.status === 'pre') {
@@ -1346,7 +1347,7 @@ function renderBox() {
   // Viertel
   const qn = Math.max(b.quarters[0]?.length || 0, b.quarters[1]?.length || 0);
   const qLabel = (i) => (i < 4 ? `${i + 1}.` : `V${i > 4 ? i - 3 : ''}`);
-  const qRow = (code, q) => `<tr><th scope="row">${esc(short(code))}</th>${Array.from({ length: qn }, (_, i) => `<td>${q?.[i] ?? '–'}</td>`).join('')}</tr>`;
+  const qRow = (code, q) => `<tr><th scope="row">${esc(short(code))}</th>${Array.from({ length: qn }, (_, i) => `<td>${esc(q?.[i] ?? '–')}</td>`).join('')}</tr>`;
   const quarters = qn && !trikot() ? `<table class="box-q num"><thead><tr><th></th>${Array.from({ length: qn }, (_, i) => `<th scope="col">${qLabel(i)}</th>`).join('')}</tr></thead>
     <tbody>${qRow(g.home, b.quarters[0])}${qRow(g.away, b.quarters[1])}</tbody></table>` : '';
 
@@ -1536,7 +1537,7 @@ function shotChartHtml(list, st, ns, label) {
   const zoned = st.court === 'zones' && league;
   const cnt = (k) => { const l = list.filter((x) => shotKind(x) === k); return [l.filter((x) => x.m).length, l.length]; };
   const shown = list.filter((x) => !st.shotV || shotKind(x) === st.shotV);
-  const dots = [...shown].sort((a, b) => a.m - b.m).map((x) => (x.m ? `<circle class="shot made" cx="${x.x}" cy="${x.y}" r="26"/>` : `<circle class="shot miss" cx="${x.x}" cy="${x.y}" r="22"/>`)).join('');
+  const dots = [...shown].sort((a, b) => a.m - b.m).map((x) => (x.m ? `<circle class="shot made" cx="${esc(x.x)}" cy="${esc(x.y)}" r="26"/>` : `<circle class="shot miss" cx="${esc(x.x)}" cy="${esc(x.y)}" r="22"/>`)).join('');
   const seg = league ? `<div class="seg" role="group" aria-label="Darstellung der Wurfkarte">${[['zones', 'Zonen'], ['dots', 'Würfe']].map(([k, l]) => `<button type="button" data-act="shot-court" data-ns="${ns}" data-k="${k}" aria-pressed="${(zoned ? 'zones' : 'dots') === k}">${l}</button>`).join('')}</div>` : '';
   const tile = (k) => { const c = cnt(k); const on = !zoned && st.shotV === k;
     return `<button type="button" class="shot-t" data-act="shot-v" data-ns="${ns}" data-v="${k}" aria-pressed="${on}" aria-label="${on ? 'Wieder alle Würfe zeigen' : `Nur ${SHOT_KIND[k][1]} zeigen`}"><span>${SHOT_KIND[k][0]}</span><b class="num">${c[1] ? Math.round(c[0] / c[1] * 100) : 0} %</b><small class="num">${c[0]}/${c[1]}</small></button>`; };
@@ -1732,7 +1733,7 @@ function renderStats() {
   dlg.innerHTML = `<div class="box-in">${top}
     <h3>Team-Landkarte <span class="h3-sub">oben rechts ist am besten</span></h3>${teamMapHtml(m, d.teams)}
     <h3>Wer lebt von der Bank? <span class="h3-sub">Saison</span></h3>${benchHtml(m, d.teams) || '<p class="label">Die Bankpunkte werden noch ausgewertet.</p>'}
-    ${d.pending ? `<p class="box-note small">Noch ${d.pending} Spiele in Auswertung. Öffne die Seite später nochmals, dann sind die Bankpunkte vollständig.</p>` : ''}
+    ${d.pending ? `<p class="box-note small">Noch ${esc(d.pending)} Spiele in Auswertung. Öffne die Seite später nochmals, dann sind die Bankpunkte vollständig.</p>` : ''}
     <p class="box-note small">Daten: EuroLeague. Ballbesitze sind aus den Teamwerten geschätzt, offizielle Werte können leicht abweichen. Team antippen öffnet die Teamseite.</p></div>`;
 }
 
@@ -1760,8 +1761,8 @@ function renderTeamPage() {
   dlg.innerHTML = `<div class="box-in">
     <div class="box-top"><h2 id="teamTitle">Teamseite</h2><button type="button" class="box-close" data-act="team-close" aria-label="Schliessen">×</button></div>
     <div class="team-hero" style="${kit(c)}">${logo(m, c, 'lg')}<div><b>${esc(fullName(m, c))}</b>
-      <small>${t ? `Platz ${t.rank} · ${t.s}–${t.n} · ${t.d > 0 ? '+' : ''}${t.d}` : ''}</small>
-      <small>${t ? `Heim ${t.hs}–${t.hn} · Auswärts ${t.as}–${t.an}${t.streak ? ` · Serie ${esc(t.streak)}` : ''}` : ''}</small>${formDots(m, c)}</div></div>
+      <small>${t ? `Platz ${esc(t.rank)} · ${esc(t.s)}–${esc(t.n)} · ${t.d > 0 ? '+' : ''}${esc(t.d)}` : ''}</small>
+      <small>${t ? `Heim ${esc(t.hs)}–${esc(t.hn)} · Auswärts ${esc(t.as)}–${esc(t.an)}${t.streak ? ` · Serie ${esc(t.streak)}` : ''}` : ''}</small>${formDots(m, c)}</div></div>
     <section class="panel chart" style="${kit(c)}">${chartHtml(m, c)}</section>
     ${teamProfileHtml(m, c)}
     ${next.length ? '<h3>Nächste Spiele</h3><div class="games" id="teamNext"></div>' : ''}
@@ -1769,7 +1770,7 @@ function renderTeamPage() {
     ${(() => { const list = [...injuries.values()].filter((i) => i.team === c); return list.length ? `<h3>Verletzt <span class="h3-sub">laut Meldungen</span></h3><ul class="inj-list">${list.map((i) => `<li><span class="inj-tag${i.status === 'doubtful' ? ' doubt' : ''}">${i.status === 'doubtful' ? 'Fraglich' : 'Verletzt'}</span><span><b>${playerBtn({ id: i.id, name: i.name, team: i.team }, c, esc(i.name)).replace(/<span class="inj-tag[^]*$/, '')}</b><small>${esc(i.note)}${i.back ? ` · Rückkehr: ${esc(i.back)}` : ''} · seit ${esc(dmy(i.since))}</small></span>${/^https:\/\//.test(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.source)} ↗</a>` : ''}</li>`).join('')}</ul>` : ''; })()}
     <h3>Kader · Saisonwerte pro Spiel</h3>
     ${players ? (roster.length ? `<div class="pl-wrap"><table class="pl-table num"><thead><tr><th scope="col" class="pl">Spieler</th><th scope="col"><abbr title="Spiele">Sp</abbr></th><th scope="col">Min</th><th scope="col">Pkt</th><th scope="col"><abbr title="Rebounds">Reb</abbr></th><th scope="col"><abbr title="Assists">Ass</abbr></th><th scope="col"><abbr title="Steals">St</abbr></th><th scope="col"><abbr title="Blocks">Bl</abbr></th><th scope="col"><abbr title="3-Punkte-Quote">3P%</abbr></th><th scope="col"><abbr title="Effizienz">PIR</abbr></th></tr></thead>
-      <tbody>${roster.map((p) => `<tr><th scope="row" class="pl">${playerImg(p, 'pimg sm')}${playerBtn(p, c)}</th><td>${p.gp}</td><td>${num1(p.min)}</td><td><b>${num1(p.pts)}</b></td><td>${num1(p.reb)}</td><td>${num1(p.ast)}</td><td>${num1(p.stl)}</td><td>${num1(p.blk)}</td><td>${num1(p.fg3p)}</td><td><b>${num1(p.pir)}</b></td></tr>`).join('')}</tbody></table></div>`
+      <tbody>${roster.map((p) => `<tr><th scope="row" class="pl">${playerImg(p, 'pimg sm')}${playerBtn(p, c)}</th><td>${esc(p.gp)}</td><td>${num1(p.min)}</td><td><b>${num1(p.pts)}</b></td><td>${num1(p.reb)}</td><td>${num1(p.ast)}</td><td>${num1(p.stl)}</td><td>${num1(p.blk)}</td><td>${num1(p.fg3p)}</td><td><b>${num1(p.pir)}</b></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="label">Noch keine Spielerwerte.</p>') : `<p class="label">${esc(playersError || 'Lade Kader …')}</p>`}
     <p class="box-note small">Spiel antippen öffnet den Spielbericht.</p></div>`;
   const nx = $('#teamNext', dlg); if (nx) next.forEach((g) => nx.appendChild(gameRow(m, g, false)));
@@ -1905,7 +1906,7 @@ function playerChart(d) {
   const g = games[playerState.sel];
   const info = g ? (() => {
     const home = g.home === g.team, opp = home ? g.away : g.home, us = home ? g.hs : g.as, them = home ? g.as : g.hs;
-    return `<b>Spieltag ${g.r} · ${home ? 'gegen' : 'bei'} ${esc(name(m, opp))}</b> · ${g.hs}:${g.as} ${us > them ? 'Sieg' : 'Niederlage'}<br>${g.pts} Pkt · ${g.reb} Reb · ${g.ast} Ass · PIR ${g.pir} · ${g.min} Min`;
+    return `<b>Spieltag ${esc(g.r)} · ${home ? 'gegen' : 'bei'} ${esc(name(m, opp))}</b> · ${esc(g.hs)}:${esc(g.as)} ${us > them ? 'Sieg' : 'Niederlage'}<br>${esc(g.pts)} Pkt · ${esc(g.reb)} Reb · ${esc(g.ast)} Ass · PIR ${esc(g.pir)} · ${esc(g.min)} Min`;
   })() : 'Balken antippen für Details zum Spiel.';
   const label = { pts: 'Punkte', reb: 'Rebounds', pir: 'PIR' }[k];
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label} pro Spiel, Schnitt ${de1(avg)}"><g class="grid">${grid}</g>
@@ -1920,7 +1921,7 @@ function effBlock(id) {
   const e = effData(), p = (players?.players || []).find((x) => x.id === id);
   if (!p || !e.rank.has(id)) return '';
   const dev = p.ts / e.avg - 1, sgn = (v) => `${v >= 0 ? '+' : '−'}${de1(Math.abs(v * 100))} %`;
-  return `<details class="pc-eff"><summary><span class="pc-eff-v"><b class="num">${de1(p.eff)}</b><span>Effizienz-Wert</span></span><span class="pc-eff-r"><b class="num">${e.rank.get(id)}.</b> von ${e.n}<small>TS ${de1(p.ts)} %</small></span></summary>
+  return `<details class="pc-eff"><summary><span class="pc-eff-v"><b class="num">${de1(p.eff)}</b><span>Effizienz-Wert</span></span><span class="pc-eff-r"><b class="num">${e.rank.get(id)}.</b> von ${esc(e.n)}<small>TS ${de1(p.ts)} %</small></span></summary>
     <table class="pc-eff-t"><tr><td>PIR pro Spiel</td><td class="num">${de1(p.pir)}</td></tr>
     <tr><td>True Shooting (Schnitt ${de1(e.avg)} %)</td><td class="num">${de1(p.ts)} %</td></tr>
     <tr><td>Abweichung vom Schnitt</td><td class="num">${sgn(dev)}</td></tr>
@@ -1939,7 +1940,7 @@ function renderPlayer() {
     const tc = p?.team || playerState.team;
     const avg = p ? `<div class="pc-quick num">${[['Pkt', p.pts], ['Reb', p.reb], ['Ass', p.ast], ['PIR', p.pir]].map(([k, v]) => `<span><b>${num1(v)}</b><small>${k}</small></span>`).join('')}</div>` : '';
     dlg.innerHTML = `<div class="box-in">${top}<div class="pc-loading">
-      ${p ? `<div class="pc-quick-head">${playerImg(p, 'pimg')}<div><b>${esc(p.name)}</b><small>${esc(tc ? name(model(), tc) : '')}${p.gp ? ` · ${p.gp} Spiele` : ''}</small></div></div>${avg}` : ''}
+      ${p ? `<div class="pc-quick-head">${playerImg(p, 'pimg')}<div><b>${esc(p.name)}</b><small>${esc(tc ? name(model(), tc) : '')}${p.gp ? ` · ${esc(p.gp)} Spiele` : ''}</small></div></div>${avg}` : ''}
       <p class="label">${esc(playerState.error || 'Lade Wurfkarte und Karriere …')}</p>${playerState.error ? '' : '<div class="pc-skel" aria-hidden="true"><i></i><i></i><i></i></div>'}</div></div>`;
     return;
   }
@@ -1959,10 +1960,10 @@ function renderPlayer() {
     if (prev && c.year > prev.year + 1) {
       const later = el.slice(i + 1).some((n, j) => n.year > el[i + j].year + 1);
       const between = (d.history || []).filter((h) => !h.loan && h.from >= prev.year + 1 && h.from < c.year).map((h) => h.team);
-      rows.push(`<tr class="gap"><td colspan="7">${prev.year + 1} bis ${c.year}: ${between.length ? esc([...new Set(between)].join(', ')) : `nicht in der EuroLeague${!later && d.lastTeam ? `, zuletzt ${esc(d.lastTeam)}` : ''}`}</td></tr>`);
+      rows.push(`<tr class="gap"><td colspan="7">${prev.year + 1} bis ${esc(c.year)}: ${between.length ? esc([...new Set(between)].join(', ')) : `nicht in der EuroLeague${!later && d.lastTeam ? `, zuletzt ${esc(d.lastTeam)}` : ''}`}</td></tr>`);
     }
     const per = (v) => (c.gp ? de1(v / c.gp) : '–');
-    rows.push(`<tr${i === el.length - 1 && c.year >= new Date().getFullYear() - 1 && c.team && (c.team === team || c.teamName === fullName(m, team)) ? ' class="now"' : ''}><td>${esc(c.season.replace('-', '/'))}</td><td class="pc-tm"><span class="logo xxs">${crestImg(c.logo)}</span>${esc(clubLabel(c))}</td><td>${c.gp}</td><td>${per(c.pts)}</td><td>${per(c.reb)}</td><td>${per(c.ast)}</td><td>${per(c.pir)}</td></tr>`);
+    rows.push(`<tr${i === el.length - 1 && c.year >= new Date().getFullYear() - 1 && c.team && (c.team === team || c.teamName === fullName(m, team)) ? ' class="now"' : ''}><td>${esc(c.season.replace('-', '/'))}</td><td class="pc-tm"><span class="logo xxs">${crestImg(c.logo)}</span>${esc(clubLabel(c))}</td><td>${esc(c.gp)}</td><td>${per(c.pts)}</td><td>${per(c.reb)}</td><td>${per(c.ast)}</td><td>${per(c.pir)}</td></tr>`);
   });
   const tot = el.reduce((s, c) => ({ gp: s.gp + c.gp, pts: s.pts + c.pts }), { gp: 0, pts: 0 });
   const games = [...d.games].reverse();
@@ -1991,9 +1992,9 @@ function renderPlayer() {
         ${fact('Im Team seit', sy ? `${MONTHS[Number(sm) - 1]} ${sy}` : '')}</dl></section>
       ${stations.length ? `<section aria-label="Stationen"><h3>Stationen <small>bisherige Teams</small></h3><ol class="pc-path">${stations.map((s) => `<li class="pc-stop${s.now ? ' now' : ''}">${s.gap ? '' : s.code ? `<button type="button" class="pc-stop-link" data-act="team" data-c="${esc(s.code)}" aria-label="Teamseite ${esc(s.name)}"></button>`
           : `<a class="pc-stop-link" href="https://en.wikipedia.org/${s.article ? `wiki/${encodeURIComponent(s.article.replace(/ /g, '_'))}` : `w/index.php?search=${encodeURIComponent(`${s.name} basketball`)}`}" target="_blank" rel="noopener" aria-label="${esc(s.name)} auf Wikipedia"></a>`}
-        <span class="logo${s.gap || !s.logo ? ' other' : ''}">${s.gap ? '···' : s.logo ? crestImg(s.logo) : esc(s.badge || '·')}</span><span class="yrs num">${s.now ? `seit ${s.from}` : s.to > s.from ? `${s.from}–${s.to}` : s.from}</span>
+        <span class="logo${s.gap || !s.logo ? ' other' : ''}">${s.gap ? '···' : s.logo ? crestImg(s.logo) : esc(s.badge || '·')}</span><span class="yrs num">${s.now ? `seit ${esc(s.from)}` : s.to > s.from ? `${esc(s.from)}–${esc(s.to)}` : s.from}</span>
         <b>${esc(s.name)}</b><small>${esc(s.gap ? s.sub : s.comps ? [...s.comps].join(', ') : s.sub)}</small></li>`).join('')}</ol>${d.history?.length ? '<p class="box-note small">College und Vereine laut Wikipedia</p>' : ''}</section>` : ''}
-      <section aria-label="Saisonwerte"><h3>Saison ${seasonName()} <small>pro Spiel · ${a.gp} ${a.gp === 1 ? 'Spiel' : 'Spiele'}</small></h3>${a.prov ? `<p class="box-note small">Inkl. ${a.prov === 1 ? 'des letzten Spiels' : `der letzten ${a.prov} Spiele`} aus dem Spielbericht. Die offiziellen Saisonwerte der EuroLeague folgen nach Abschluss der Runde.</p>` : ''}
+      <section aria-label="Saisonwerte"><h3>Saison ${seasonName()} <small>pro Spiel · ${a.gp} ${a.gp === 1 ? 'Spiel' : 'Spiele'}</small></h3>${a.prov ? `<p class="box-note small">Inkl. ${a.prov === 1 ? 'des letzten Spiels' : `der letzten ${esc(a.prov)} Spiele`} aus dem Spielbericht. Die offiziellen Saisonwerte der EuroLeague folgen nach Abschluss der Runde.</p>` : ''}
         ${a.gp ? `<div class="pc-stats">${[['pts', 'Punkte'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['pir', 'PIR (Bewertung)']].map(([k, l], i) => `<div class="pc-stat${i ? '' : ' key'}"><b class="num">${de1(a[k])}</b><span>${l}</span></div>`).join('')}</div>
         ${effBlock(playerState.id)}
         <div class="pc-sub"><span><b class="num">${de1(a.min)}</b> Minuten</span><span><b class="num">${a.gs} von ${a.gp}</b> in der Startformation</span><span><b class="num">${de1(a.fd)}</b> gezogene Fouls</span></div>
@@ -2005,7 +2006,7 @@ function renderPlayer() {
         <div class="pc-games-head" aria-hidden="true"><span>Sp</span><span></span><span>Gegner</span><span class="h-res">Resultat</span><span>Pkt</span><span>Reb</span><span class="h-ast">Ass</span><span>PIR</span></div>
         <div class="pc-games">${games.map((g) => {
           const home = g.home === g.team, opp = home ? g.away : g.home, us = home ? g.hs : g.as, them = home ? g.as : g.hs;
-          return `<div class="pc-game"><span class="rd num">${g.r}</span>${logo(m, opp, 'xxs')}<span class="opp">${home ? '' : '<small>bei </small>'}${esc(name(m, opp))}</span>
+          return `<div class="pc-game"><span class="rd num">${esc(g.r)}</span>${logo(m, opp, 'xxs')}<span class="opp">${home ? '' : '<small>bei </small>'}${esc(name(m, opp))}</span>
             <span class="res ${us > them ? 'w' : 'l'} num">${us > them ? 'S' : 'N'} ${g.hs}:${g.as}</span><span class="c num${g.pts === bestPts ? ' hl' : ''}">${g.pts}</span><span class="c num">${g.reb}</span><span class="c num ast">${g.ast}</span><span class="c num">${g.pir}</span></div>`;
         }).join('')}</div></section>` : ''}
       ${el.length ? `<section aria-label="Karriere"><h3>Karriere in der EuroLeague <small>pro Spiel</small></h3>
@@ -2071,7 +2072,7 @@ function renderFacts() {
   const nations = {}; for (const p of d.roster.players) if (p.country) nations[p.country] = (nations[p.country] || 0) + 1;
   const natList = Object.entries(nations).sort((a, b) => b[1] - a[1]);
   const teamAvg = Object.keys(total).map((c) => { const a = withAge.filter((p) => p.team === c); return { c, v: a.length ? a.reduce((s, p) => s + age(p.birth), 0) / a.length : 0 }; }).filter((x) => x.v).sort((a, b) => a.v - b.v);
-  const rosterHtml = `<section class="fx-sec" aria-labelledby="fxRoster"><h3 id="fxRoster">Kader-Fakten <small>${d.total} Spieler</small></h3>
+  const rosterHtml = `<section class="fx-sec" aria-labelledby="fxRoster"><h3 id="fxRoster">Kader-Fakten <small>${esc(d.total)} Spieler</small></h3>
     <div class="fx-cards">${card('Ältester', oldest, `${Math.floor(age(oldest?.birth))} J.`)}${card('Jüngster', youngest, `${Math.floor(age(youngest?.birth))} J.`)}${card('Grösster', tallest, m2(tallest?.height || 0))}${card('Kleinster', shortest, m2(shortest?.height || 0))}</div>
     <div class="fx-pair"><div class="fx-box"><span class="fx-k">Nationen</span><b class="num">${natList.length}</b><ul>${natList.slice(0, 6).map(([c, n]) => `<li><span>${esc(countryName(c, c))}</span><b class="num">${n}</b></li>`).join('')}</ul></div>
       <div class="fx-box"><span class="fx-k">Durchschnittsalter</span><ul>${[...teamAvg.slice(0, 3).map((x) => ['jung', x]), ...teamAvg.slice(-3).reverse().map((x) => ['alt', x])].map(([k, x]) => `<li><span>${tlogo(x.c)}${esc(tname(x.c))}</span><b class="num">${x.v.toFixed(1).replace('.', ',')} J.</b></li>`).join('')}</ul><small class="fx-note">die drei jüngsten und ältesten Teams</small></div></div></section>`;
@@ -2161,7 +2162,7 @@ const podAgo = (iso) => {
 const podLen = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} Std. ${Math.round((s % 3600) / 60)} Min.` : s ? `${Math.round(s / 60)} Min.` : '');
 // YouTube-Podcasts (ohne Audio-Feed, z. B. EURO INSIDERS): Knopf öffnet die Folge in YouTube statt im eigenen Player
 const YT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
-const ytBtn = (s, e, main = true) => `<a class="pm-btn${main ? ' main' : ''} pm-yt" href="${esc(e.url)}" target="_blank" rel="noopener" aria-label="In YouTube ansehen: ${esc(e.title)}">${YT_SVG}</a>`;
+const ytBtn = (s, e, main = true) => `<a class="pm-btn${main ? ' main' : ''} pm-yt" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener" aria-label="In YouTube ansehen: ${esc(e.title)}">${YT_SVG}</a>`;
 const podImg = (s, cls = 'pod-cov') => (/^https:\/\/([a-z0-9-]+\.mzstatic\.com|i\.ytimg\.com\/vi)\//.test(s.art || '') ? `<img class="${cls}" src="${esc(s.art)}" alt="" loading="lazy">` : `<span class="${cls} none" aria-hidden="true">${esc(s.name.slice(0, 2))}</span>`);
 // Variante D: eine schmale Karte «EuroLeague Podcasts» (Cover + Anzahl neuer Folgen); aufgeklappt die neuste Folge je Podcast
 let podsOpen = false;
@@ -2191,7 +2192,7 @@ function renderPodSheet() {
   const a = $('#podAudio'), eps = podEps(s);
   dlg.innerHTML = `<div class="box-in"><div class="box-top pod-sh">${podImg(s, 'pod-cov lg')}<div><h2 id="podDlgTitle">${esc(s.name)}</h2><p class="box-note small">${esc(s.by)} · ${eps.length === 1 ? 'neuste Folge' : `${eps.length} letzte Folgen`}</p></div>
     <button type="button" class="box-close" data-act="pod-sheet-close" aria-label="Schliessen">×</button></div>
-    <div class="pod-acts"><a class="pod-ext" href="${esc(s.spotify)}" target="_blank" rel="noopener">In Spotify öffnen ↗</a>${s.link ? `<a class="pod-ext" href="${esc(s.link)}" target="_blank" rel="noopener">${s.yt ? 'YouTube' : 'Apple Podcasts'} ↗</a>` : ''}</div>
+    <div class="pod-acts"><a class="pod-ext" href="${esc(safeUrl(s.spotify))}" target="_blank" rel="noopener">In Spotify öffnen ↗</a>${s.link ? `<a class="pod-ext" href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener">${s.yt ? 'YouTube' : 'Apple Podcasts'} ↗</a>` : ''}</div>
     <ol class="pod-eps">${eps.map((e, i) => {
       const on = podState.id === s.id && podState.i === i, playing = on && !a.paused;
       const fresh = e.at && Date.now() - Date.parse(e.at) < 3 * 864e5;
@@ -2297,8 +2298,8 @@ function renderPodNow() {
       <button type="button" data-act="pod-done" aria-label="Als gehört markieren">${svg('<path d="M5 12l5 5 9-10"/>')}Gehört</button>
       <button type="button" data-act="pod-share" aria-label="Folge teilen">${svg('<path d="M12 3v12M7 8l5-5 5 5M5 14v5h14v-5"/>')}</button></div>
     ${q.length ? `<div class="pn-queue"><div class="pn-qh"><b>Danach</b><label><input type="checkbox" id="podAuto"${podAuto() ? ' checked' : ''}> automatisch</label></div>
-      ${q.map((x) => `<button type="button" class="pn-q" data-act="pod-play" data-id="${esc(x.s.id)}" data-i="${x.i}" aria-label="Abspielen: ${esc(x.e.title)}">${podImg(x.s, 'pod-cov sm')}<span><b>${esc(x.e.title)}</b><small>${esc(x.s.name)}${x.e.dur ? `, ${podLen(x.e.dur)}` : ''}</small></span></button>`).join('')}</div>` : ''}
-    <div class="pn-foot"><a href="${esc(s.spotify)}" target="_blank" rel="noopener">In Spotify öffnen</a><button type="button" data-act="pod-close">Player schliessen</button></div>
+      ${q.map((x) => `<button type="button" class="pn-q" data-act="pod-play" data-id="${esc(x.s.id)}" data-i="${esc(x.i)}" aria-label="Abspielen: ${esc(x.e.title)}">${podImg(x.s, 'pod-cov sm')}<span><b>${esc(x.e.title)}</b><small>${esc(x.s.name)}${x.e.dur ? `, ${podLen(x.e.dur)}` : ''}</small></span></button>`).join('')}</div>` : ''}
+    <div class="pn-foot"><a href="${esc(safeUrl(s.spotify))}" target="_blank" rel="noopener">In Spotify öffnen</a><button type="button" data-act="pod-close">Player schliessen</button></div>
   </div>`;
   podTick();
 }
@@ -2610,7 +2611,7 @@ function searchMark(name, q) {
 function searchListHtml() {
   if (!players) return `<li class="ps-empty">${esc(playersError || 'Lade Spieler …')}</li>`;
   const m = model(), q = searchState.q;
-  const row = (p, i) => `<li role="option" id="ps-o${i}" data-i="${i}" aria-selected="${i === searchState.sel}">${playerImg(p, 'pimg sm')}<span class="ps-nm"><b>${searchMark(p.name, q)}</b><small>${esc(m?.teams?.[p.team]?.name || short(p.team))} · ${p.gp} ${p.gp === 1 ? 'Spiel' : 'Spiele'}</small></span><span class="ps-v num"><b>${de1(p.pts)}</b>Pkt.</span></li>`;
+  const row = (p, i) => `<li role="option" id="ps-o${i}" data-i="${i}" aria-selected="${i === searchState.sel}">${playerImg(p, 'pimg sm')}<span class="ps-nm"><b>${searchMark(p.name, q)}</b><small>${esc(m?.teams?.[p.team]?.name || short(p.team))} · ${esc(p.gp)} ${p.gp === 1 ? 'Spiel' : 'Spiele'}</small></span><span class="ps-v num"><b>${de1(p.pts)}</b>Pkt.</span></li>`;
   let groups;
   if (q.trim()) {
     const hits = searchHits(q);
