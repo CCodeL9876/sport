@@ -7,7 +7,7 @@ export const photoUrl = (code) => `${PL}/photos/players/110x140/${Number(code)}.
 export const spaced = (n) => String(n).replace(/\.(?=\p{L})/u, '. '); // FPL schreibt «B.Fernandes»
 const SHORT = { 'Brighton & Hove Albion': 'Brighton', 'AFC Bournemouth': 'Bournemouth', 'Manchester United': 'Man United', 'Manchester City': 'Man City', 'Tottenham Hotspur': 'Tottenham', 'Nottingham Forest': 'Nottingham', 'Newcastle United': 'Newcastle', 'Leeds United': 'Leeds', 'Coventry City': 'Coventry', 'Hull City': 'Hull', 'Ipswich Town': 'Ipswich' };
 export const short = (n) => SHORT[n] || n;
-export const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const count = (n, one, many) => `${Number(n) || 0} ${Number(n) === 1 ? one : many}`;
 export const comma = (x, d = 2) => Number(x).toFixed(d).replace('.', ',').replace('-', '−');
 // Rundes Foto; lädt es nicht, bleibt der Anfangsbuchstabe (Fehlerbehandlung für «img.ph» in fussball.js)
 export const face = (code, name) => `<span class="rp-ph${code ? ' photo' : ''}"><b>${esc(spaced(name).replace(/^.*\. /, '').slice(0, 1))}</b>${code ? `<img class="ph" src="${photoUrl(code)}" alt="" loading="lazy">` : ''}</span>`;
@@ -20,7 +20,7 @@ export const tabBar = (list, cur) => `<div class="fb-seg rp-tabs" role="tablist"
 export const deep = (k) => (k[1] === '#ffffff' || k[1] === '#111111' || k[0].startsWith('#1') ? k : [k[1], '#ffffff']);
 export const teamKit = (name) => deep(kitOfName(name));
 
-const MON = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
+export const MON = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
 const parts = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 export function dateOf(utc, time = false) {
   const d = new Date(utc); if (!utc || Number.isNaN(d.getTime())) return 'noch offen';
@@ -51,4 +51,7 @@ export function injury(p) {
   if (ch === 100) return null;
   return ch ? { what, when: `${ch} %`, level: ch >= 75 ? 'ok' : 'md' } : { what, when: 'offen', level: 'no' };
 }
+// Ausgang eines Spiels als Klasse; Schwierigkeit des Gegners (FPL, 1 bis 5) als Text und Klasse
+export const resOf = (g) => (g.us > g.them ? 'w' : g.us < g.them ? 'l' : 'd');
+export const hard = (d) => (d <= 2 ? ['leicht', 'ok'] : d === 3 ? ['mittel', 'md'] : ['schwer', 'no']);
 export const chip = (i) => `<em class="rp-chip ${i.level}">${esc(i.when)}</em>`;

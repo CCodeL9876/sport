@@ -1,19 +1,18 @@
 // Spielvorschau (zurzeit Premier League): dieselbe Seite wie der Spielbericht, solange das Spiel noch nicht läuft. Vier Fragen, jede mit
 // dem Ergebnis im Titel. Daten: ?fbpreview= (supabase/functions/fussball); Laden und Navigation in fussball.js
 import { kitOfName, pair } from '../teamfarben.js';
-import { esc, card, comma, count, crest, deep, injury, backOn, note, short, spaced, tabBar, topBar } from './seiten.js';
+import { esc, card, comma, count, crest, deep, injury, backOn, note, resOf, short, spaced, tabBar, topBar } from './seiten.js';
 import { inkOf } from './bericht.js';
 
 // Balken: Ausweichtrikots in Weiss bleiben auf dunklem Grund weiss statt grau
 const barInk = (k, bg) => (k[0] === '#ffffff' && bg !== '#eef5f0' ? k[0] : inkOf(k, bg));
 
-const resOf = (g) => (g.us > g.them ? 'w' : g.us < g.them ? 'l' : 'd');
 const points = (t) => t.form.reduce((a, g) => a + (g.us > g.them ? 3 : g.us === g.them ? 1 : 0), 0);
 const qa = (q, a, body) => `<section class="rp-card pv-q"><p>${q}</p><h3>${esc(a)}</h3>${body}</section>`;
 const MON = ['Jan.', 'Feb.', 'März', 'April', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
 
 // ---------- Wer ist besser drauf? ----------
-export function formText(h, a) {
+function formText(h, a) {
   const x = points(h), y = points(a), n = Math.min(h.form.length, a.form.length);
   if (x === y) return `Beide holten ${count(x, 'Punkt', 'Punkte')} aus ${n === 1 ? 'dem letzten Spiel' : `den letzten ${n} Spielen`}`;
   const [t, p, o, q] = x > y ? [h, x, a, y] : [a, y, h, x];
@@ -24,7 +23,7 @@ const chips = (t) => `<div class="pv-form">${crest(t.code)}<div class="rp-form">
 
 // ---------- Wo entscheidet sich das Spiel? ----------
 // Der Angriff, der am meisten Platz bekommt: eigene Chancen und zugelassene Chancen des Gegners, verglichen mit dem Ligaschnitt
-export function keyDuel(h, a, avg) {
+function keyDuel(h, a, avg) {
   const duel = (att, def) => ({ att, def, v: (att.xg.f + def.xg.a) / 2 });
   const [top, low] = [duel(h, a), duel(a, h)].sort((x, y) => y.v - x.v), L = avg || 1.4;
   if (top.v >= L * 1.12) return { ...top, title: `Viel Platz für den Angriff von ${short(top.att.n)}` };
@@ -46,7 +45,7 @@ function duelCard(h, a, avg) {
 // ---------- Wer fehlt? ----------
 // Wer bis zum Spiel zurück sein sollte, fehlt nicht
 export const missing = (t, utc) => t.out.map((p) => ({ p, i: injury(p) })).filter((x) => x.i && !(backOn(x.p, utc) <= Date.parse(utc))).sort((x, y) => y.p.min - x.p.min);
-export function missText(h, a, utc) {
+function missText(h, a, utc) {
   const both = [h, a].flatMap((t) => missing(t, utc).map((x) => ({ ...x, share: t.games ? x.p.min / (t.games * 90) : 0 })));
   if (!both.length) return 'Beide Teams sind komplett';
   // Sichere Ausfälle vor fraglichen, sonst nach Einsatzzeit
@@ -61,7 +60,7 @@ function missCol(t, utc) {
 }
 
 // ---------- Was sagt die Statistik? ----------
-export function duelsText(h, a, d) {
+function duelsText(h, a, d) {
   if (d.n === 1) return d.d ? 'Das letzte Duell endete unentschieden' : `${short(d.w ? h.n : a.n)} gewann das letzte Duell`;
   if (d.w === d.l) return d.w ? `Ausgeglichen: je ${count(d.w, 'Sieg', 'Siege')} in ${d.n} Duellen` : `${d.n === 2 ? 'Beide' : `Alle ${d.n}`} letzten Duelle endeten unentschieden`;
   const [t, w] = d.w > d.l ? [h, d.w] : [a, d.l];

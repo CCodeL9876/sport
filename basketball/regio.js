@@ -155,7 +155,7 @@ function tableView() {
   const hasPts = data.table.every((r) => r.pts != null);
   const official = IS_SBL && data.tableSrc === 'swiss.basketball';
   const rows = data.table.map((r) => `<tr class="${isFav(r.t) ? 'mine' : ''}" data-fav="${esc(favKey(r.t))}">
-    <td class="num">${r.rank}</td><td class="team">${crest(r.t)}<span>${esc(teamName(r.t))}</span></td><td class="num">${r.gp}</td><td class="num">${r.w}–${r.l}</td>
+    <td class="num">${esc(r.rank)}</td><td class="team">${crest(r.t)}<span>${esc(teamName(r.t))}</span></td><td class="num">${esc(r.gp)}</td><td class="num">${esc(r.w)}–${esc(r.l)}</td>
     <td class="num">${r.pf - r.pa > 0 ? '+' : ''}${r.pf - r.pa}</td>${hasPts ? `<td class="num"><b>${esc(r.pts)}</b></td>` : ''}</tr>`).join('');
   return `<section class="rg-sec"><h2>Tabelle</h2><div class="rg-table-wrap"><table class="rg-table">
     <thead><tr><th>#</th><th>Team</th><th>Sp</th><th>S–N</th><th>Diff</th>${hasPts ? '<th>Pkt</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -296,7 +296,7 @@ function gameHtml(g) {
   const state = g.st === 'live' ? `<i class="live-dot" aria-hidden="true"></i>${esc(stateLabel(g))}${g.clk && g.clk !== '00:00' ? ` · ${esc(g.clk)}` : ''}` : g.st === 'ft' ? 'Schluss' : 'Noch nicht gestartet';
   const n = Math.max(g.hq.length, g.aq.length, 4);
   const qh = Array.from({ length: n }, (_, i) => `<th>${i < 4 ? `${i + 1}.` : `OT${n > 5 ? i - 3 : ''}`}</th>`).join('');
-  const qr = (t, q) => `<tr><td class="team">${crest(t)}${esc(t.c || t.n)}</td>${Array.from({ length: n }, (_, i) => `<td class="num">${q[i] ?? ''}</td>`).join('')}<td class="num"><b>${esc(t.score)}</b></td></tr>`;
+  const qr = (t, q) => `<tr><td class="team">${crest(t)}${esc(t.c || t.n)}</td>${Array.from({ length: n }, (_, i) => `<td class="num">${esc(q[i])}</td>`).join('')}<td class="num"><b>${esc(t.score)}</b></td></tr>`;
   const side = boxTab === 'a' ? g.a : g.h;
   const pl = [...side.pl].sort((x, y) => y.start - x.start || y.pts - x.pts);
   const box = pl.map((p) => `<tr${p.start ? ' class="st"' : ''}><td class="num no">${esc(p.no)}</td><td class="pn">${esc(p.n)}</td><td class="num">${esc(p.min || '–')}</td><td class="num"><b>${esc(p.pts)}</b></td><td class="num">${esc(p.reb)}</td><td class="num">${esc(p.ast)}</td><td class="num">${esc(p.fg)}</td><td class="num">${esc(p.p3)}</td><td class="num">${esc(p.ft)}</td><td class="num">${esc(p.pf)}</td></tr>`).join('');
@@ -304,14 +304,14 @@ function gameHtml(g) {
   return `<div class="box-in"><div class="box-top"><h2>SB League${g.round ? ` · Runde ${esc(g.round)}` : ''}</h2><button type="button" class="box-close" data-close aria-label="Schliessen">×</button></div>
   <div class="box-body">
   <div class="box-score"><div class="box-team">${crest(g.h, 'lg')}<b>${esc(g.h.n)}</b>${g.h.coach ? `<small>Trainer ${esc(g.h.coach)}</small>` : ''}</div>
-    <div class="rg-big num">${g.h.score} : ${g.a.score}</div>
+    <div class="rg-big num">${esc(g.h.score)} : ${esc(g.a.score)}</div>
     <div class="box-team">${crest(g.a, 'lg')}<b>${esc(g.a.n)}</b>${g.a.coach ? `<small>Trainer ${esc(g.a.coach)}</small>` : ''}</div></div>
   <p class="rg-state${g.st === 'live' ? ' is-live' : ''}">${state}</p>
   <div class="rg-table-wrap"><table class="rg-table rg-q"><thead><tr><th></th>${qh}<th>Total</th></tr></thead><tbody>${qr(g.h, g.hq)}${qr(g.a, g.aq)}</tbody></table></div>
   ${feed ? `<h3 class="rg-h">Letzte Körbe</h3><ul class="rg-pbp">${feed}</ul>` : ''}
   ${side.pl.length ? `<h3 class="rg-h">Box-Score</h3><div class="rg-filter" role="group" aria-label="Team"><button type="button" data-boxtab="h" aria-pressed="${boxTab === 'h'}">${esc(g.h.n)}</button><button type="button" data-boxtab="a" aria-pressed="${boxTab === 'a'}">${esc(g.a.n)}</button></div>
   <div class="rg-table-wrap"><table class="rg-table rg-box"><thead><tr><th>#</th><th>Spieler</th><th>Min</th><th>Pkt</th><th>Reb</th><th>Ass</th><th>FG</th><th>3P</th><th>FW</th><th>F</th></tr></thead><tbody>${box}</tbody></table></div>
-  <p class="rg-src">Fett: Startfünf zuoberst. Teamwerte: ${side.tot.fg}% FG, ${side.tot.p3}% 3P, ${side.tot.ft}% FW, ${side.tot.reb} Rebounds, ${side.tot.ast} Assists, ${side.tot.to} Ballverluste.</p>` : ''}
+  <p class="rg-src">Fett: Startfünf zuoberst. Teamwerte: ${esc(side.tot.fg)}% FG, ${esc(side.tot.p3)}% 3P, ${esc(side.tot.ft)}% FW, ${esc(side.tot.reb)} Rebounds, ${esc(side.tot.ast)} Assists, ${esc(side.tot.to)} Ballverluste.</p>` : ''}
   <p class="rg-src">Live-Statistik: FIBA LiveStats.</p></div></div>`;
 }
 

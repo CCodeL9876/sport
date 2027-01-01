@@ -1,6 +1,6 @@
 // Mein Sport: die Partien aller Teams (Liste nach Tagen, Kalender) und die Seite eines Teams. Nur Darstellung; Daten, Spoilerschutz und
 // Navigation stehen in meinsport.js. «h» bündelt dessen Helfer: esc, crest, hidden, gkey, favSide, dayKey, hhmm, tvText, rankOf, kitsOf
-import { injury, photoUrl, spaced, comma } from '../fussball/seiten.js';
+import { injury, photoUrl, spaced, comma, hard } from '../fussball/seiten.js';
 
 const DAY = 864e5;
 const fmt = (o) => { const f = new Intl.DateTimeFormat('de-CH', { timeZone: 'UTC', ...o }); return (key) => f.format(new Date(`${key}T12:00:00Z`)); };
@@ -9,7 +9,6 @@ function dayTitle(h, key) {
   const now = Date.now(), name = { [h.dayKey(now)]: 'Heute', [h.dayKey(now + DAY)]: 'Morgen', [h.dayKey(now - DAY)]: 'Gestern' }[key];
   return `${name ? `${name}, ` : ''}${long(key)}`;
 }
-const hard = (d) => (d <= 2 ? ['leicht', 'ok'] : d === 3 ? ['mittel', 'md'] : ['schwer', 'no']);
 const resOf = (us, them) => (us > them ? ['w', 'Sieg', 'S'] : us < them ? ['l', 'Niederlage', 'N'] : ['d', 'Unentschieden', 'U']);
 
 // Eine Partie als Zeile; Resultate mit Spoilerschutz erst nach dem Antippen

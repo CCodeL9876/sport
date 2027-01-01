@@ -18,6 +18,8 @@ async function post(fn, body, opt = {}) {
 }
 // Womit sich dieses Gerät ausweist: Token, sonst Name + PIN; null = nicht angemeldet
 const auth = () => (get('el-token') ? { token: get('el-token') } : get('el-profile-name') && get('el-profile-pin') ? { gate: get('el-gate-key'), name: get('el-profile-name'), pin: get('el-profile-pin') } : null);
+// Kürzel für den runden Knopf: «Max Muster» → MM
+export const initials = (n) => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
 export const signedIn = () => Boolean(get('el-profile-name') && auth());
 export function forget() { for (const k of ['el-token', 'el-profile-pin', 'el-profile-name']) put(k, ''); }
 

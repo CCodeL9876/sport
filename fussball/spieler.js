@@ -6,7 +6,7 @@ import { kitOfName } from '../teamfarben.js';
 const POS = { 1: 'Torhüter', 2: 'Verteidigung', 3: 'Mittelfeld', 4: 'Sturm' };
 const MATES = { 1: 'Torhüter', 2: 'Verteidiger', 3: 'Mittelfeldspieler', 4: 'Stürmer' };
 const marks = (g) => `${'<i class="g">T</i>'.repeat(Math.min(g.g, 4))}${'<i class="a">V</i>'.repeat(Math.min(g.a, 4))}`;
-const tile = (v, t, s) => `<div><b>${v}</b><span>${t}</span><small>${s}</small></div>`;
+const tile = (v, t, s) => `<div><b>${esc(v)}</b><span>${esc(t)}</span><small>${esc(s)}</small></div>`;
 const nth = (r, v) => (v > 0 && r <= 20 ? `${r}. der Liga` : '');
 
 function seasonTab(d) {
@@ -22,7 +22,7 @@ function seasonTab(d) {
   const course = last.length ? card(`Letzte ${last.length === 1 ? 'Partie' : `${last.length} Spiele`}`, `<div class="rp-bars" role="img" aria-label="${esc(label)}">${bars}</div>${note(`${key}${attack ? 'Die Balken zeigen, wie viele Tore und Vorlagen nach den Chancen zu erwarten waren.' : 'Die Balken zeigen die Punkte der Spielwertung.'}`)}`) : '';
   const c = d.cmp || { rows: [] };
   const compare = card('Im Vergleich', c.rows.length ? c.rows.map((x) => `<div class="rp-cmp"><p><span>${esc(x.k)}</span><b>${comma(x.v)}</b></p><div><i style="width:${(100 - (x.r - 1) / Math.max(1, c.n) * 100).toFixed(1)}%"></i></div><small>${esc(x.r)}. von ${esc(c.n)}</small></div>`).join('')
-    : note(`Zu wenig gespielt für einen Vergleich (nötig sind ${c.need || 180} Minuten).`), c.rows.length ? `${MATES[p.pos] || 'Spieler'}, pro 90 Min.` : '');
+    : note(`Zu wenig gespielt für einen Vergleich (nötig sind ${Number(c.need) || 180} Minuten).`), c.rows.length ? `${MATES[p.pos] || 'Spieler'}, pro 90 Min.` : '');
   const cols = p.pos === 1 ? [['cs', 'Ohne Gegentor'], ['sv', 'Paraden']] : [['g', 'Tore'], ['a', 'Vorlagen']];
   const rows = [{ s: d.season, ...p }, ...d.past];
   const seasons = d.past.length ? card('Saisons', `<table class="rp-tab"><thead><tr><th><span class="sr-only">Saison</span></th>${cols.map(([, t]) => `<th>${t}</th>`).join('')}<th>Minuten</th></tr></thead><tbody>${rows.map((x) => `<tr><th>${esc(x.s)}</th>${cols.map(([k]) => `<td>${Number(x[k]) || 0}</td>`).join('')}<td>${Number(x.min) || 0}</td></tr>`).join('')}</tbody></table>`, 'Premier League') : '';
@@ -57,9 +57,11 @@ export function careerCards({ d, career, height, place, land, logoOf }) {
   const caps = sum(nat, 'gp'), tiles = [[sum(clubs, 'gp'), 'Ligaspiele', 'im Verein'], ...(p.pos === 1 ? [] : [[sum(clubs, 'g'), 'Ligatore', 'im Verein']]), ...(caps ? [[caps, 'Länderspiele', p.pos === 1 ? '' : count(sum(nat, 'g'), 'Tor', 'Tore')]] : [])];
   return sheet + (career.length ? `<div class="rp-tiles" style="grid-template-columns:repeat(${tiles.length},1fr)">${tiles.map((t) => tile(...t)).join('')}</div>${list('Vereine', clubs)}${list('Nationalteam', nat)}${list('Jugend', youth)}` : card('Karriere', note('Zur Karriere gibt es keine Angaben.')));
 }
+// Vor- und Nachname trennen: «Virgil | van Dijk»
+const cutOf = (n) => { const i = n.search(/ (?:van|von|de|der|den|dos|da|di|el|le|la|mac) /i); return i > 0 ? i : n.lastIndexOf(' '); };
 // d = Antwort (null = lädt), name/team = bekannt, bevor die Daten da sind, career = fertiger Reiter «Profil», land = Name des Landes
 export function playerPage({ d, name, team, tab, fixture, career, land, age }) {
-  const p = d?.p, club = d?.team?.n || team || '', [bg, fg] = teamKit(club), full = p ? p.fn : spaced(name || 'Spieler'), cut = full.search(/ (?:van|von|de|der|den|dos|da|di|el|le|la|mac) /i) > 0 ? full.search(/ (?:van|von|de|der|den|dos|da|di|el|le|la|mac) /i) : full.lastIndexOf(' '); // «Virgil | van Dijk»
+  const p = d?.p, club = d?.team?.n || team || '', [bg, fg] = teamKit(club), full = p ? p.fn : spaced(name || 'Spieler'), cut = cutOf(full);
   const i = p && injury(p), facts = [POS[p?.pos], age ? `${age} Jahre` : '', land].filter(Boolean).join(', ');
   const head = `<div class="rp-pl" style="background:${bg};color:${fg}"><div>${club ? `<button type="button" class="rp-club" data-act="fb-team" data-team="${esc(club)}">${crest(d?.team?.code)}${esc(club)}</button>` : ''}
       <h3${full.length > 22 ? ' class="long"' : ''}>${cut > 0 ? `${esc(full.slice(0, cut))}<br>${esc(full.slice(cut + 1))}` : esc(full)}</h3><p>${esc(facts)}</p>${i ? `<p class="rp-out">${i.level === 'no' ? `${esc(i.what)}, ${i.when === 'offen' ? 'Rückkehr offen' : esc(i.when)}` : `${esc(i.what)}, ${esc(i.when)} Chance auf Einsatz`}</p>` : ''}</div>

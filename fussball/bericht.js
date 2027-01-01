@@ -15,7 +15,7 @@ export const inkOf = (k, bg) => readable(k[2] || (k[0] === '#ffffff' ? k[1] : k[
 const minuteOf = (v) => { const x = /^(\d+)(?:\+(\d+))?/.exec(String(v ?? '')); return x ? [Number(x[1]), Number(x[2] || 0)] : null; };
 
 // Tore in Reihenfolge mit laufendem Stand; null, wenn sie nicht zum Spielstand passen
-export function goalLine(m, goals) {
+function goalLine(m, goals) {
   if (!goals || goals.length !== (m.hs ?? 0) + (m.as ?? 0) || goals.filter((g) => g.s === 1).length !== (m.hs ?? 0)) return null;
   const list = goals.map((g, i) => ({ ...g, t: minuteOf(g.m), i }));
   const known = list.every((g) => g.t);
@@ -25,7 +25,7 @@ export function goalLine(m, goals) {
   return { list, known };
 }
 // Eine Zeile zum Spiel: laufend die Minute, danach das Auffälligste (Wende, spätes Tor), sonst der Halbzeitstand
-export function storyLine(m, line) {
+function storyLine(m, line) {
   if (m.st === 'ht') return 'Halbzeit';
   if (m.st === 'live') return m.min ? `${m.min}. Minute` : 'Läuft';
   const half = m.ht ? `Halbzeit ${m.ht}` : 'Schluss';
@@ -48,7 +48,7 @@ export function storyLine(m, line) {
   return last.t[0] >= 80 ? `Ausgleich in der ${last.m}. Minute` : half;
 }
 // Was die Chancen sagen: wer besser war und wer auffällig viel oder wenig daraus gemacht hat
-export function xgText(m, xg) {
+function xgText(m, xg) {
   const d = xg[0] - xg[1], even = Math.abs(d) < 0.4, better = d > 0 ? m.h : m.a, won = Math.sign(m.hs - m.as) === Math.sign(d);
   const [who, more] = [[m.h, m.hs - xg[0]], [m.a, m.as - xg[1]]].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
   const use = more >= 1.2 ? 'nutzte sie ungewöhnlich gut' : more <= -1.2 ? 'machte zu wenig daraus' : '';
@@ -119,7 +119,7 @@ export function reportHtml({ m, rep, goals, stats, tab, bg, logo, lineup, statsB
   }
   return `<div class="rp-in" style="--rh:${inkOf(h, bg)};--ra:${inkOf(a, bg)}">
     ${topBar(`Premier League${round ? `, ${round}` : ''}`)}
-    <div class="rp-box">${side(h, m.h, m.hl)}<div class="rp-score" role="img" aria-label="${done ? `${m.hs} zu ${m.as}` : 'Spielstand folgt'}"><b style="color:${h[1]}">${done ? m.hs : '–'}</b><b style="color:${a[1]}">${done ? m.as : '–'}</b></div>${side(a, m.a, m.al)}<p class="rp-story${m.st === 'ft' ? '' : ' live'}">${esc(storyLine(m, exact ? line : null))}</p></div>
+    <div class="rp-box">${side(h, m.h, m.hl)}<div class="rp-score" role="img" aria-label="${done ? esc(`${m.hs} zu ${m.as}`) : 'Spielstand folgt'}"><b style="color:${h[1]}">${done ? esc(m.hs) : '–'}</b><b style="color:${a[1]}">${done ? esc(m.as) : '–'}</b></div>${side(a, m.a, m.al)}<p class="rp-story${m.st === 'ft' ? '' : ' live'}">${esc(storyLine(m, exact ? line : null))}</p></div>
     ${tabBar([['report', 'Bericht'], ['stats', 'Statistik'], ['lineup', 'Aufstellung']], tab)}
     <div class="rp-body" role="tabpanel">${body}</div></div>`;
 }

@@ -2,7 +2,7 @@
 // nach Namen. Sie stehen immer als CSS-Variablen im Markup (--ka Fläche, --kb Schrift, --kl Balken/Linie); sichtbar werden sie nur
 // mit data-look="trikot" auf <html> (trikot.css, meinsport.css). Teams ohne Eintrag bekommen ein neutrales Dunkelgrau.
 const W = '#ffffff', S = '#111111', NEUTRAL = ['#333333', W];
-export const KIT = { BAR: ['#a50044', W], PAR: ['#111111', W], OLY: ['#d20319', W], PAM: ['#ec6b23', S], BES: ['#111111', W],
+const KIT = { BAR: ['#a50044', W], PAR: ['#111111', W], OLY: ['#d20319', W], PAM: ['#ec6b23', S], BES: ['#111111', W],
   VIR: ['#111111', W], DUB: ['#775637', W], ASV: ['#1b1b1b', W], PRS: ['#111111', W], MUN: ['#dc0a35', W],
   PAN: ['#01693d', W], MAD: [W, '#0153a0'], TEL: ['#f7d417', '#1d3676'], BAS: ['#082240', W], RED: ['#d8000f', W],
   MIL: ['#ab1c2e', W], IST: ['#092c74', W], HTA: ['#d71921', W], ZAL: ['#00753a', W], ULK: ['#14284b', '#fff200'] };

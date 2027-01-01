@@ -6,6 +6,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { tvOf } from './tv.js';
 import * as konto from '../profil.js';
 import { kitOfName, tint } from '../teamfarben.js';
+import { esc, MON } from './seiten.js';
 import { hasPage, hasReport, reportHtml } from './bericht.js';
 import { previewHtml } from './vorschau.js';
 import { chanceHtml, courseHtml, elevenHtml, pickTeam } from './saison.js';
@@ -18,7 +19,6 @@ const DATA_URL = `${SUPABASE_URL}/functions/v1/fussball`;
 const LIVE_POLL_MS = 60 * 1000;
 const IDLE_POLL_MS = 10 * 60 * 1000;
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const MON = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
 
 const store = {
   get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
@@ -74,7 +74,6 @@ function settleFav() {
 }
 
 const $ = (sel) => document.querySelector(sel);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const zParts = (d, opts) => {
   const o = {};
   try { new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hourCycle: 'h23', ...opts }).formatToParts(d).forEach((x) => { o[x.type] = x.value; }); } catch { /* alter Browser */ }
@@ -103,7 +102,7 @@ const lastSum = new Map(); // id → Tore beim letzten Laden (neues Tor erkennen
 const goalsOf = (m) => m.goals || goalsCache.get(m.id)?.goals;
 const detailTab = new Map(); // Premier League aufgeklappt: 'goals' | 'lineup' | 'stats'
 const detailCache = new Map(); // `${id}|${kind}` → Antwort von ?fbdetail=
-const lastFlaps = new Map();
+const lastFlaps = new Map(); // Spielstand-Zeichen der letzten Anzeige: geänderte Blätter klappen um
 
 // Blatt von unten mit Tabelle und Torschützen (grosse Ligen)
 const ZONE_NAME = { up: 'Aufstieg', upq: 'Aufstiegs-Play-offs', cl: 'Champions League', clq: 'CL-Qualifikation', el: 'Europa League', co: 'Conference League', rel: 'Relegation', ab: 'Abstieg',
@@ -115,7 +114,7 @@ const DASH = matchMedia('(min-width:1100px)');
 let focusLg = '', tableLg = ''; // Filter der Spielliste; gewählte Tabelle (leer = erste Liga des Tages)
 let page = null; // offene Seite über der Liste: { t: 'rep' | 'team' | 'pl', id, tab, … }
 const repCache = new Map(); // id → Antwort von ?fbreport=
-let sheet = null; // { id, tab: 'table' | 'scorers' } // Spielstand-Zeichen der letzten Anzeige: geänderte Blätter klappen um
+let sheet = null; // { id, tab: 'table' | 'scorers' }; fromMe: von der Seite «Ich» geöffnet
 
 function dayLabel(key) {
   const today = zDate(new Date());
@@ -153,7 +152,7 @@ const hasExtra = (m) => ['pl', 'ucl', 'efl', 'bl1', 'laliga', 'seriea', 'ligue1'
 // Torminute; unbekannt (Premier League über FPL nach einem Neustart) = leer
 const gmin = (g) => (g.m === '' || g.m == null ? '' : `${esc(g.m)}'`);
 // Torschützen pro Seite (1 Heim, 2 Gast) für die Aufstellung: über die Spieler-ID (Sportradar), sonst über den Nachnamen.
-// Eigentore zählen nicht, sonst stünde der Ball beim falschen Team.
+// Eigentore zählen nicht, sonst stünde das Tor beim falschen Team.
 const plainLast = (n) => String(n || '').replace(/\s*\((Pen\.|Eigentor)\)\s*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().split(/\s+/).pop() || '';
 function scorerMap(m) {
   const sc = { 1: new Map(), 2: new Map() };
@@ -217,10 +216,13 @@ async function loadDetail(m, kind, refresh = false) {
   const k = `${m.id}|${kind}`;
   const cached = detailCache.get(k);
   if (!refresh && cached && (cached.final || cached.available)) return;
+  let d = null;
   try {
     const res = await fetch(`${DATA_URL}?fbdetail=${encodeURIComponent(m.id)}&kind=${kind}`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(30000) });
-    detailCache.set(k, await res.json());
-  } catch { detailCache.set(k, { available: false, message: 'Gerade nicht erreichbar.' }); }
+    if (res.ok) d = await res.json();
+  } catch { /* unten behandelt */ }
+  // Fehlschlag oder leere Antwort beim Nachladen: den letzten guten Stand behalten
+  if (d?.available || !detailCache.get(k)?.available) detailCache.set(k, d || { available: false, message: 'Gerade nicht erreichbar.' });
   render();
 }
 
@@ -379,7 +381,7 @@ function careerTab(p, d) {
   const w = plCache.get(`car:${d.p.code}`)?.d, bb = page.pid ? playerCache.get(page.pid) : null;
   if (!w) return '<section class="rp-card"><p class="rp-note">Lade Karriere …</p></section>';
   const transfers = bb?.transfers?.length ? careerHtml({ career: [], transfers: bb.transfers }) : '';
-  return careerCards({ d, car: w, career: w.career?.length ? w.career : bb?.career || [], height: w.height || bb?.height, place: w.place, land: natInfo(d.p.cc), logoOf: clubLogo }) + (transfers ? `<section class="rp-card">${transfers}</section>` : '')
+  return careerCards({ d, career: w.career?.length ? w.career : bb?.career || [], height: w.height || bb?.height, place: w.place, land: natInfo(d.p.cc), logoOf: clubLogo }) + (transfers ? `<section class="rp-card">${transfers}</section>` : '')
     + `<p class="rp-src">Quellen: Premier League, Wikipedia${transfers ? ', Big Balls' : ''}. Vereine: nur Ligaspiele.</p>`;
 }
 function pageHtml() {
@@ -1138,7 +1140,7 @@ async function loadGoals(m) {
 
 loadGoals.busy = new Set();
 
-// ---------- Kopf: Hell/Dunkel und Profil-Menü (wie im Basketball-Bereich) ----------
+// ---------- Kopf: Hell/Dunkel und Profil-Kürzel (führt zur Seite «Ich») ----------
 const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
@@ -1162,8 +1164,7 @@ function toggleTheme() {
   renderPage();
 }
 // Alle Einstellungen stehen auf der Seite «Ich» (Mein Sport); das Kürzel im Kopf und die Leiste unten führen dorthin
-const initials = (n) => { const w = n.trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
-$('#profileBtn').textContent = initials(store.get('el-profile-name', ''));
+$('#profileBtn').textContent = konto.initials(store.get('el-profile-name', ''));
 function toast(msg) {
   const t = $('#toast'); if (!t) return;
   t.textContent = msg; t.hidden = false;
@@ -1200,7 +1201,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'fb-player') { const b = e.target.closest('[data-pid]'); openLineupPlayer(b.dataset.pid, b.dataset.code, b.getAttribute('aria-label')); return; }
-  if (act === 'fb-goal') { 
+  if (act === 'fb-goal') {
     const b = e.target.closest('[data-mid]'), m = data?.matches.find((x) => x.id === b.dataset.mid), n = b.dataset.name.replace(/\s*\(.*\)$/, '');
     if (m?.l === 'pl') openPage({ t: 'pl', id: `${n}|${m.id}`, tab: 'main', n, teams: `${m.h}|${m.a}`, mid: m.id }); else openScorer(b.dataset.mid, b.dataset.name);
     return;

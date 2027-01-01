@@ -6,7 +6,7 @@ import * as konto from '../profil.js';
 import { days, nextBox, calendar, teamPage } from './partien.js';
 import { mePage } from './ich.js';
 import * as mitteilungen from '../mitteilungen.js';
-import { deep } from '../fussball/seiten.js';
+import { esc, deep } from '../fussball/seiten.js';
 import { kitOf, kitOfName, kitCss, pair, cutOf, setMainKit, plainName } from '../teamfarben.js';
 
 const EL_URL = `${SUPABASE_URL}/functions/v1/euroleague`, FB_URL = `${SUPABASE_URL}/functions/v1/fussball`, CH_URL = `${SUPABASE_URL}/functions/v1/basket`;
@@ -15,7 +15,6 @@ const LIVE_POLL_MS = 60 * 1000, IDLE_POLL_MS = 60 * 60 * 1000; // ohne Spiel: bi
 const TODAY_MAX = 5, FEED_MAX = 4, DAYS_MAX = 6, MISSED_DAYS = 7, FIRST_DAYS = 3, FEED_ALL = 40, RECENT_MS = 30 * 60 * 1000;
 
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* privates Fenster */ } },
@@ -193,11 +192,11 @@ function feedItems(list) {
       const f = flows.get(g.id);
       for (const r of f?.runs || []) {
         const own = r.s > 0 ? r.ra : r.rb, opp = r.s > 0 ? r.rb : r.ra;
-        out.push({ at: g.at + r.t1 * 3000, sport: 'b', tag: quarterTag(r.t1), html: `<b>${own}:${opp}-Lauf von ${esc(r.s > 0 ? g.h : g.a)}</b> · ${esc(r.to[0])}:${esc(r.to[1])}` });
+        out.push({ at: g.at + r.t1 * 3000, sport: 'b', tag: quarterTag(r.t1), html: `<b>${esc(own)}:${esc(opp)}-Lauf von ${esc(r.s > 0 ? g.h : g.a)}</b> · ${esc(r.to[0])}:${esc(r.to[1])}` });
       }
       for (const [q, name] of [[600, '1. Viertel'], [1200, 'Halbzeit'], [1800, '3. Viertel']]) {
         const last = f?.ev?.filter((e) => e[0] <= q).at(-1);
-        if (last && f.ev.at(-1)[0] > q) out.push({ at: g.at + q * 3000, sport: 'b', tag: quarterTag(q - 1), html: `${name === 'Halbzeit' ? 'Halbzeit' : `Ende ${name}`} · ${esc(g.h)} ${last[1]}:${last[2]} ${esc(g.a)}` });
+        if (last && f.ev.at(-1)[0] > q) out.push({ at: g.at + q * 3000, sport: 'b', tag: quarterTag(q - 1), html: `${name === 'Halbzeit' ? 'Halbzeit' : `Ende ${name}`} · ${esc(g.h)} ${esc(last[1])}:${esc(last[2])} ${esc(g.a)}` });
       }
     }
     if (g.st === 'ft') out.push({ at: endsAt(g), sport: g.sport, tag: 'Ende', html: `<b>Endstand</b> · ${esc(g.h)} ${esc(g.hs)}:${esc(g.as)} ${esc(g.a)}` });
@@ -706,7 +705,6 @@ function openPick() {
   renderPick();
 }
 
-const initialsOf = (n) => { const w = n.trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
 const START_NAME = { meinsport: 'Mein Sport', basketball: 'Basketball', fussball: 'Fussball' };
 const startPage = () => { const v = store.get('el-start', 'meinsport'); return START_NAME[v] ? v : 'meinsport'; };
 
@@ -731,7 +729,7 @@ function drawMe() {
   const box = $('#msMe');
   if (!meOpen() || document.activeElement?.matches?.('#msMe select')) return; // offene Auswahl nicht unter dem Finger wegzeichnen
   const own = catalog().filter(isFavTeam), name = store.get('el-profile-name', ''), main = store.get('el-main', '');
-  const html = mePage({ name, initials: initialsOf(name), teams: elFav.length + fbFav.length + chFav.length, crests: own.filter((t) => t.logo).slice(0, 4).map((t) => crest(t.logo)).join(''),
+  const html = mePage({ name, initials: konto.initials(name), teams: elFav.length + fbFav.length + chFav.length, crests: own.filter((t) => t.logo).slice(0, 4).map((t) => crest(t.logo)).join(''),
     main: elFav.includes(main) ? main : elFav[0] || '', mains: elFav.map((c) => [c, el?.teams?.[c]?.short || c]), start: startPage(), starts: Object.entries(START_NAME),
     theme: document.documentElement.dataset.theme || 'auto', look: document.documentElement.dataset.look === 'trikot' ? 'trikot' : 'klassisch', spoiler: spoilerOn(), push });
   if (html === meHtml && box.firstChild) return;
@@ -912,4 +910,4 @@ if (!leaving) {
   loadNews();
 }
 // Profil-Kürzel im Kopf am Laptop (kopf.js)
-if ($('#profileBtn')) $('#profileBtn').textContent = initialsOf(store.get('el-profile-name', ''));
+if ($('#profileBtn')) $('#profileBtn').textContent = konto.initials(store.get('el-profile-name', ''));

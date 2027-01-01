@@ -11,8 +11,8 @@ export function chanceHtml(d) {
   if (!list.length) return '<p class="fb-x-note">Für diese Saison gibt es noch keine Angaben zu den Chancen.</p>';
   const kind = (t) => (t.c.r - t.c.xr >= JUMP ? 'up' : t.c.xr - t.c.r >= JUMP ? 'dn' : ''), y = (r) => (r - 0.5) * ROW, H = list.length * ROW;
   const line = [...list].sort((a, b) => Math.abs(a.c.r - a.c.xr) - Math.abs(b.c.r - b.c.xr)).map((t) => `<path class="${kind(t)}" d="M0 ${y(t.c.r)}C50 ${y(t.c.r)} 50 ${y(t.c.xr)} 100 ${y(t.c.xr)}"/>`).join('');
-  const left = [...list].sort((a, b) => a.c.r - b.c.r).map((t) => `<button type="button" class="ss-t ${kind(t)}" data-act="fb-team" data-team="${esc(t.n)}" aria-label="${esc(t.n)}, nach Punkten Platz ${t.c.r}, nach Chancen Platz ${t.c.xr}"><span>${esc(short(t.n))}</span>${crest(t.code)}<b>${t.c.r}</b></button>`).join('');
-  const right = [...list].sort((a, b) => a.c.xr - b.c.xr).map((t) => `<button type="button" tabindex="-1" class="ss-t ${kind(t)}" data-act="fb-team" data-team="${esc(t.n)}"><b>${t.c.xr}</b>${crest(t.code)}<span>${esc(short(t.n))}</span></button>`).join('');
+  const left = [...list].sort((a, b) => a.c.r - b.c.r).map((t) => `<button type="button" class="ss-t ${kind(t)}" data-act="fb-team" data-team="${esc(t.n)}" aria-label="${esc(t.n)}, nach Punkten Platz ${esc(t.c.r)}, nach Chancen Platz ${esc(t.c.xr)}"><span>${esc(short(t.n))}</span>${crest(t.code)}<b>${esc(t.c.r)}</b></button>`).join('');
+  const right = [...list].sort((a, b) => a.c.xr - b.c.xr).map((t) => `<button type="button" tabindex="-1" class="ss-t ${kind(t)}" data-act="fb-team" data-team="${esc(t.n)}"><b>${esc(t.c.xr)}</b>${crest(t.code)}<span>${esc(short(t.n))}</span></button>`).join('');
   const gap = d.n - d.xn;
   return `<section class="ss-box"><p class="ss-note">Rechts steht die Tabelle, wie sie nach der Qualität der Torchancen aussehen müsste.</p>
     <div class="ss-slope"><h4>Nach Punkten</h4><h4>Nach Chancen</h4><div class="ss-l">${left}</div><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${line}</svg><div class="ss-r" aria-hidden="true">${right}</div></div>
@@ -29,7 +29,7 @@ export function courseHtml(d, sel) {
   const text = pick.map((t) => `${short(t.n)}: bester Platz ${Math.min(...t.r)}, schlechtester Platz ${Math.max(...t.r)}.`).join(' ');
   const gap = pick.length > 1 ? Math.abs(pick[0].p.at(-1) - pick[1].p.at(-1)) : 0;
   return `<section class="ss-box ss-course"><div><h4>${pick.map((t, i) => `<span class="${i ? 'z' : 'a'}">${esc(short(t.n))}, ${t.r.at(-1)}. Platz</span>`).join('')}</h4>
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Tabellenplatz nach jedem Spieltag. ${text}`)}">${[1, 5, 10, 15, 20].filter((r) => r <= last).map((r) => `<text x="14" y="${(Y(r) + 4).toFixed(1)}" text-anchor="end">${r}</text>`).join('')}${ticks.map((i) => `<text x="${X(i).toFixed(1)}" y="302" text-anchor="middle">${d.rounds[i]}</text>`).join('')}
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Tabellenplatz nach jedem Spieltag. ${text}`)}">${[1, 5, 10, 15, 20].filter((r) => r <= last).map((r) => `<text x="14" y="${(Y(r) + 4).toFixed(1)}" text-anchor="end">${r}</text>`).join('')}${ticks.map((i) => `<text x="${X(i).toFixed(1)}" y="302" text-anchor="middle">${esc(d.rounds[i])}</text>`).join('')}
         ${d.teams.filter((t) => !pick.includes(t)).map((t) => line(t, '')).join('')}${pick[1] ? line(pick[1], 'z') : ''}${pick[0] ? line(pick[0], 'a') : ''}</svg>
       <p class="ss-note">${esc(text)}${pick.length > 1 ? ` ${gap ? `Abstand heute: ${count(gap, 'Punkt', 'Punkte')}.` : 'Beide haben gleich viele Punkte.'}` : ''}</p></div>
     <div><h4>Teams wählen<small>zwei auf einmal</small></h4><div class="ss-pick">${d.teams.map((t) => `<button type="button" data-act="ss-pick" data-code="${Number(t.code)}" aria-pressed="${sel.includes(t.code)}" aria-label="${esc(t.n)}" title="${esc(t.n)}">${crest(t.code)}</button>`).join('')}</div></div></section>
