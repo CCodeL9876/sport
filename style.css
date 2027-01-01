@@ -396,6 +396,22 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   .box-mid .num{font-size:1.9rem;}
 }
 
+/* Fenster in den Farben der Mannschaft (teamfarben.js tint): links Heim, rechts Gast. Helligkeit und Sättigung sind fest, nur der Farbton
+   kommt vom Team, damit die Schrift bei jeder Vereinsfarbe lesbar bleibt. Karten sind durchscheinend und nehmen die Farbe an */
+@supports (color:oklch(from red l c h)){
+  :is(.box, .rp).tint{--tl:0.27;--tc:0.085;--bg:oklch(from var(--t1) var(--tl) min(c, var(--tc)) h);--bg2:oklch(from var(--t2) var(--tl) min(c, var(--tc)) h);
+    --panel:rgba(255,255,255,0.05);--card:rgba(255,255,255,0.08);--card-2:rgba(255,255,255,0.14);--line:rgba(255,255,255,0.17);--text:#fff;--dim:#d3d4df;--faint:#bfc1cf;}
+  :root:root:root :is(.box, .rp).tint{background:linear-gradient(100deg, var(--bg) 18%, var(--bg2) 82%);color:var(--text);}
+  /* Fussball: Reiter und Balken im Ton des Teams statt im Grün des Bereichs */
+  .rp.tint{--pitch:oklch(from var(--t1) 0.47 min(c, 0.14) h);--pitch-hi:oklch(from var(--t1) 0.79 min(c, 0.12) h);}
+  :root[data-theme="light"] .rp.tint{--pitch-hi:var(--pitch);}
+  @media (prefers-color-scheme: light){ :root:not([data-theme="dark"]) .rp.tint{--pitch-hi:var(--pitch);} }
+  .tint .zone-court text{stroke:var(--bg);} .rp.tint :is(.rp-bars, .rp-note, .rp-marks) .g{color:var(--bg);}
+  .tint .pl-table .pl{background:oklch(from var(--t1) calc(var(--tl) + 0.06) min(c, var(--tc)) h);}
+  :root[data-theme="light"] :is(.box, .rp).tint{--tl:0.9;--tc:0.045;--panel:rgba(255,255,255,0.4);--card:rgba(255,255,255,0.62);--card-2:rgba(18,19,40,0.09);--line:rgba(18,19,40,0.16);--text:#14151f;--dim:#3c3e50;--faint:#4b4d60;}
+  @media (prefers-color-scheme: light){ :root:not([data-theme="dark"]) :is(.box, .rp).tint{--tl:0.9;--tc:0.045;--panel:rgba(255,255,255,0.4);--card:rgba(255,255,255,0.62);--card-2:rgba(18,19,40,0.09);--line:rgba(18,19,40,0.16);--text:#14151f;--dim:#3c3e50;--faint:#4b4d60;} }
+}
+
 /* ---------- Heller Modus: gleiche Bausteine, helle Werte. Ohne eigene Wahl folgt die Seite dem iPhone ---------- */
 @media (prefers-color-scheme: light){
   :root:not([data-theme="dark"]){color-scheme:light;

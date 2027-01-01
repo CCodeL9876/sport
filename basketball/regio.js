@@ -2,6 +2,7 @@
 // Gemeinsames Skript; die Seite sagt über <body data-league="sbl|h2l">, welcher Wettbewerb. Daten: Supabase-Funktion „basket“.
 // Umschalter oben (EuroLeague · SB League · 2. Liga) wie in der Mockup-Variante A; Live-Spiele als Fallblatt-Tafel.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
+import { kitOfName, tint } from '../teamfarben.js';
 
 const API = `${SUPABASE_URL}/functions/v1/basket`;
 const LEAGUE = document.body.dataset.league === 'h2l' ? 'h2l' : 'sbl';
@@ -283,6 +284,7 @@ async function refreshGame() {
   try {
     const g = await api(`sblgame=${openId}`);
     const sc = dlg.querySelector('.box-body')?.scrollTop || 0;
+    tint(dlg, kitOfName(g.h.n), kitOfName(g.a.n));
     dlg.innerHTML = gameHtml(g);
     const b = dlg.querySelector('.box-body'); if (b) b.scrollTop = sc;
     if (g.st === 'live') boxTimer = setTimeout(refreshGame, 20000);

@@ -94,19 +94,18 @@
   .rg-days [aria-pressed="true"]{background:var(--text);color:var(--bg);} .rg-days [aria-pressed="true"] small{color:inherit;}
 
   /* Mein Sport: Teams links untereinander statt als Wappen-Leiste */
-  .lt-side .ms-hrow{margin:0 0 6px;} .lt-side .ms-h{margin:0;font-size:1rem;color:var(--text);}
   .lt-side .ms-teams{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;margin:0;padding:0;overflow:visible;}
   .lt-side .ms-av{flex:none;border-top:1px solid var(--line);} .lt-side .ms-av:first-child{border-top:0;}
-  .lt-side .ms-av a{flex-direction:row;gap:10px;min-height:52px;padding:6px 3px;text-align:left;border-radius:10px;}
-  .lt-side .ms-av a:hover{background:var(--card-2);}
+  .lt-side .ms-av button{flex-direction:row;gap:10px;min-height:52px;padding:6px 3px;text-align:left;border-radius:10px;}
+  .lt-side .ms-av button:is(:hover,[aria-pressed="true"]){background:var(--card-2);}
   .lt-side .ms-ring{flex:none;width:34px;height:34px;background:var(--bg);box-shadow:0 0 0 2px var(--c);}
   .lt-side .ms-ring .ms-logo.lg{width:23px;height:23px;} .lt-side .ms-ring .ms-logo.ab.lg{width:32px;height:32px;}
   .lt-side .ms-av b{flex:1;font-size:0.9rem;line-height:1.3;} .lt-side .ms-av em{flex:none;font-size:0.82rem;}
-  .lt-side .ms-av:has(.ms-x) a{padding-right:38px;} .lt-side .ms-x{top:12px;right:2px;width:30px;height:30px;}
+  .lt-side .ms-av button::after{display:none;}
   .lt-side .ms-add{flex:none;flex-direction:row;gap:12px;min-height:48px;padding:6px 3px;border-top:1px solid var(--line);font-size:0.88rem;}
   .lt-side .ms-add span{width:34px;height:34px;font-size:1.1rem;}
   .lt-side .msx-w{padding:14px 16px;border-radius:18px;} .lt-side .msx-wt{font-size:1rem;color:var(--text);}
-  .lt3 .msx-grid{grid-template-columns:repeat(auto-fill, minmax(150px,1fr));}
+  .lt3 .msx-grid{grid-template-columns:minmax(0,1fr);}
   .lt3 .msx-w.wide{grid-column:1 / -1;}
 }
 /* Schmalere Laptops: Teamkarten der EuroLeague untereinander, sonst haben lange Namen keinen Platz */

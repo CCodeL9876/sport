@@ -5,6 +5,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC } from '../config.js';
 import { tvOf } from './tv.js';
 import * as konto from '../profil.js';
+import { kitOfName, tint } from '../teamfarben.js';
 import { hasReport, reportHtml } from './bericht.js';
 import { teamHtml } from './team.js';
 import { playerPage } from './spieler.js';
@@ -448,6 +449,8 @@ function renderPage() {
     document.querySelectorAll('.fb, .fb-tabs').forEach((x) => { x.inert = true; });
     repHtml = '';
   }
+  const pd = page.t === 'rep' ? null : plCache.get(pageId(page))?.d, g = page.t === 'rep' && repGame();
+  if (g) tint(el, kitOfName(g.h), kitOfName(g.a)); else tint(el, kitOfName(page.t === 'team' ? pd?.n || page.id : pd?.team?.n || page.team));
   if (html === repHtml) return;
   repHtml = html;
   const cur = el.contains(document.activeElement) ? document.activeElement.closest('[data-act]') : null, top = el.scrollTop;

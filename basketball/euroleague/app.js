@@ -4,7 +4,7 @@
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC } from '../../config.js';
 import * as konto from '../../profil.js';
-import { kitOf, kitCss, pair, cutOf, setMainKit } from '../../teamfarben.js';
+import { kitOf, kitCss, pair, cutOf, tint, setMainKit } from '../../teamfarben.js';
 
 const FAV_COLOR = { PAN: '#4CC38A', OLY: '#EE5F68', PAM: '#E8935F', ULK: '#5B7CFA' };
 const FAV_PALETTE = ['#4CC38A', '#EE5F68', '#E8935F', '#5B7CFA', '#C86DD7', '#2EC4C6', '#D4A72C', '#8E8CFF'];
@@ -1305,6 +1305,7 @@ function renderBox() {
   const m = model();
   const g = m.games.find((x) => x.code === boxState.code);
   if (!g) { dlg.textContent = ''; return; }
+  tint(dlg, kitOf(g.home), kitOf(g.away));
   const b = boxState.data;
   const status = g.status === 'live' ? `<span class="live-text"><i class="live-dot" aria-hidden="true"></i>Live${liveLabel(g) ? ` · ${esc(liveLabel(g))}` : ''}</span>`
     : g.status === 'final' ? 'Endstand' : `${esc(cap(rel(g.date)))} ${esc(g.time)}`;
@@ -1751,6 +1752,7 @@ function renderTeamPage() {
   const m = model();
   const c = teamCode, t = m.st[c];
   if (!c || !m.teams[c]) { dlg.textContent = ''; return; }
+  tint(dlg, kitOf(c));
   const roster = (players?.players || []).filter((p) => p.team === c).sort((x, y) => y.pts - x.pts || y.gp - x.gp);
   const games = m.games.filter((g) => g.home === c || g.away === c);
   const next = games.filter((g) => g.status !== 'final').slice(0, 3);
@@ -1929,6 +1931,7 @@ function effBlock(id) {
 function renderPlayer() {
   const dlg = $('#playerDlg');
   const d = playerState.data, m = model();
+  tint(dlg, kitOf(d?.team || (players?.players || []).find((x) => x.id === playerState.id)?.team || playerState.team));
   const top = `<div class="box-top"><h2 id="playerTitle">Spielerseite</h2><button type="button" class="box-close" data-act="player-close" aria-label="Schliessen">×</button></div>`;
   if (!d) {
     // Was die Bestenlisten schon wissen (Foto, Name, Team, Saisonschnitt) sofort zeigen; Wurfkarte und Karriere kommen nach

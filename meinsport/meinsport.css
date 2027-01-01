@@ -16,13 +16,11 @@ body:not(.unlocked) .ms, body:not(.unlocked) .ms-tabs{display:none;}
 .ms-pill[hidden]{display:none;}
 .ms-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
 .ms-col{display:flex;flex-direction:column;gap:12px;min-width:0;}
-.ms-h{margin:2px 4px -4px;font-size:0.84rem;font-weight:600;color:var(--dim);}
 .ms-note{margin:0;font-size:0.84rem;color:var(--dim);padding:0 4px;}
 .ms-dot{width:8px;height:8px;border-radius:50%;background:var(--live);flex:none;}
 .ms-logo{width:20px;height:20px;object-fit:contain;flex:none;}
 .ms-logo.lg{width:34px;height:34px;}
 .ms-logo.none{display:inline-block;}
-.ms-av a{color:inherit;text-decoration:none;}
 /* Spiele */
 .ms-av.b,.ms-feed li.b{--c:var(--bk);}
 .ms-av.f,.ms-feed li.f{--c:var(--fb);}
@@ -46,12 +44,6 @@ a.live-hero{text-decoration:none;}
 /* Teams */
 .ms-teams{display:flex;align-items:flex-start;gap:4px;overflow-x:auto;margin:0 -14px;padding:2px 14px 6px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:14px;}
 .ms-teams::-webkit-scrollbar{display:none;}
-/* Als Nächstes und verpasste Resultate */
-/* Als Nächstes: Karten zum Wischen, je Spiel beide Teams mit Platz, Bilanz und Form */
-.ms-hrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:-4px;}
-.ms-hrow .ms-h{margin:2px 4px 0;}
-.ms-edit{border:0;background:none;color:var(--dim);font:inherit;font-size:0.8rem;font-weight:500;min-height:32px;padding:0 4px;cursor:pointer;}
-.ms-edit[aria-pressed="true"]{color:var(--text);font-weight:600;}
 /* Teamwahl */
 .ms-me.ms-pick{width:min(460px, calc(100% - 24px));max-height:min(640px, calc(100dvh - 48px));}
 .ms-pick-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;}
@@ -90,9 +82,9 @@ a.live-hero{text-decoration:none;}
 img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;box-sizing:border-box;}
 
 /* Deine Teams als Wappen-Leiste: Ring in der Sportfarbe, live rot pulsierend, darunter Stand bzw. letztes Resultat */
-.ms-av{position:relative;flex:0 0 70px;scroll-snap-align:start;min-width:0;}
-.ms-av a{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border-radius:12px;}
-.ms-av a:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
+.ms-av{position:relative;flex:0 0 76px;scroll-snap-align:start;min-width:0;}
+.ms-av button{width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border-radius:12px;}
+.ms-av button:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
 .ms-ring{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 0 0 2.5px var(--c), 0 0 0 0 transparent;}
 .ms-av.live{--c:var(--live);}
 .ms-av.live .ms-ring{animation:ms-pulse 1.6s ease-in-out infinite;}
@@ -102,7 +94,6 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 .ms-av b{display:block;max-width:100%;font-size:0.72rem;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ms-av em{display:block;max-width:100%;font-style:normal;font-size:0.68rem;font-weight:600;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ms-av em.w{color:var(--green);} .ms-av em.l{color:var(--coral-text);} .ms-av em.on{color:var(--live);}
-.ms-x{position:absolute;top:-4px;right:2px;width:26px;height:26px;border:0;border-radius:50%;background:var(--card-2);color:var(--text);font-size:0.95rem;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25);}
 .ms-add{flex:0 0 70px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--dim);font:inherit;font-size:0.72rem;font-weight:600;cursor:pointer;padding:0;}
 .ms-add span{width:54px;height:54px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:1.4rem;font-weight:500;color:var(--text);}
 .ms-add:focus-visible span{outline:2px solid var(--blue-hi);outline-offset:2px;}
@@ -117,30 +108,11 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 .msx-heroes-wrap{display:flex;flex-direction:column;gap:8px;}
 .msx-heroes{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;}
 .msx-heroes::-webkit-scrollbar{display:none;}
-.msx-hero{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;gap:12px;padding:16px 16px 18px;border-radius:24px;color:var(--text);text-decoration:none;
-  background:linear-gradient(160deg, color-mix(in srgb, var(--tc) 48%, var(--card)) 0%, var(--card) 82%);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent);}
-.msx-hero:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
 .msx-k{display:flex;justify-content:space-between;gap:10px;font-size:0.78rem;font-weight:600;}
 .msx-k span{display:inline-flex;align-items:center;gap:6px;min-width:0;}
 .msx-k span:last-child{color:var(--dim);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.msx-hero.live .msx-k span:first-child{color:var(--live);}
-.msx-vsrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;}
-.msx-tm{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;min-width:0;}
-.msx-tm b{font-size:0.92rem;font-weight:600;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
-.msx-tm.fav b::after{content:" ★";color:var(--gold);}
 .ms-logo.xl{width:58px;height:58px;}
 .ms-logo.ab.xl{font-size:0.8rem;}
-.msx-sc{font:800 2.9rem/1 var(--mono);letter-spacing:-0.04em;}
-.msx-vs{font:700 1.3rem/1 var(--mono);color:var(--dim);}
-.msx-sub{text-align:center;font-size:0.8rem;color:var(--dim);line-height:1.4;}
-.msx-sub .icon{width:14px;height:14px;vertical-align:-2px;margin-right:3px;}
-.msx-sep{opacity:.5;margin:0 4px;}
-/* Countdown als Fallblatt wie die Live-Tafeln */
-.msx-flaps{display:inline-flex;gap:3px;}
-.msx-flap{width:24px;height:34px;border-radius:5px;display:grid;place-items:center;font:700 1.25rem/1 var(--mono);position:relative;
-  background:linear-gradient(var(--card-2) 50%, color-mix(in srgb, var(--card-2) 82%, var(--bg)) 50%);}
-.msx-flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--bg);}
-.msx-flap.sep{width:10px;background:none;} .msx-flap.sep::after{display:none;}
 .msx-dots{display:flex;justify-content:center;gap:5px;}
 .msx-dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s;}
 .msx-dots i.on{width:16px;background:var(--text);}
@@ -152,18 +124,11 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 /* Kacheln: zwei Spalten auf dem Handy, breite Kacheln über die ganze Zeile */
 .msx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .msx-w{background:var(--card);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:112px;color:var(--text);text-decoration:none;}
-a.msx-w:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
-.msx-w.wide, .msx-w.fill{grid-column:1 / -1;min-height:0;}
+.msx-w.wide{grid-column:1 / -1;min-height:0;}
 .msx-wt{display:flex;align-items:center;gap:6px;font-size:0.74rem;font-weight:600;color:var(--dim);min-width:0;}
 .msx-wt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .msx-wt .ms-logo{width:18px;height:18px;}
-.msx-big{font:800 1.75rem/1.05 var(--mono);letter-spacing:-0.03em;margin-top:auto;}
 .msx-w small{font-size:0.76rem;color:var(--dim);line-height:1.3;}
-.msx-w.res.w{background:color-mix(in srgb, var(--green) 15%, var(--card));} .msx-w.res.w .msx-big{color:var(--green);}
-.msx-w.res.l{background:color-mix(in srgb, var(--coral) 13%, var(--card));} .msx-w.res.l .msx-big{color:var(--coral-text);}
-.msx-w.spoil{background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);}
-.msx-chip{align-self:flex-start;margin-top:auto;border:0;border-radius:10px;padding:6px 11px;background:var(--card-2);color:var(--text);font:inherit;font-size:0.78rem;font-weight:600;cursor:pointer;}
-.msx-chip:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
 .msx-tbl{display:flex;flex-direction:column;}
 .msx-tbl div{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:0.84rem;}
 .msx-tbl div:first-child{border-top:0;}
@@ -179,7 +144,7 @@ a.msx-w:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
 .msx-row b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .msx-row span:last-child{font-family:var(--mono);font-weight:600;font-size:0.82rem;}
 .msx-w .ms-feed{margin:0;}
-@media (min-width:700px){ .msx-grid{grid-template-columns:repeat(4,minmax(0,1fr));} .msx-w.wide{grid-column:span 2;} .msx-w.fill{grid-column:auto;} }
+@media (min-width:700px){ .msx-grid{grid-template-columns:repeat(4,minmax(0,1fr));} .msx-w.wide{grid-column:span 2;} }
 
 /* Live: Fallblatt-Tafel (Farben aus style.css .live-hero) im Plakat der Vereinsfarbe, darunter Details */
 .msx-poster{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;gap:10px;padding:10px 10px 12px;border-radius:24px;color:var(--text);text-decoration:none;
@@ -249,6 +214,74 @@ a.msx-w:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
 .msx-spark path{fill:none;stroke:var(--tc);stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
 .msx-spark-l{display:flex;justify-content:space-between;font-size:0.68rem;color:var(--faint);}
 
+/* ---------- Partien aller Teams und Teamseite (partien.js) ---------- */
+/* Wappen-Leiste: das gewählte Team bekommt einen Strich darunter */
+.ms-av button{position:relative;padding:4px 0 8px;}
+.ms-av button[aria-pressed="true"]::after{content:"";position:absolute;bottom:0;left:50%;width:30px;height:4px;margin-left:-15px;border-radius:2px;background:var(--blue-hi);}
+.ms-av button[aria-pressed="false"] b{font-weight:500;color:var(--dim);}
+.ms-av.all{--c:var(--line);}
+.ms-add{padding-top:4px;}
+.mp-all{display:grid;grid-template-columns:auto auto;gap:2px;} .mp-all .ms-logo{width:16px;height:16px;} .mp-all .ms-logo.ab{font-size:0.3rem;}
+.mp-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:16px;background:var(--panel);}
+.mp-seg button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 6px;border:0;border-radius:12px;background:none;color:var(--dim);font:inherit;font-size:0.92rem;font-weight:600;cursor:pointer;}
+.mp-seg [aria-pressed="true"]{background:var(--text);color:var(--bg);}
+.mp-seg i{font-style:normal;font-size:0.76rem;line-height:1;padding:4px 7px;border-radius:99px;background:var(--coral);color:#fff;}
+.mp-day{display:flex;flex-direction:column;gap:7px;margin-top:4px;}
+.mp-day h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 4px;font-size:0.95rem;font-weight:600;}
+.mp-day h3 small{flex:none;font-size:0.8rem;color:var(--blue-hi);}
+.mp-box{background:var(--card);border-radius:20px;padding:2px 14px;}
+.mp-g{display:flex;align-items:center;gap:12px;min-height:66px;padding:9px 0;color:inherit;text-decoration:none;}
+.mp-g + .mp-g{border-top:1px solid var(--line);}
+.mp-t{flex:none;width:44px;font-weight:600;font-size:0.94rem;} .mp-t.on{color:var(--live);}
+.mp-sds{flex:1;min-width:0;display:grid;gap:5px;}
+.mp-sd{display:flex;align-items:center;gap:8px;min-width:0;font-size:0.94rem;line-height:1.2;color:var(--dim);} .mp-sd.me{font-weight:700;color:var(--text);}
+.mp-sd .ms-logo{width:23px;height:23px;} .mp-sd > span:last-child{min-width:0;overflow-wrap:break-word;}
+.mp-g > small{flex:none;max-width:40%;text-align:right;font-size:0.8rem;line-height:1.35;color:var(--dim);}
+.mp-sc{flex:none;min-width:30px;display:grid;gap:5px;text-align:right;font-size:1rem;line-height:23px;} .mp-sc b{font-weight:700;}
+.mp-show{flex:none;min-height:44px;padding:0 13px;border:0;border-radius:12px;background:var(--card-2);color:var(--text);font:inherit;font-size:0.84rem;font-weight:600;cursor:pointer;}
+.mp-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;padding:0 14px;border:0;border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:0.92rem;font-weight:600;text-decoration:none;cursor:pointer;}
+.mp-g:focus-visible,.mp-show:focus-visible,.mp-more:focus-visible,.mp-seg button:focus-visible,.mp-next:focus-visible,.mp-cal button:focus-visible,.mp-nx:focus-visible,.mp-star:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;border-radius:12px;}
+/* Nächstes Spiel: harte Teilung in den Farben beider Teams */
+.mp-next{position:relative;flex:0 0 100%;scroll-snap-align:center;display:grid;grid-template-columns:1fr 1fr;border-radius:22px;overflow:hidden;color:#fff;text-align:center;text-decoration:none;}
+.mp-half{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:16px 8px 84px;background:var(--ka);color:var(--kb);}
+.mp-half b{font-size:1.08rem;line-height:1.15;max-width:100%;overflow-wrap:break-word;} .mp-half small{font-size:0.84rem;}
+.mp-next .ms-logo.xl{width:60px;height:60px;padding:8px;box-sizing:border-box;border-radius:50%;background:#fff;color:#14152e;}
+.mp-when{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);display:grid;gap:1px;padding:7px 16px 8px;border-radius:14px;background:#14152e;color:#fff;}
+.mp-when b{font-size:1.02rem;line-height:1.2;} .mp-when small{font-size:0.8rem;line-height:1.3;color:#d5d7ee;}
+/* Kalender */
+.mp-cal{background:var(--panel);border-radius:20px;padding:8px;}
+.mp-mo{display:flex;align-items:center;justify-content:space-between;} .mp-mo h3{margin:0;font-size:1rem;font-weight:600;}
+.mp-mo button{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--text);cursor:pointer;} .mp-mo button:disabled{opacity:.3;cursor:default;}
+.mp-kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;} .mp-kal > small{padding:2px 0 4px;text-align:center;font-size:0.78rem;color:var(--dim);}
+.mp-cd{min-width:0;min-height:62px;padding:5px 1px;border:0;border-radius:11px;background:none;color:var(--dim);font:inherit;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;}
+.mp-cd i{font-style:normal;font-size:0.82rem;line-height:1.2;} .mp-cd.has{background:var(--card);color:var(--text);font-weight:600;cursor:pointer;} .mp-cd.off{opacity:.55;}
+.mp-cd.now i{padding:1px 6px;border-radius:8px;background:var(--blue);color:var(--on-color);}
+.mp-cd > span{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:2px;} .mp-cd > span > :only-child{grid-column:1 / -1;}
+.mp-cd .ms-logo{width:17px;height:17px;} .mp-cd .ms-logo.ab{font-size:0.34rem;} .mp-cd em{font-style:normal;font-size:0.68rem;line-height:17px;}
+.mp-cd[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--blue-hi);}
+/* Teamseite */
+.mp-team{background:var(--card);border-radius:22px;padding-bottom:14px;} .mp-team > .mp-more{width:calc(100% - 28px);margin:16px 14px 0;background:var(--card-2);}
+.mp-th{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:16px 14px;border-radius:22px 22px 0 0;background:var(--ka);color:var(--kb);}
+.mp-th .ms-logo.lg{width:58px;height:58px;padding:8px;box-sizing:border-box;border-radius:50%;background:#fff;color:#14152e;}
+.mp-th h2{margin:0;font-size:1.35rem;font-weight:700;line-height:1.12;overflow-wrap:break-word;} .mp-th p{margin:2px 0 0;font-size:0.88rem;} .mp-th strong{font-size:2.6rem;font-weight:700;line-height:1;}
+.mp-form{grid-column:1 / -1;display:flex;gap:5px;} .mp-form i{width:25px;height:25px;display:grid;place-items:center;border-radius:8px;font-style:normal;font-weight:700;font-size:0.8rem;color:#fff;box-shadow:0 0 0 1px #fff5;}
+.mp-form .w{background:#1b7a48;} .mp-form .d{background:#5c6084;} .mp-form .l{background:#a62634;} .mp-form .q{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor;}
+.mp-tb{padding:0 14px;} .mp-tb h3{margin:18px 0 6px;font-size:0.98rem;font-weight:600;}
+.mp-nx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 9px;padding:13px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;}
+.mp-nx small{grid-column:1 / -1;font-size:0.84rem;color:var(--dim);} .mp-nx b{font-size:1.14rem;font-weight:700;} .mp-nx .ms-logo{width:30px;height:30px;}
+.mp-lv{flex:none;font-style:normal;font-size:0.8rem;font-weight:600;padding:3px 9px;border-radius:9px;background:var(--card-2);color:var(--text);white-space:nowrap;}
+.mp-lv.ok{background:#1e6a41;color:#e2ffed;} .mp-lv.md{background:#6d5214;color:#ffefc8;} .mp-lv.no{background:#7a2530;color:#ffe3e6;}
+.mp-tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.mp-star{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0;padding:9px 5px 10px;border-radius:15px;background:color-mix(in srgb, var(--card-2) 62%, var(--card));color:inherit;text-align:center;text-decoration:none;}
+.mp-star .mp-ph{width:58px;height:66px;object-fit:cover;object-position:top;} .mp-star > b{font-size:1.28rem;font-weight:700;line-height:1.1;} .mp-star > span:not(.ms-logo){max-width:100%;font-size:0.88rem;font-weight:600;line-height:1.2;overflow-wrap:break-word;}
+.mp-star small{font-size:0.78rem;line-height:1.3;color:var(--dim);} .mp-star .mp-lv{margin-top:4px;} .mp-star .ms-logo{margin-bottom:3px;}
+.mp-out{margin:0;display:grid;gap:9px;} .mp-out > div{position:relative;padding-left:20px;} .mp-out > div::before{content:"";position:absolute;left:2px;top:6px;width:10px;height:10px;border-radius:50%;background:#d99a1c;} .mp-out .no::before{background:#d8404e;}
+.mp-out dt{font-size:0.84rem;color:var(--dim);} .mp-out dd{margin:0;font-size:0.94rem;}
+.mp-luck{margin:0 0 9px;font-size:0.9rem;color:var(--dim);} .mp-bar{position:relative;height:10px;border-radius:5px;background:var(--card-2);} .mp-bar i{display:block;height:100%;border-radius:5px;background:var(--blue-hi);} .mp-bar u{position:absolute;top:-4px;width:3px;height:18px;margin-left:-3px;border-radius:2px;background:var(--text);}
+@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]) .mp-lv.ok{background:#bfe6cf;color:#0d4b28;} :root:not([data-theme="dark"]) .mp-lv.md{background:#f6e3b4;color:#5a4000;} :root:not([data-theme="dark"]) .mp-lv.no{background:#f8cfd2;color:#7d0f1b;} }
+:root[data-theme="light"] .mp-lv.ok{background:#bfe6cf;color:#0d4b28;} :root[data-theme="light"] .mp-lv.md{background:#f6e3b4;color:#5a4000;} :root[data-theme="light"] .mp-lv.no{background:#f8cfd2;color:#7d0f1b;}
+@media (min-width:820px){ .mp-tb{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;} .mp-cd{min-height:70px;} .mp-cd .ms-logo{width:21px;height:21px;} }
+
 /* ---------- Trikot-Ansicht (data-look="trikot"): «Farbkacheln» ----------
    Gilt nur mit dem Schalter unter «Ich»; Grundfarben und Schriften kommen aus trikot.css. --ka/--kb (Fläche/Schrift eines Teams),
    --k1/--k2 (Heim/Gast) stehen im Markup (meinsport.js, teamfarben.js), --mc/--mx = Farbe des Hauptteams */
@@ -260,28 +293,28 @@ a.msx-w:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
  .ms-top::before{content:"";position:absolute;inset:0 0 -26px;z-index:-1;background:var(--mc, #121212);-webkit-mask:linear-gradient(#000 50%,#0006 72%,transparent);mask:linear-gradient(#000 50%,#0006 72%,transparent);}
  .ms-top h1{font-size:1.7rem;font-weight:800;} .ms-top small{color:inherit;font-size:.92rem;}
  .ms-pill{border:0;background:rgba(12,12,12,.62);color:#fff;}
- .ms-h,.msx-wt,.lt-c h2{color:var(--text);font-weight:800;font-size:1.05rem;} .msx-grid>.msx-w:not(.wide) .msx-wt{font-size:.86rem;font-weight:600;}
+ .msx-wt,.lt-c h2{color:var(--text);font-weight:800;font-size:1.05rem;}
  .ms-tabs{border-radius:99px;background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 8px 30px rgba(0,0,0,.26),0 0 0 1px var(--line);}
  .ms-tabs>*{border-radius:99px;color:var(--dim);} .ms-tabs a[aria-current="page"]{background:var(--mc, #121212);color:var(--mx, #fff);}
  .msx-w,.lt-c,.msx-calm{border-radius:var(--r);background:var(--card);padding:14px 16px;}
- .msx-big{font:800 2.5rem/.95 var(--cond);letter-spacing:0;} .msx-chip,.ms-edit{border-radius:99px;background:var(--card-2);} .ms-edit{padding:0 14px;color:var(--text);}
  .msx-tbl span:first-child{font:800 1.35rem/1 var(--cond);color:var(--text);} .msx-tbl b,.msx-row b{font-size:.95rem;} .msx-tbl span:last-child,.msx-row span:last-child,.msx-row span:first-child{font-family:var(--font);font-weight:600;font-size:.88rem;}
  .msx-tbl div{padding:9px 0;} .msx-row{padding:10px 0;grid-template-columns:44px 26px minmax(0,1fr) auto;}
  .msx-row::before{content:"";order:0;grid-column:2;grid-row:1;width:26px;height:16px;border-radius:99px;background:linear-gradient(90deg,var(--k1) 32%,var(--k2) 68%);box-shadow:0 0 0 1px #8885;}
  .msx-row span:first-child{grid-column:1;grid-row:1;}
  .msx-tbl div{grid-template-columns:8px 30px minmax(0,1fr) auto auto;} .msx-tbl div::before{content:"";width:8px;height:26px;border-radius:99px;background:var(--ka);box-shadow:inset 0 0 0 1px #8886;}
  .ms-ring{background:#fff;box-shadow:0 0 0 3px var(--ka,var(--c)),0 0 0 4px #8884;} .ms-av b{font:600 .95rem/1.15 var(--cond);} .ms-av em{font-size:.76rem;}
- .msx-w.res.w,.msx-w.res.l,.msx-w.spoil{background:var(--card);box-shadow:none;} .msx-dots i.on{background:var(--mc, #121212);}
- /* Plakat: beide Teams in ihren Farben */
- .msx-hero{position:relative;overflow:hidden;isolation:isolate;padding:16px 16px 0;border-radius:28px;box-shadow:inset 0 0 0 1px #8884;color:#fff;
-  background:linear-gradient(90deg,var(--k1) var(--ma,30%),var(--k2) var(--mb,70%));gap:14px;min-height:300px;justify-content:space-between;}
- .msx-hero::after{content:"";position:absolute;inset:auto 0 0;height:120px;z-index:-1;background:linear-gradient(transparent,var(--deep) 70%);}
+ .msx-dots i.on{background:var(--mc, #121212);}
  .msx-k{font-size:.88rem;} .msx-k span{color:#fff!important;background:rgba(12,12,12,.62);border-radius:99px;padding:5px 12px;}
- .msx-tm{color:var(--kb);gap:12px;} .msx-tm b{font:800 1.45rem/1.05 var(--cond);} .msx-tm.fav b::after{color:inherit;}
- .ms-logo.xl{width:92px;height:92px;padding:13px;box-sizing:border-box;border-radius:50%;background:#fff;}
- .msx-vsrow{align-items:start;} .msx-cd,.msx-hero .msx-sc,.msx-vs{align-self:center;margin-top:18px;background:rgba(12,12,12,.62);color:#fff;border-radius:20px;padding:10px 14px;}
- .msx-flaps{gap:0;} .msx-flap{width:auto;height:auto;background:none;font:800 2.3rem/1 var(--cond);border-radius:0;} .msx-flap.sep{width:auto;padding:0 2px;} .msx-flap::after{display:none;}
- .msx-sub{color:#fff;font-size:.95rem;font-weight:600;padding-bottom:16px;}
+ /* Nächstes Spiel: beide Farben laufen ineinander */
+ .mp-next{border-radius:28px;isolation:isolate;background:linear-gradient(90deg,var(--k1) var(--ma,30%),var(--k2) var(--mb,70%));box-shadow:inset 0 0 0 1px #8884;}
+ .mp-next::after{content:"";position:absolute;inset:auto 0 0;height:84px;z-index:-1;background:linear-gradient(transparent,var(--deep) 90%);}
+ .mp-half{background:none;} .mp-half b{font:800 1.45rem/1.05 var(--cond);} .ms-logo.xl{width:76px;height:76px;padding:11px;box-sizing:border-box;border-radius:50%;background:#fff;}
+ .mp-when{background:rgba(12,12,12,.62);border-radius:20px;} .mp-when b{font:800 1.35rem/1.1 var(--cond);}
+ .mp-box,.mp-cal,.mp-team{border-radius:var(--r);} .mp-team{overflow:hidden;} .mp-th{border-radius:0;} .mp-th h2{font:800 1.9rem/1 var(--cond);} .mp-th strong{font:800 3.4rem/.9 var(--cond);}
+ .mp-th{background:linear-gradient(150deg,color-mix(in oklab,var(--ka),#fff 8%),var(--ka) 45%,color-mix(in oklab,var(--ka),#000 var(--kd,24%)));}
+ .mp-sc{font:800 1.3rem/1.35 var(--cond);} .mp-star>b{font:800 1.9rem/1 var(--cond);} .mp-star{border-radius:20px;}
+ .mp-seg,.mp-seg button,.mp-show,.mp-more{border-radius:99px;} .mp-seg [aria-pressed="true"]{background:var(--mc);color:var(--mx);} .mp-cd{border-radius:16px;}
+ .ms-av.all .ms-ring{background:var(--card);} .ms-av button[aria-pressed="true"]::after{background:var(--mc);}
  /* Live und beendet */
  .msx-poster{background:none;box-shadow:none;padding:0;color:var(--text);} .msx-poster>.msx-k{display:none;} .msx-board{padding:0;border-radius:28px;}
  .msx-board .flap-row{padding:12px 16px;} .msx-board .flap-row .flap{width:auto;height:auto;font:800 3.8rem/1 var(--cond);} .msx-board .flap-name{padding:0;font:800 1.7rem/1.05 var(--cond);}
@@ -295,22 +328,15 @@ a.msx-w:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
  .msx-ticket .trow .ms-logo{width:46px;height:46px;padding:7px;box-sizing:border-box;background:#fff;border-radius:50%;}
  .msx-ticket .tline{order:3;position:relative;z-index:3;background:color-mix(in srgb,var(--deep),#fff 9%);color:#fff;font:600 .88rem var(--font);letter-spacing:0;text-transform:none;padding:9px 16px 11px;}
  .msx-ticket .stub{display:none;} .msx-flow{border-radius:var(--r);background:var(--card);} .msx-spark path{stroke:var(--mc);}
- /* Kacheln tragen die Farbe des Teams */
- .msx-grid>.msx-w:not(.wide){color:var(--kb);background:linear-gradient(150deg,color-mix(in oklab,var(--ka),#fff 8%),var(--ka) 45%,color-mix(in oklab,var(--ka),#000 var(--kd,24%)));min-height:128px;box-shadow:inset 0 0 0 1px #8883;
-  .msx-wt,small,.msx-big{color:inherit;} .msx-wt .ms-logo{width:26px;height:26px;padding:4px;box-sizing:border-box;background:#fff;border-radius:50%;}
-  .msx-chip{background:var(--kb);color:var(--ka);}}
- .msx-grid>.msx-w:not(.wide) .msx-wt span{white-space:normal;line-height:1.15;}
  /* Live-Plakat und Ticket füllen die Höhe des grössten Plakats in der Reihe */
  .msx-poster,.msx-fin,.msx-board,.msx-ticket,.msx-ticket .main{display:flex;flex-direction:column;} .msx-board,.msx-ticket,.msx-ticket .main,.msx-board .flap-row,.msx-ticket .trow{flex:1 1 auto;} .msx-flow{flex:none;}
 }
 @media(min-width:600px) and (max-width:1099px){:root:root:root[data-look="trikot"] body[data-root]{
  .msx-grid>.msx-w.wide{grid-column:1/-1;} .ms-top{padding-inline:max(18px,calc(50% - 392px));}}}
-@media(max-width:479px){:root:root:root[data-look="trikot"] body[data-root]{
- .msx-tm.fav b::after{display:none;}}}
 @media(min-width:1100px){:root:root:root[data-look="trikot"] body[data-root]{
  .ms-top{margin:0;padding:42px 22px 4px;}
  .ms-top::before{inset:0 -100vw -110px;}
  .lt-areas a,.ms-top small,.lt-logo{color:inherit;} .lt-areas a{border-radius:99px;} .lt-areas a[aria-current]{background:var(--mx, #fff);color:var(--mc, #121212);}
  .ms-top .theme-btn{border:0;border-radius:99px;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;} .ms-top #profileBtn{background:var(--mx, #fff);color:var(--mc, #121212);}
- .ms-main.lt3{padding-top:30px;} .lt-side .ms-av a{min-height:56px;} .lt-side .ms-ring{width:40px;height:40px;} .lt-side .ms-av b{font-size:1.1rem;} .msx-hero{min-height:330px;} .lt-row b{font-weight:700;}
+ .ms-main.lt3{padding-top:30px;} .lt-side .ms-av button{min-height:56px;} .lt-side .ms-ring{width:40px;height:40px;} .lt-side .ms-av b{font-size:1.1rem;} .lt-row b{font-weight:700;}
 }}

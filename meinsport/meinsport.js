@@ -3,12 +3,14 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { tvOf } from '../fussball/tv.js';
 import * as konto from '../profil.js';
+import { days, nextBox, calendar, teamPage } from './partien.js';
+import { deep } from '../fussball/seiten.js';
 import { kitOf, kitOfName, kitCss, pair, cutOf, setMainKit, plainName } from '../teamfarben.js';
 
 const EL_URL = `${SUPABASE_URL}/functions/v1/euroleague`, FB_URL = `${SUPABASE_URL}/functions/v1/fussball`, CH_URL = `${SUPABASE_URL}/functions/v1/basket`;
 const HEAD = { apikey: SUPABASE_ANON_KEY };
 const LIVE_POLL_MS = 60 * 1000, IDLE_POLL_MS = 60 * 60 * 1000; // ohne Spiel: bis 20 Min. vor dem nächsten Anpfiff, höchstens 1 Std.
-const TODAY_MAX = 5, WIDGET_MAX = 4, MISSED_DAYS = 7, FIRST_DAYS = 3, FEED_ALL = 40, RECENT_MS = 30 * 60 * 1000;
+const TODAY_MAX = 5, FEED_MAX = 4, DAYS_MAX = 6, MISSED_DAYS = 7, FIRST_DAYS = 3, FEED_ALL = 40, RECENT_MS = 30 * 60 * 1000;
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,7 +55,10 @@ function trackGoals() {
   }
   try { sessionStorage.setItem('el-ms-score', JSON.stringify(lastScore)); sessionStorage.setItem('el-ms-goals', JSON.stringify(seenGoals)); } catch { /* privates Fenster */ }
 }
-let editTeams = false; // × auf den Teamkarten sichtbar
+// Was offen ist: «Alle» oder ein Team (view, z. B. «b:PAN»), dazu der Knopf über der Liste und der Kalender. Pro Sitzung gemerkt, damit man
+// aus einem Spiel dorthin zurückkommt
+const ui = { view: 'all', seg: 'next', days: DAYS_MAX, month: '', day: '', ...readSession('el-ms-ui') };
+const saveUi = () => { try { sessionStorage.setItem('el-ms-ui', JSON.stringify({ view: ui.view, seg: ui.seg })); } catch { /* privates Fenster */ } };
 const EL_FAV_MAX = 14, FB_FAV_MAX = 40, PICK_MAX = 12;
 // Verpasste Resultate: gesehene Spiele bleiben im Gerät gespeichert. Beim allerersten Besuch zählen nur die letzten Tage.
 // Der Stand hängt am Profil (Spalte ms_state); lokal bleibt pro Profil eine Kopie für den schnellen Start und ohne Netz.
@@ -127,7 +132,6 @@ function games() {
 // Eigene Wappen für Schweizer Vereine ohne Logo in der Quelle (basketball/img); weisser Grund, weil die Linien dunkel sind
 const chLogo = (t) => (/arlesheim/i.test(`${t?.c || ''} ${t?.n || ''}`) ? 'basketball/img/bca.png' : '');
 const crest = (u, cls = '', ab = '') => (u ? `<img class="ms-logo ${cls}" src="${esc(u)}" alt="" loading="lazy">` : `<span class="ms-logo none${ab ? ' ab' : ''} ${cls}" aria-hidden="true">${esc(ab)}</span>`);
-const TV_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M9 2l3 4 3-4"/></svg>';
 const tvText = (g) => (g.sport === 'f' && g.st !== 'ft' ? tvOf({ l: g.l, utc: g.utc, h: g.h, a: g.a }).ch : '');
 
 // Spiel deiner Teams, dessen Resultat du noch nicht gesehen hast
@@ -135,11 +139,8 @@ const missed = (g) => g.fav && g.st === 'ft' && g.hs != null && g.at > since && 
 const hidden = (g) => spoilerOn() && missed(g) && !revealed.has(gkey(g));
 
 const favSide = (g) => (g.sport === 'b' ? [elFav.includes(g.hk), elFav.includes(g.ak)] : g.sport === 'c' ? [chFav.includes(g.hk), chFav.includes(g.ak)] : [fbFav.some((n) => n.toLowerCase() === g.h.toLowerCase()), fbFav.some((n) => n.toLowerCase() === g.a.toLowerCase())]);
-// ---------- Als Nächstes: das nächste Spiel jedes Lieblingsteams als Karte zum Wischen ----------
-// Pro Karte beide Teams mit Tabellenplatz, Bilanz und Form. Tabellenplatz: EuroLeague aus der Hauptrunde gerechnet
-// (wie auf der EuroLeague-Seite), SB League und 2. Liga aus deren Tabelle; Fussball ohne Tabelle, nur die Form
-// aus den geladenen Spielen (rund zwei Wochen).
-const NEXT_MAX = 8;
+// Tabellenplatz und Bilanz pro Team. EuroLeague aus der Hauptrunde gerechnet (wie auf der EuroLeague-Seite), SB League und 2. Liga aus
+// deren Tabelle, Fussball in fbRank()
 const sideKey = (g, home) => (g.sport === 'f' ? `f:${String(home ? g.h : g.a).toLowerCase()}` : `${g.sport}:${home ? g.hk : g.ak}`);
 function standings() {
   const rk = new Map(), st = {}, h2h = {};
@@ -169,19 +170,6 @@ function standings() {
   table.forEach((s, i) => rk.set(`b:${s.c}`, { rank: i + 1, rec: `${s.w}–${s.l}` }));
   for (const [lg, d] of [['sbl', sbl], ['h2l', h2l]]) for (const r of d?.table || []) if (r?.t?.c) rk.set(`c:${lg}:${r.t.c}`, { rank: r.rank, rec: `${r.w}–${r.l}` });
   return rk;
-}
-// Nächstes Spiel jedes Lieblingsteams (ein Spiel zweier Lieblingsteams nur einmal), nach Anpfiff sortiert
-function nextGames(list) {
-  const now = Date.now(), covered = new Set(), out = [];
-  for (const g of list) {
-    if (!g.fav || g.st !== 'pre' || g.at <= now) continue;
-    const [fh, fa] = favSide(g), keys = [fh && sideKey(g, true), fa && sideKey(g, false)].filter(Boolean);
-    if (!keys.length || keys.every((k) => covered.has(k))) continue;
-    keys.forEach((k) => covered.add(k));
-    out.push(g);
-    if (out.length >= NEXT_MAX) break;
-  }
-  return out;
 }
 // Feed: Tore laufender Fussballspiele, Läufe und Viertelenden laufender Basketballspiele, Endstände der letzten halben Stunde.
 // Die Zeit ist nur für die Reihenfolge geschätzt: die Quellen nennen Spielminuten, keine Uhrzeiten.
@@ -217,40 +205,71 @@ function feedItems(list) {
 const endsAt = (g) => g.at + (g.sport === 'f' ? 115 : 125) * 60e3;
 const quarterTag = (t) => (t >= 2400 ? 'V' : `Q${Math.floor(t / 600) + 1}`);
 
-// Karte pro Lieblingsteam: laufendes oder nächstes Spiel, sonst das letzte
-function teamCards(list) {
-  const cards = [];
-  const add = (sport, key, name, logo, mine, ab = '') => {
-    const done = mine.filter((g) => g.st === 'ft' && g.hs != null), live = mine.find((g) => g.st === 'live'), next = mine.find((g) => g.st === 'pre' && g.at > Date.now());
-    const home = (g) => g.hk === key || g.h === key, us = (g) => (home(g) ? g.hs : g.as), them = (g) => (home(g) ? g.as : g.hs), opp = (g) => (home(g) ? g.a : g.h);
-    // Wappen-Leiste: Ring in der Sportfarbe (live rot), darunter Live-Stand, letztes Resultat oder – ohne Resultat – das nächste Spiel
-    const last = done.filter((g) => !hidden(g)).at(-1);
-    const href = sport === 'b' ? `basketball/euroleague/?team=${encodeURIComponent(key)}` : sport === 'c' ? (key.startsWith('sbl:') ? 'basketball/sbl/' : 'basketball/2liga/') : (live || next || last)?.href || 'fussball/';
-    const wl = (g) => (us(g) > them(g) ? ['w', 'S', 'Sieg'] : us(g) < them(g) ? ['l', 'N', 'Niederlage'] : ['d', 'U', 'Unentschieden']);
-    let tag, cls, say;
-    if (live) { tag = `Live ${us(live) ?? 0}:${them(live) ?? 0}`; cls = 'on'; say = `spielt gerade, ${us(live) ?? 0}:${them(live) ?? 0} ${home(live) ? 'gegen' : 'bei'} ${opp(live)}`; }
-    else if (last) { const [c, k, w] = wl(last); tag = `${k} ${us(last)}:${them(last)}`; cls = c; say = `zuletzt ${w} ${us(last)}:${them(last)} ${home(last) ? 'gegen' : 'bei'} ${opp(last)}`; }
-    else if (next) { tag = whenText(next.at); cls = ''; say = `nächstes Spiel ${whenText(next.at)} ${home(next) ? 'gegen' : 'bei'} ${opp(next)}`; }
-    else { tag = '–'; cls = ''; say = 'im Moment kein Spiel geplant'; }
-    const x = editTeams ? `<button type="button" class="ms-x" data-act="team-x" data-s="${sport}" data-k="${esc(key)}" aria-label="${esc(name)} entfernen">×</button>` : '';
-    cards.push({ rank: live ? 0 : next ? next.at : Infinity, html: `<div class="ms-av ${sport}${live ? ' live' : ''}" style="${kitCss(kitFor(sport, key, name))}"><a href="${esc(href)}" aria-label="${esc(`${name}: ${say}`)}" title="${esc(`${name}: ${say}`)}">
-      <span class="ms-ring">${crest(logo, 'lg', ab)}</span><b>${esc(name)}</b><em class="num ${cls}">${esc(tag)}</em></a>${x}</div>` });
+// Premier-League-Teams: ganze Saison, Ausfälle und beste Spieler (?fbteam=); EuroLeague: Saisonwerte der Spieler (?players=1)
+const plTeam = new Map(); // Teamname klein → { at, d }
+let elPlayers = null;
+const PL_MS = 30 * 60e3;
+async function loadTeams(list) {
+  const names = new Map();
+  for (const g of list) if (g.sport === 'f' && g.l === 'pl' && g.fav) favSide(g).forEach((f, i) => { if (f) names.set((i ? g.a : g.h).toLowerCase(), i ? g.a : g.h); });
+  await Promise.all([...names].filter(([k]) => !(Date.now() - plTeam.get(k)?.at < PL_MS)).map(async ([k, n]) => {
+    const d = await getJson(`${FB_URL}?fbteam=${encodeURIComponent(n)}`, 15000).catch(() => null);
+    if (d?.available) plTeam.set(k, { at: Date.now(), d });
+  }));
+}
+async function loadPlayers() {
+  if (elPlayers || !ui.view.startsWith('b:')) return;
+  const d = await getJson(`${EL_URL}?players=1`, 20000).catch(() => null);
+  if (Array.isArray(d?.players)) { elPlayers = d.players; render(); }
+}
+// Alle Partien deiner Teams. Der Fussball-Spielplan reicht nur rund zwei Wochen weit; bei Premier-League-Teams kommt der Rest der Saison aus ?fbteam=
+function schedule(list) {
+  const out = list.filter((g) => g.fav), logo = new Map((fb?.matches || []).flatMap((m) => [[m.h, m.hl], [m.a, m.al]]));
+  for (const { d } of plTeam.values()) {
+    if (!fbFav.some((n) => n.toLowerCase() === d.n.toLowerCase())) continue;
+    for (const x of d.games || []) {
+      const at = Date.parse(x.utc);
+      if (!at) continue;
+      const old = out.find((g) => g.sport === 'f' && Math.abs(g.at - at) < 1.5 * 864e5 && (g.h === d.n || g.a === d.n));
+      if (old) { old.diff ??= x.d; continue; }
+      if (!x.fin && at < Date.now()) continue;
+      const me = { n: d.n, c: d.code, s: x.us }, op = { n: x.o, c: x.oc, s: x.them }, [h, a] = x.home ? [me, op] : [op, me];
+      const pic = (t) => logo.get(t.n) || `https://resources.premierleague.com/premierleague25/badges/${Number(t.c)}.svg`;
+      out.push({ sport: 'f', id: `fpl-${d.code}-${x.ev}-${x.oc}`, l: 'pl', utc: x.utc, at, st: x.fin ? 'ft' : 'pre', h: h.n, a: a.n, hk: h.n, ak: a.n, hl: pic(h), al: pic(a), hs: h.s ?? null, as: a.s ?? null, diff: x.d, lg: 'Premier League', href: `fussball/?team=${encodeURIComponent(d.n)}`, fav: true });
+    }
+  }
+  return out.sort((x, y) => x.at - y.at);
+}
+// Deine Teams in der Reihenfolge ihres nächsten Spiels (laufende zuerst)
+function favTeams(all) {
+  const out = [], now = Date.now();
+  const add = (sport, key, is, fallback) => {
+    const mine = all.filter((g) => g.sport === sport && (is(g, true) || is(g, false))), g0 = mine.find((g) => g.l !== 'ucl') || mine[0], home = g0 && is(g0, true);
+    const name = g0 ? (home ? g0.h : g0.a) : fallback.n, live = mine.find((g) => g.st === 'live'), next = mine.find((g) => g.st === 'pre' && g.at > now);
+    const pl = sport === 'f' && plTeam.get(key)?.d, sbl1 = key.startsWith('sbl:');
+    out.push({ v: `${sport}:${key}`, sport, key, is, mine, name, live, next, pl, lg: g0?.lg || fallback.lg || '', logo: (g0 ? (home ? g0.hl : g0.al) : fallback.logo) || '', ab: (g0 ? (home ? g0.hab : g0.aab) : fallback.ab) || (sport === 'f' ? plainName(name).replace(/^(fc|sc|sv|ac|as) /, '').slice(0, 3).toUpperCase() : ''),
+      kit: kitCss(deep(kitFor(sport, key, name))), order: live ? 0 : next ? next.at : Infinity,
+      href: sport === 'b' ? `basketball/euroleague/?team=${encodeURIComponent(key)}` : sport === 'c' ? (sbl1 ? 'basketball/sbl/' : 'basketball/2liga/') : pl ? `fussball/?team=${encodeURIComponent(name)}` : 'fussball/',
+      hrefText: sport === 'b' || pl ? 'Ganze Teamseite öffnen' : sport === 'c' ? `Zur ${CH_LG[sbl1 ? 'sbl' : 'h2l']}` : 'Zum Fussball-Bereich' });
   };
-  for (const c of elFav) add('b', c, el?.teams?.[c]?.short || c, el?.teams?.[c]?.crest, list.filter((g) => g.sport === 'b' && (g.hk === c || g.ak === c)));
-  for (const n of fbFav) {
-    const k = n.toLowerCase(), mine = list.filter((g) => g.sport === 'f' && (g.h.toLowerCase() === k || g.a.toLowerCase() === k));
-    const g0 = mine[0];
-    add('f', g0 ? (g0.h.toLowerCase() === k ? g0.h : g0.a) : n, n, g0 ? (g0.h.toLowerCase() === k ? g0.hl : g0.al) : '', mine, document.documentElement.dataset.look === 'trikot' ? plainName(n).replace(/^(fc|sc|sv|ac|as) /, '').slice(0, 3).toUpperCase() : '');
-  }
-  for (const k of chFav) {
-    const mine = list.filter((g) => g.sport === 'c' && (g.hk === k || g.ak === k)), g0 = mine[0], home = g0?.hk === k;
-    const t = catalog().find((x) => x.k === k);
-    add('c', k, g0 ? (home ? g0.h : g0.a) : t?.n || k.replace(/^\w+:(h2l-)?/, ''), g0 ? (home ? g0.hl : g0.al) : t?.logo || '', mine, g0 ? (home ? g0.hab : g0.aab) : '');
-  }
-  return cards.sort((x, y) => x.rank - y.rank).map((c) => c.html).join('');
+  for (const c of elFav) add('b', c, (g, home) => (home ? g.hk : g.ak) === c, { n: el?.teams?.[c]?.short || c, logo: el?.teams?.[c]?.crest, lg: 'EuroLeague' });
+  for (const n of fbFav) { const k = n.toLowerCase(); add('f', k, (g, home) => (home ? g.h : g.a).toLowerCase() === k, { n }); }
+  const cat = chFav.length ? catalog() : [];
+  for (const k of chFav) add('c', k, (g, home) => (home ? g.hk : g.ak) === k, cat.find((x) => x.k === k) || { n: k.replace(/^\w+:(h2l-)?/, '') });
+  return out.sort((x, y) => x.order - y.order);
+}
+function whenShort(at) {
+  const d = dayKey(at), now = Date.now(), o = zone(new Date(at), { weekday: 'short' });
+  return d === dayKey(now) ? hhmm(at) : d === dayKey(now + 864e5) ? 'Morgen' : at - now < 6.5 * 864e5 ? (o.weekday || '').replace('.', '') : `${Number(d.slice(8))}.${Number(d.slice(5, 7))}.`;
+}
+// Wappen-Leiste: «Alle» und jedes Team; am Laptop untereinander in der linken Spalte
+function stripHtml(teams) {
+  const btn = (v, cls, kit, ring, name, tag, on) => `<div class="ms-av ${cls}" style="${kit}"><button type="button" data-act="view" data-v="${esc(v)}" aria-pressed="${ui.view === v}"><span class="ms-ring">${ring}</span><b>${esc(name)}</b><em class="num${on ? ' on' : ''}">${esc(tag)}</em></button></div>`;
+  return btn('all', 'all', '', `<span class="mp-all">${teams.slice(0, 4).map((t) => crest(t.logo, '', t.ab)).join('')}</span>`, 'Alle', 'Partien')
+    + teams.map((t) => { const L = t.live, home = L && t.is(L, true); return btn(t.v, `${t.sport}${L ? ' live' : ''}`, t.kit, crest(t.logo, 'lg', t.ab), t.name, L ? `${(home ? L.hs : L.as) ?? 0}:${(home ? L.as : L.hs) ?? 0}` : t.next ? whenShort(t.next.at) : '–', !!L); }).join('');
 }
 
-// ---------- Matchplakat und Kacheln ----------
+// ---------- Plakate: laufende und eben beendete Spiele ----------
 // Plakatfarbe pro Lieblingsteam (Vereinsfarbe); ohne Eintrag die Farbe der Sportart
 const TINT = { 'fc basel': '#C8102E', liverpool: '#C8102E', chelsea: '#034694', arsenal: '#EF0107', 'manchester united': '#DA291C', 'manchester city': '#6CABDD',
   'young boys': '#F5C400', 'fc zürich': '#0072BC', 'fc luzern': '#1E4E9C', 'fc st. gallen': '#00843D', servette: '#8B1E3F', 'fc lugano': '#000000', 'bayern münchen': '#DC052D',
@@ -267,16 +286,6 @@ function kitsOf(g) {
   return { h: kitCss(h) + cut, a: kitCss(a) + cut, both: `--k1:${h[0]};--k2:${a[0]}${cut}` };
 }
 const kitOfSide = (g, home) => kitCss(home ? kitFor(g.sport, g.hk, g.h) : kitFor(g.sport, g.ak, g.a));
-const favKit = (g) => { const [fh, fa] = favSide(g); return kitOfSide(g, fh || !fa); };
-// Fallblatt-Ziffern (Countdown bis Anpfiff)
-const flapsHtml = (str) => `<span class="msx-flaps">${[...str].map((ch) => `<span class="msx-flap${ch === ':' ? ' sep' : ''}">${esc(ch)}</span>`).join('')}</span>`;
-const cdText = (at) => { const m = Math.max(0, Math.ceil((at - Date.now()) / 60000)); return m >= 24 * 60 ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-const goalLine = (g) => {
-  if (g.sport !== 'f' || !g.goals?.length) return '';
-  const side = (s) => g.goals.filter((x) => x.s === s).map((x) => `${esc(x.n || '')}${x.m !== '' && x.m != null ? ` ${esc(x.m)}'` : ''}`).join(', ');
-  const h = side(1), a = side(2);
-  return `⚽ ${h || '–'} <span class="msx-sep">|</span> ${a || '–'}`;
-};
 // Spiele fürs Plakat: laufende, heute noch kommende und eben beendete Spiele deiner Teams
 function heroGames(list) {
   const now = Date.now(), today = dayKey(now);
@@ -387,23 +396,7 @@ function ticketPoster(g) {
       <span class="stub"><small>Endstand</small><b class="num">${esc(g.hs)}:${esc(g.as)}</b>${res[0] ? `<small class="r ${res[0]}">${res[1]}</small>` : ''}</span></span>
     ${flow ? `<span class="msx-flow"><span class="h">So lief das Spiel</span>${flow}</span>` : ''}</a>`;
 }
-function heroCard(g, rk) {
-  if (g.st === 'live') return livePoster(g, rk);
-  if (g.st === 'ft') return ticketPoster(g);
-  const live = false, pre = g.st === 'pre';
-  const left = live ? `<i class="ms-dot"></i>${esc(g.label)}` : pre ? esc(whenText(g.at)) : 'Endstand';
-  const cd = pre ? cdText(g.at) : '';
-  const mid = pre ? (cd ? `<span class="msx-cd" data-cd="${g.at}">${flapsHtml(cd)}</span>` : '<span class="msx-vs">vs</span>') : `<span class="msx-sc num">${esc(g.hs ?? 0)}:${esc(g.as ?? 0)}</span>`;
-  const r = (home) => rk(g, home);
-  const ranks = pre && r(true) && r(false) ? `${r(true).rank}. gegen ${r(false).rank}.` : '';
-  const sub = goalLine(g) || (g.sport !== 'f' && live ? '' : ranks) || (pre && tvText(g) ? `${TV_ICON}${esc(tvText(g))}` : '');
-  const [fh, fa] = favSide(g), kt = kitsOf(g);
-  const team = (home) => `<span class="msx-tm${(home ? fh : fa) ? ' fav' : ''}" style="${home ? kt.h : kt.a}">${crest(home ? g.hl : g.al, 'xl', home ? g.hab : g.aab)}<b>${esc(home ? g.h : g.a)}</b></span>`;
-  return `<a class="msx-hero ${g.sport}${live ? ' live' : ''}" href="${esc(g.href)}" style="--tc:${tintOf(g)};${kt.both}" aria-label="${esc(`${g.h} gegen ${g.a}, ${live ? `live ${g.hs ?? 0}:${g.as ?? 0}` : pre ? whenText(g.at) : `Endstand ${g.hs}:${g.as}`}`)}">
-    <span class="msx-k"><span>${left}</span><span>${esc(g.lg)} ★</span></span>
-    <span class="msx-vsrow">${team(true)}${mid}${team(false)}</span>
-    ${sub ? `<span class="msx-sub">${sub}</span>` : ''}</a>`;
-}
+const heroCard = (g, rk, h) => (g.st === 'live' ? livePoster(g, rk) : g.st === 'ft' ? ticketPoster(g) : nextBox(h, g));
 // Tabellenplatz eines Teams: EuroLeague aus den Spielen, Schweizer Basketball aus dessen Tabelle, Fussball aus der Tabelle
 // der Funktion (mit laufenden Spielen eingerechnet, wie die Live-Tabelle im Fussball-Bereich)
 const fbTab = new Map(); // Liga → { at, rows }
@@ -451,39 +444,28 @@ function render() {
   const stand = standings();
   const rankOf = (g, home) => (g.sport === 'f' ? fbRank(g.l, home ? g.h : g.a, list) : stand.get(sideKey(g, home)) || null);
 
-  // Plakat: mehrere Spiele zum Wischen; ohne Spiel deiner Teams heute eine ruhige Tageszeile
-  const heroes = heroGames(list), heroIds = new Set(heroes.map(gkey));
-  const upcoming = nextGames(list);
-  const nx = upcoming.find((g) => !heroIds.has(gkey(g)));
-  const favName = (g) => { const [fh, fa] = favSide(g); return fh || !fa ? g.h : g.a; };
-  const hasFav = elFav.length || fbFav.length || chFav.length;
-  const heroHtml = heroes.length
-    ? `<section class="msx-heroes-wrap" aria-label="Deine Spiele heute"><div class="msx-heroes" data-keep="hero">${heroes.map((g) => heroCard(g, rankOf)).join('')}</div>
-      ${heroes.length > 1 ? `<div class="msx-dots" aria-hidden="true">${heroes.map((_, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}</section>`
-    : `<section class="msx-calm"><h2>Heute kein Spiel deiner Teams</h2><p>${hasFav ? (nx ? `Als Nächstes: ${esc(favName(nx))} ${esc(whenText(nx.at))}` : 'Im Moment ist kein Spiel geplant.') : 'Wähle deine Teams, dann erscheinen hier ihre Spiele.'}</p></section>`;
+  const all = schedule(list), teams = favTeams(all), team = teams.find((t) => t.v === ui.view);
+  if (!team) ui.view = 'all';
+  const h = { esc, crest, hidden, gkey, favSide, dayKey, hhmm, whenText, tvText, rankOf, kitsOf };
 
-  // Kacheln: Countdown zu den nächsten Spielen, verpasste Resultate (Spoilerschutz), letzte Resultate; breit: Tabellen, Live-Feed, Heute sonst
-  const small = [], wide = [];
-  const vsTxt = (g) => { const [fh] = favSide(g); return `${fh ? 'gegen' : 'bei'} ${fh ? g.a : g.h}`; };
-  const head = (g, txt) => `<span class="msx-wt">${crest(favSide(g)[0] || !favSide(g)[1] ? g.hl : g.al, '', favSide(g)[0] || !favSide(g)[1] ? g.hab : g.aab)}<span>${esc(txt)}</span></span>`;
-  for (const g of upcoming.filter((x) => !heroIds.has(gkey(x))).slice(0, 3)) {
-    const mins = Math.round((g.at - now) / 60000);
-    const big = mins < 60 ? `${Math.max(1, mins)}′` : dayKey(g.at) === today ? hhmm(g.at) : (zone(new Date(g.at), { weekday: 'short' }).weekday || '').replace('.', '');
-    small.push(`<a class="msx-w" style="${favKit(g)}" href="${esc(g.href)}">${head(g, mins < 60 ? `${favName(g)} · Anpfiff in` : `${favName(g)} · ${g.lg}`)}<b class="msx-big num">${esc(big)}</b><small>${esc(dayKey(g.at) === today || mins < 60 ? vsTxt(g) : `${hhmm(g.at)} ${vsTxt(g)}`)}${tvText(g) ? ` · ${esc(tvText(g))}` : ''}</small></a>`);
-  }
-  for (const g of list.filter(hidden).reverse().slice(0, WIDGET_MAX)) {
-    const wd = (zone(new Date(g.at), { weekday: 'short' }).weekday || '').replace('.', '');
-    small.push(`<div class="msx-w spoil" style="${favKit(g)}">${head(g, `${favName(g)} · ${wd}`)}<small>Seit deinem Besuch gespielt</small><button type="button" class="msx-chip" data-act="reveal" data-k="${esc(gkey(g))}" aria-label="Resultat von ${esc(favName(g))} zeigen">Resultat zeigen</button></div>`);
-  }
-  const doneTeams = new Set();
-  for (const g of list.filter((x) => x.fav && x.st === 'ft' && x.hs != null && !hidden(x) && !heroIds.has(gkey(x)) && now - x.at < 4 * 864e5).reverse()) {
-    const [fh, fa] = favSide(g), home = fh || !fa, k = sideKey(g, home);
-    if (doneTeams.has(k) || doneTeams.size >= WIDGET_MAX) continue;
-    doneTeams.add(k);
-    const us = home ? g.hs : g.as, them = home ? g.as : g.hs, res = us > them ? ['w', 'Sieg'] : us < them ? ['l', 'Niederlage'] : ['d', 'Unentschieden'];
-    const wd = dayKey(g.at) === today ? 'heute' : (zone(new Date(g.at), { weekday: 'short' }).weekday || '').replace('.', '');
-    small.push(`<a class="msx-w res ${res[0]}" style="${favKit(g)}" href="${esc(g.href)}">${head(g, `${favName(g)} · ${wd}`)}<b class="msx-big num">${esc(us)}:${esc(them)}</b><small>${res[1]} ${esc(vsTxt(g))}</small></a>`);
-  }
+  // Oben das laufende oder heutige Spiel, mehrere zum Wischen; sonst auf «Alle» das nächste
+  const heroes = heroGames(team ? team.mine : list);
+  const upcoming = all.filter((g) => g.st === 'pre' && g.at > now - 3 * 3600e3);
+  if (!heroes.length && !team && ui.seg === 'next' && upcoming.length) heroes.push(upcoming[0]);
+  const heroIds = new Set(heroes.map(gkey));
+  const heroHtml = heroes.length
+    ? `<section class="msx-heroes-wrap" aria-label="${heroes[0].st === 'pre' ? 'Nächstes Spiel' : 'Deine Spiele heute'}"><div class="msx-heroes" data-keep="hero-${esc(ui.view)}">${heroes.map((g) => heroCard(g, rankOf, h)).join('')}</div>
+      ${heroes.length > 1 ? `<div class="msx-dots" aria-hidden="true">${heroes.map((_, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}</section>`
+    : '';
+  const unseen = all.filter(hidden), segs = [['next', 'Nächste'], ['done', 'Gespielt'], ['cal', 'Kalender']];
+  const segHtml = `<div class="mp-seg" role="group" aria-label="Partien">${segs.map(([k, t]) => `<button type="button" data-act="seg" data-s="${k}" aria-pressed="${ui.seg === k}">${t}${k === 'done' && unseen.length ? `<i class="num" aria-label="${unseen.length} neu">${unseen.length}</i>` : ''}</button>`).join('')}</div>`;
+  const body = team ? teamPage(h, team, { pl: team.pl, heroes: heroIds, top: team.sport === 'b' && elPlayers?.filter((p) => p.team === team.key && p.gp > 2).sort((a, b) => b.pts - a.pts).slice(0, 3) })
+    : !teams.length ? '<section class="msx-calm"><h2>Noch keine Teams gewählt</h2><p>Wähle deine Teams, dann erscheinen hier ihre Spiele.</p></section>'
+    : ui.seg === 'cal' ? calendar(h, all, ui)
+    : ui.seg === 'done' ? `${unseen.length > 1 ? `<button type="button" class="mp-more" data-act="reveal-all">Alle ${unseen.length} neuen Resultate zeigen</button>` : ''}${days(h, all.filter((g) => g.st === 'ft' && g.hs != null).reverse(), ui.days, 'Noch kein Spiel gespielt.')}`
+    : days(h, upcoming.filter((g) => !heroIds.has(gkey(g))), ui.days, 'Im Moment ist kein weiteres Spiel bekannt.');
+
+  const wide = [];
   // Tabellen deiner Teams
   const tRows = [], tSeen = new Set();
   for (const g of list.filter((x) => x.fav)) {
@@ -500,8 +482,8 @@ function render() {
   if (tRows.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Deine Tabellen</span></span><div class="msx-tbl">${tRows.sort((a, b) => a.rank - b.rank).map((r) => `<div style="${r.kit}"><span class="num">${esc(r.rank)}.</span><b>${esc(r.name)}<small> · ${esc(r.lg)}</small></b>${r.mv ? `<i class="${r.mv > 0 ? 'up' : 'down'}">${r.mv > 0 ? '▲' : '▼'}</i>` : ''}<span class="num">${esc(r.rec)}</span></div>`).join('')}</div></div>`);
   // Live-Feed (Tore, Läufe, Endstände)
   const feed = feedItems(list);
-  if (feed.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Live-Feed</span></span><ul class="ms-feed">${(show.feed ? feed : feed.slice(0, WIDGET_MAX)).map((f) => `<li class="${f.sport}"><span class="num">${esc(f.tag)}</span><p>${f.html}</p></li>`).join('')}</ul>
-    ${feed.length > WIDGET_MAX ? `<button type="button" class="ms-more" data-act="more-feed">${show.feed ? 'Weniger zeigen' : `Alle ${feed.length} Ereignisse`}</button>` : ''}</div>`);
+  if (feed.length) wide.push(`<div class="msx-w wide"><span class="msx-wt"><span>Live-Feed</span></span><ul class="ms-feed">${(show.feed ? feed : feed.slice(0, FEED_MAX)).map((f) => `<li class="${f.sport}"><span class="num">${esc(f.tag)}</span><p>${f.html}</p></li>`).join('')}</ul>
+    ${feed.length > FEED_MAX ? `<button type="button" class="ms-more" data-act="more-feed">${show.feed ? 'Weniger zeigen' : `Alle ${feed.length} Ereignisse`}</button>` : ''}</div>`);
   // Heute sonst: die übrigen Spiele des Tages
   const others = list.filter((g) => !heroIds.has(gkey(g)) && dayKey(g.at) === today && !(g.fav && g.st === 'pre')).sort((x, y) => (x.st === 'live' ? -1 : 0) - (y.st === 'live' ? -1 : 0) || (x.st === 'ft') - (y.st === 'ft') || x.at - y.at);
   if (others.length) {
@@ -511,30 +493,58 @@ function render() {
       ${others.length > TODAY_MAX ? `<button type="button" class="ms-more" data-act="more-today">${show.today ? 'Weniger zeigen' : `Alle ${others.length} Spiele`}</button>` : ''}</div>`);
   }
   const wideOf = (n) => wide.filter((h) => h.startsWith(`<div class="msx-w wide"><span class="msx-wt"><span>${n}`)).join('');
-  // Ungerade Zahl kleiner Kacheln: die letzte füllt die Zeile
-  if (small.length % 2) small[small.length - 1] = small[small.length - 1].replace('class="msx-w', 'class="msx-w fill');
-  const gridHtml = small.length || wide.length ? `<div class="msx-grid">${small.join('')}${WIDE.matches ? wideOf('Heute sonst') : wide.join('')}</div>` : '';
-
-  const cards = teamCards(list);
-  const teamsHtml = `<div class="ms-hrow"><h2 class="ms-h">Deine Teams</h2>${cards ? `<button type="button" class="ms-edit" data-act="edit-teams" aria-pressed="${editTeams}">${editTeams ? 'Fertig' : 'Bearbeiten'}</button>` : ''}</div>
-    <div class="ms-teams" data-keep="teams">${cards}<button type="button" class="ms-add" data-act="add-team" aria-haspopup="dialog" aria-label="Team hinzufügen"><span aria-hidden="true">+</span>Team</button></div>`;
+  const extra = team || ui.seg !== 'next' ? '' : WIDE.matches ? wideOf('Heute sonst') : wideOf('Live-Feed') + wideOf('Heute sonst') + wideOf('Deine Tabellen');
+  const gridHtml = extra ? `<div class="msx-grid">${extra}</div>` : '';
+  const teamsHtml = `<div class="ms-teams" role="group" aria-label="Alle Partien oder ein Team" data-keep="teams">${stripHtml(teams)}<button type="button" class="ms-add" data-act="add-team" aria-haspopup="dialog" aria-label="Teams hinzufügen oder entfernen"><span aria-hidden="true">+</span>Teams</button></div>`;
 
   const fails = [elFailed && 'EuroLeague', chFailed && 'Schweizer Basketball', fbFailed && 'Fussball'].filter(Boolean);
   const note = (fails.length ? `<p class="ms-note">${fails.join(' und ')} gerade nicht erreichbar, angezeigt wird der letzte Stand.</p>` : '')
     + (fb?.paused ? '<p class="ms-note">Fussball: Live-Stände pausiert, das Tageslimit der Datenquelle ist erreicht.</p>' : '');
-  const main = $('#msMain');
+  // «Alle»: zuerst die Knöpfe, damit sie beim Wechsel am selben Ort bleiben
+  const mid = team ? heroHtml + body : (teams.length ? segHtml : '') + (ui.seg === 'next' ? heroHtml : '') + body;
+  const main = $('#msMain'), foc = main.contains(document.activeElement) && document.activeElement.dataset;
   const keep = [...main.querySelectorAll('[data-keep]')].map((n) => [n.dataset.keep, n.scrollLeft]);
   main.classList.add('msx');
   const tops = [...main.querySelectorAll('.lt-side')].map((n) => n.scrollTop);
   main.classList.toggle('lt3', WIDE.matches);
   // Laptop: Teams links, Spiele in der Mitte, Tabellen, Live-Feed und News rechts (laptop.css)
   main.innerHTML = WIDE.matches
-    ? `<aside class="lt-side" aria-label="Deine Teams"><section class="lt-c">${teamsHtml}</section></aside><div class="lt-mid">${note}${heroHtml}${gridHtml}</div><aside class="lt-side" aria-label="Tabellen und News">${wideOf('Deine Tabellen')}${wideOf('Live-Feed')}${newsHtml()}</aside>`
-    : `<div class="ms-col">${note}${heroHtml}${gridHtml}${teamsHtml}</div>`;
+    ? `<aside class="lt-side" aria-label="Deine Teams"><section class="lt-c">${teamsHtml}</section></aside><div class="lt-mid">${note}${mid}${gridHtml}</div><aside class="lt-side" aria-label="Tabellen und News">${wideOf('Deine Tabellen')}${wideOf('Live-Feed')}${newsHtml()}</aside>`
+    : `<div class="ms-col">${teamsHtml}${note}${mid}${gridHtml}</div>`;
   main.querySelectorAll('.lt-side').forEach((n, i) => { n.scrollTop = tops[i] || 0; });
   for (const [k, x] of keep) { const n = main.querySelector(`[data-keep="${k}"]`); if (n) n.scrollLeft = x; }
+  // Der Inhalt wird ersetzt: den Fokus auf denselben Knopf zurücksetzen (Tastatur, Vorlesen)
+  if (foc?.act) [...main.querySelectorAll(`[data-act="${foc.act}"]`)].find((n) => ['v', 's', 'd', 'k'].every((k) => n.dataset[k] === foc[k]))?.focus({ preventScroll: true });
   syncDots();
 }
+// Ansicht wechseln: «Alle» oder ein Team
+function setView(v) {
+  Object.assign(ui, { view: v, days: DAYS_MAX }); saveUi(); render(); loadPlayers();
+  if (!WIDE.matches) scrollTo({ top: 0 });
+  const box = $('.ms-teams'), on = box?.querySelector('[aria-pressed="true"]')?.parentElement;
+  if (on && !WIDE.matches) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+}
+// Seitlich wischen (Handy): nächstes oder voriges Team. Nicht in Bereichen, die selbst seitlich scrollen, und nicht vom Bildschirmrand aus
+(() => {
+  let x0 = null, y0 = 0;
+  addEventListener('touchstart', (e) => {
+    const t = e.touches[0]; x0 = null;
+    if (e.touches.length !== 1 || WIDE.matches || t.clientX < 24 || t.clientX > innerWidth - 24 || !e.target.closest?.('#msMain')) return;
+    const own = e.target.closest('.ms-teams, .msx-heroes');
+    if (own && own.scrollWidth > own.clientWidth + 2) return;
+    x0 = t.clientX; y0 = t.clientY;
+  }, { passive: true });
+  addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    const order = [...document.querySelectorAll('.ms-teams [data-v]')].map((n) => n.dataset.v), to = order[order.indexOf(ui.view) + (dx < 0 ? 1 : -1)];
+    if (to) setView(to);
+  }, { passive: true });
+  addEventListener('touchcancel', () => { x0 = null; });
+})();
+// Spielerfoto fehlt: nur die Zahl zeigen
+document.addEventListener('error', (e) => { if (e.target?.classList?.contains('mp-ph')) e.target.remove(); }, true);
 // News der EuroLeague (news.json), nur am Laptop in der rechten Spalte
 let news = null;
 async function loadNews() {
@@ -551,14 +561,12 @@ function syncDots() {
   dots.forEach((d, k) => d.classList.toggle('on', k === i));
 }
 document.addEventListener('scroll', (e) => { if (e.target?.classList?.contains('msx-heroes')) syncDots(); }, true);
-// Countdown im Plakat jede halbe Minute nachführen; bei 0 neu laden
+// Countdown im nächsten Spiel jede Minute nachführen; zum Anpfiff neu laden
 setInterval(() => {
-  for (const n of document.querySelectorAll('[data-cd]')) {
-    const t = cdText(Number(n.dataset.cd));
-    if (t === '00:00') { refresh(); continue; }
-    if (t) n.innerHTML = flapsHtml(t);
-  }
-}, 30 * 1000);
+  if (document.hidden || !document.querySelector('.mp-next')) return;
+  const due = games().some((g) => g.fav && g.st === 'pre' && g.at <= Date.now() && g.at > Date.now() - 60e3);
+  if (due) refresh(); else render();
+}, 60 * 1000);
 
 const getJson = async (url, ms) => {
   const res = await fetch(url, { headers: HEAD, cache: 'no-store', signal: AbortSignal.timeout(ms) });
@@ -590,7 +598,7 @@ async function load() {
   fbFailed = !okv(b);
   render();
   window.dispatchEvent(new Event('app-ready'));
-  await Promise.all([loadFlows(), loadTables(games()), loadLiveStats(games())]);
+  await Promise.all([loadFlows(), loadTables(games()), loadLiveStats(games()), loadTeams(games()), loadPlayers()]);
   render();
   const now = Date.now();
   const soon = games().some((g) => g.st === 'live' || (g.st === 'pre' && Math.abs(g.at - now) < 20 * 60 * 1000));
@@ -678,17 +686,18 @@ function toggleTeam(s, k) {
 function renderPick() {
   const all = catalog(), q = plain($('#msQ')?.value.trim());
   const mine = new Set(all.filter((t) => t.s === 'f' && isFavTeam(t)).map((t) => t.lg));
-  const list = q ? all.filter((t) => plain(t.n).includes(q) || plain(t.lg).includes(q))
+  const own = all.filter(isFavTeam), list = q ? all.filter((t) => plain(t.n).includes(q) || plain(t.lg).includes(q))
     : [...all.filter((t) => !isFavTeam(t) && t.s === 'f' && mine.has(t.lg)), ...all.filter((t) => !isFavTeam(t) && t.s === 'b'), ...all.filter((t) => !isFavTeam(t) && t.s === 'c'), ...all.filter((t) => !isFavTeam(t) && t.s === 'f' && !mine.has(t.lg))];
-  const rows = list.slice(0, PICK_MAX).map((t) => `<button type="button" class="ms-pr" data-act="pick" data-s="${t.s}" data-k="${esc(t.k)}" aria-pressed="${isFavTeam(t)}">${crest(t.logo, '', t.ab)}<span>${esc(t.n)}<small>${esc(t.lg)}</small></span><i aria-hidden="true">★</i></button>`).join('');
+  const rowsOf = (l) => l.map((t) => `<button type="button" class="ms-pr" data-act="pick" data-s="${t.s}" data-k="${esc(t.k)}" aria-pressed="${isFavTeam(t)}">${crest(t.logo, '', t.ab)}<span>${esc(t.n)}<small>${esc(t.lg)}</small></span><i aria-hidden="true">★</i></button>`).join(''), rows = rowsOf(list.slice(0, PICK_MAX));
+  $('#msOwn').innerHTML = !q && own.length ? `<h3>Deine Teams, zum Entfernen antippen</h3><div class="ms-results">${rowsOf(own)}</div>` : '';
   $('#msPickH').textContent = q ? 'Treffer' : 'Vorschläge';
   $('#msRes').innerHTML = rows || '<p class="ms-note">Kein Team gefunden.</p>';
 }
 function openPick() {
   const dlg = $('#msPick');
-  dlg.innerHTML = `<div class="ms-pick-h"><h2 id="msPickT">Team hinzufügen</h2><button type="button" class="ms-close" data-act="pick-close">Fertig</button></div>
+  dlg.innerHTML = `<div class="ms-pick-h"><h2 id="msPickT">Teams wählen</h2><button type="button" class="ms-close" data-act="pick-close">Fertig</button></div>
     <input class="ms-q" id="msQ" type="search" placeholder="Team suchen, zum Beispiel Basel" aria-label="Team suchen" autocomplete="off">
-    <h3 id="msPickH">Vorschläge</h3><div class="ms-results" id="msRes"></div>`;
+    <div id="msOwn"></div><h3 id="msPickH">Vorschläge</h3><div class="ms-results" id="msRes"></div>`;
   if (!dlg.open) dlg.showModal();
   $('#msQ').addEventListener('input', renderPick);
   renderPick();
@@ -735,6 +744,7 @@ document.addEventListener('click', (e) => {
   // «Heute» auf «Heute»: die Seite nicht neu laden (die Leiste würde dabei springen), nur nach oben und frische Daten holen
   if (e.target.closest?.('.ms-tabs a[aria-current="page"], .lt-areas a[aria-current="page"]')) {
     e.preventDefault();
+    if (ui.view !== 'all') setView('all');
     scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     refresh();
     return;
@@ -752,8 +762,13 @@ document.addEventListener('click', (e) => {
     const keys = Object.keys(START_NAME), next = keys[(keys.indexOf(startPage()) + 1) % keys.length];
     store.set('el-start', next); $('#msStart').textContent = `Start der App: ${START_NAME[next]}`;
   } else if (act === 'pick-close') $('#msPick').close();
-  else if (act === 'pick' || act === 'team-x') { const d = e.target.closest('[data-k]').dataset; e.preventDefault(); toggleTeam(d.s, d.k); }
-  else if (act === 'edit-teams') { editTeams = !editTeams; render(); }
+  else if (act === 'pick') { const d = e.target.closest('[data-k]').dataset; e.preventDefault(); toggleTeam(d.s, d.k); }
+  else if (act === 'view') setView(e.target.closest('[data-v]').dataset.v);
+  else if (act === 'seg') { Object.assign(ui, { seg: e.target.closest('[data-s]').dataset.s, days: DAYS_MAX, month: '', day: '' }); saveUi(); render(); }
+  else if (act === 'more-days') { ui.days += 10; render(); }
+  else if (act === 'cal-day') { ui.day = e.target.closest('[data-d]').dataset.d; ui.month = ui.day.slice(0, 7); render(); }
+  else if (act === 'cal-month') { ui.month = e.target.closest('[data-m]').dataset.m; ui.day = ''; render(); }
+  else if (act === 'reveal-all') { for (const g of schedule(games()).filter(hidden)) revealed.add(gkey(g)); render(); }
   else if (act === 'more-feed') { show.feed = !show.feed; render(); }
   else if (act === 'more-today') { show.today = !show.today; render(); }
   else if (e.target === $('#msMe')) $('#msMe').close();

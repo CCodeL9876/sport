@@ -78,6 +78,11 @@ export function readable(c, bg) {
 }
 // Weiss mischt sich mit kräftigen Farben unsauber: dort nur ein kurzer Übergang (--ma/--mb)
 export const cutOf = (h, a) => (h[0] === W || a[0] === W ? ';--ma:45%;--mb:55%' : '');
+// Hintergrund eines Spiel-, Team- oder Spielerfensters in den Farben der Mannschaft (style.css .tint). Bei Weiss zählt die zweite Farbe
+export function tint(el, h, a = h) {
+  el.classList.add('tint');
+  [h, a].forEach((k, i) => el.style.setProperty(`--t${i + 1}`, k[0] === W ? k[1] : k[0]));
+}
 // Farbe des Hauptteams für Kopf und Leiste, Ton des hellen Hintergrunds (--mt); theme-boot.js setzt sie beim nächsten Öffnen schon vor dem
 // Zeichnen. Liefert, ob sich etwas geändert hat
 export function setMainKit(code) {
