@@ -4,6 +4,7 @@
 // Texte und Bilder stehen fest in dieser Datei, es kommen keine Daten von aussen ins HTML.
 const KEY = 'el-neu', ROOT = new URL('./', import.meta.url).href;
 const PIC = {
+d: '<rect width="160" height="110" fill="#1b7145"/><g fill="#fff"><rect x="52" y="14" width="56" height="82" rx="10"/><path d="M0 22h30a10 10 0 0 1 10 10v46a10 10 0 0 1-10 10H0zM160 22h-30a10 10 0 0 0-10 10v46a10 10 0 0 0 10 10h30z" opacity=".3"/></g><path d="M92 55H68m9-10L67 55l10 10" fill="none" stroke="#1b7145" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
 w: '<rect width="160" height="110" fill="#203b2d"/><g fill="#2d503d"><rect x="83" y="12" width="63" height="40" rx="9"/><rect x="14" y="58" width="63" height="40" rx="9"/><rect x="83" y="58" width="63" height="40" rx="9"/></g><rect x="14" y="12" width="63" height="40" rx="9" fill="#c8102e"/>' + [[14, 12], [83, 12], [14, 58], [83, 58]].map(([x, y]) => `<g fill="#fff"><circle cx="${x + 12}" cy="${y + 13}" r="5"/><circle cx="${x + 12}" cy="${y + 27}" r="5"/><rect x="${x + 21}" y="${y + 11}" width="24" height="5" rx="2"/><rect x="${x + 21}" y="${y + 25}" width="20" height="5" rx="2"/><rect x="${x + 51}" y="${y + 9}" width="5" height="9" rx="2"/><rect x="${x + 51}" y="${y + 23}" width="5" height="9" rx="2"/></g>`).join(''),
 y: `<rect width="160" height="110" fill="#262746"/><image href="${ROOT}icon.svg" x="40" y="15" width="80" height="80"/>`,
 o: '<rect width="160" height="110" fill="#1b7145"/><path d="M44 16l9 19 21 3-15 14 4 21-19-10-19 10 4-21-15-14 21-3z" fill="#fff"/><g fill="#fff"><rect x="86" y="24" width="60" height="18" rx="7"/><rect x="86" y="48" width="60" height="18" rx="7"/><rect x="14" y="84" width="132" height="14" rx="7" opacity=".3"/></g><circle cx="96" cy="33" r="5" fill="#c8102e"/><circle cx="96" cy="57" r="5" fill="#1d3f8f"/><g fill="#1b7145"><rect x="106" y="30" width="32" height="6" rx="3"/><rect x="106" y="54" width="26" height="6" rx="3"/></g>',
@@ -24,6 +25,7 @@ t: '<rect width="160" height="110" fill="#0e5f4c"/><path d="M62 20l-34 16 10 24 
 s: '<rect width="160" height="110" fill="#3d3568"/><path d="M62 50V38a18 18 0 0 1 36 0v12" fill="none" stroke="#fff" stroke-width="7"/><rect x="50" y="48" width="60" height="44" rx="12" fill="#fff"/><circle cx="80" cy="67" r="6" fill="#3d3568"/><path d="M80 70v11" stroke="#3d3568" stroke-width="5" stroke-linecap="round"/>',
 };
 const ITEMS = [
+  { n: 11, day: '2. Januar', pic: 'd', t: 'Tage wischen', s: 'Im Fussball seitlich wischen wechselt den Tag', href: 'fussball/' },
   { n: 10, day: '2. Januar', pic: 'h', t: 'Live auf Mein Sport', s: 'Alle laufenden Spiele deiner Teams untereinander', href: './' },
   { n: 9, day: '2. Januar', pic: 'w', t: 'Live-Spiele als Kacheln', s: 'Alle laufenden Fussballspiele auf einen Blick', href: 'fussball/' },
   { n: 8, day: '2. Januar', pic: 'y', t: 'App-Symbol wählen', s: 'Neues Symbol und drei weitere unter «Ich»', href: './?me=1' },

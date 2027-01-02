@@ -40,6 +40,8 @@ body:not(.unlocked) .fb{display:none;}
 .fb-day[aria-pressed="true"]{background:var(--text);color:var(--bg);}
 .fb-day[aria-pressed="true"] b, .fb-day[aria-pressed="true"] i{color:var(--bg);}
 .fb-list{padding:14px 14px 10px;display:flex;flex-direction:column;gap:14px;}
+/* Handy: auch an Tagen mit wenig Spielen genug Fläche zum Wischen; die hereinrückende Liste macht die Seite nicht breiter */
+@media (max-width:1099px){.fb-list{min-height:60vh;} .fb{overflow-x:clip;}}
 .fb-group{background:var(--card);border-radius:20px;overflow:hidden;}
 .fb-g-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);}
 .fb-g-head b{font-size:0.92rem;}

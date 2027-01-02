@@ -1247,7 +1247,14 @@ function showView(v) {
   mineOnly = v === 'mine'; sel = ''; focusLg = ''; open.clear();
   markView(); mineTable(); render(); loadMine(); scrollTo(0, 0);
 }
-swipeTeams({ area: '#fbList', own: '.hero-scroll', wide: DASH, view: () => mineTeam, set: setMine });
+// Anderer Tag: Tagesleiste mitziehen, oben beginnen; beim Wischen (dir) rückt die Liste kurz aus der Wischrichtung herein
+function goDay(d, dir = 0) {
+  sel = d; open.clear(); delete $('#fbDays').dataset.scrolled; render(); scrollTo({ top: 0 });
+  if (dir && !matchMedia('(prefers-reduced-motion: reduce)').matches) $('#fbList').animate([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+// Seitlich wischen: unter «Meine» das Team, sonst der Tag
+swipeTeams({ area: '#fbList', own: '.hero-scroll', wide: DASH, view: () => mineTeam, set: (v) => setMine(v), order: () => (mineOnly ? [...document.querySelectorAll('#fbTeams [data-v]')].map((n) => n.dataset.v) : []) });
+swipeTeams({ area: '#fbList', own: '.hero-scroll', wide: DASH, view: () => sel, set: goDay, order: () => (mineOnly ? [] : [...document.querySelectorAll('#fbDays [data-d]')].map((n) => n.dataset.d)) });
 
 document.addEventListener('click', (e) => {
   // Links der Teamansicht ohne Neuladen öffnen (mit Zusatztaste wie gewohnt im neuen Tab)
@@ -1300,7 +1307,7 @@ document.addEventListener('click', (e) => {
   if (act === 'fb-fav-toggle') { toggleFav(e.target.closest('[data-team]').dataset.team); return; }
   if (act === 'fb-dash-pick') { pickLeague(e.target.closest('[data-id]').dataset.id); return; }
   if (act === 'fb-sheet-lg') { const id = e.target.closest('[data-id]').dataset.id; openSheet(id, sheet?.tab === 'scorers' && id !== 'efl' ? 'scorers' : 'table'); return; }
-  if (act === 'fb-goto-day') { sel = e.target.closest('[data-d]').dataset.d; open.clear(); delete $('#fbDays').dataset.scrolled; render(); scrollTo({ top: 0 }); return; }
+  if (act === 'fb-goto-day') { goDay(e.target.closest('[data-d]').dataset.d); return; }
   if (act === 'fb-src') { srcOpen = !srcOpen; render(); return; }
   if (act === 'fb-dash-lg') { tableLg = e.target.closest('[data-id]').dataset.id; render(); return; }
   if (act === 'fb-dash-team') { const m = teamGame(e.target.closest('[data-team]').dataset.team); if (m) openMatch(m); return; }

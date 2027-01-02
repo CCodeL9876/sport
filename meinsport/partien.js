@@ -44,8 +44,9 @@ export function centerTeam(box) {
   const on = box?.querySelector('[aria-pressed="true"]')?.parentElement;
   if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
 }
-// Seitlich wischen (Handy): nächstes oder voriges Team. Nicht in Bereichen, die selbst seitlich scrollen (own), und nicht vom Bildschirmrand aus
-export function swipeTeams({ area, own, wide, view, set }) {
+// Seitlich wischen (Handy): nächstes oder voriges Team, oder was order() sonst aufzählt (Fussball: Tage). Nicht in Bereichen, die selbst seitlich scrollen (own), und nicht vom Bildschirmrand aus
+const teamOrder = () => [...document.querySelectorAll('.ms-teams [data-v]')].map((n) => n.dataset.v);
+export function swipeTeams({ area, own, wide, view, set, order = teamOrder }) {
   let x0 = null, y0 = 0;
   addEventListener('touchstart', (e) => {
     const t = e.touches[0]; x0 = null;
@@ -58,8 +59,8 @@ export function swipeTeams({ area, own, wide, view, set }) {
     if (x0 == null) return;
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-    const order = [...document.querySelectorAll('.ms-teams [data-v]')].map((n) => n.dataset.v), to = order[order.indexOf(view()) + (dx < 0 ? 1 : -1)];
-    if (to) set(to);
+    const dir = dx < 0 ? 1 : -1, all = order(), at = all.indexOf(view()), to = at < 0 ? '' : all[at + dir];
+    if (to) set(to, dir);
   }, { passive: true });
   addEventListener('touchcancel', () => { x0 = null; });
 }
