@@ -2,13 +2,13 @@
 // aktuell ist); ohne Netz kommt der letzte Stand – bei den Spieldaten mit Kopfzeile „x-offline“, damit die Seite
 // „Offline – Stand von …“ anzeigt. Logos und Spielerfotos: zuerst aus dem Zwischenspeicher (ändern sich kaum).
 
-const CACHE = 'sport-v274';
+const CACHE = 'sport-v275';
 const IMAGES = /^https:\/\/media-cdn\.(incrowdsports\.com|cortextech\.io)\//;
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const DATA = /\/functions\/v1\/(euroleague|fussball|basket)\b/;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'gate.js', 'neu.js', 'profil.js', 'mitteilungen.js', 'basketball/euroleague/', 'basketball/euroleague/app.js', 'basketball/euroleague/kennzahlen.html', 'basketball/sbl/', 'basketball/2liga/', 'basketball/regio.js', 'basketball/swipe.js', 'basketball/switch.js', 'basketball/img/bca.png', 'basketball/img/sbl.png', 'basketball/img/bvn.png', 'basketball/regio.css', 'meinsport/meinsport.js', 'meinsport/partien.js', 'meinsport/ich.js', 'meinsport/teams.css', 'meinsport/meinsport.css', 'fussball/tv.js', 'style.css', 'trikot.css', 'laptop.css', 'kopf.js', 'config.js', 'teamfarben.js', 'theme-boot.js', 'start-boot.js', 'opener.js', 'news.json', 'icon.svg', 'manifest.webmanifest', 'symbol.js', 'symbole/diagonal.svg', 'symbole/ball.svg', 'symbole/stern.svg', 'symbole/trikot.svg', 'symbole/euroleague.svg', 'fussball/', 'fussball/fussball.js', 'fussball/bericht.js', 'fussball/seiten.js', 'fussball/aufstellung.js', 'fussball/team.js', 'fussball/spieler.js', 'fussball/vorschau.js', 'fussball/saison.js', 'fussball/liga.js', 'fussball/pl.svg', 'fussball/fussball.css', 'fussball/manifest.webmanifest', 'fussball/icon.svg'])).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'gate.js', 'neu.js', 'profil.js', 'mitteilungen.js', 'basketball/euroleague/', 'basketball/euroleague/app.js', 'basketball/euroleague/kennzahlen.html', 'basketball/sbl/', 'basketball/2liga/', 'basketball/regio.js', 'basketball/swipe.js', 'basketball/switch.js', 'basketball/img/bca.png', 'basketball/img/sbl.png', 'basketball/img/bvn.png', 'basketball/regio.css', 'meinsport/meinsport.js', 'meinsport/partien.js', 'meinsport/ich.js', 'meinsport/teams.css', 'meinsport/meinsport.css', 'fussball/tv.js', 'style.css', 'trikot.css', 'laptop.css', 'kopf.js', 'config.js', 'teamfarben.js', 'theme-boot.js', 'start-boot.js', 'opener.js', 'news.json', 'icon.svg', 'manifest.webmanifest', 'symbol.js', 'symbole/diagonal.svg', 'symbole/ball.svg', 'symbole/euroleague.svg', 'fussball/', 'fussball/fussball.js', 'fussball/bericht.js', 'fussball/seiten.js', 'fussball/aufstellung.js', 'fussball/team.js', 'fussball/spieler.js', 'fussball/vorschau.js', 'fussball/saison.js', 'fussball/liga.js', 'fussball/pl.svg', 'fussball/fussball.css', 'fussball/manifest.webmanifest', 'fussball/icon.svg'])).catch(() => {}));
   self.skipWaiting();
 });
 

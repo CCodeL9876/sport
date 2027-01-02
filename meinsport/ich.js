@@ -14,8 +14,8 @@ const seg = (icon, t, key, now, opts) => `<div class="me-r${opts.length > 2 ? ' 
 const group = (t, rows) => `<section><h3>${t}</h3><div class="me-l">${rows.filter(Boolean).join('')}</div></section>`;
 
 // App-Symbol: Bild und Name; das Symbol selbst setzt symbol.js
-export const SYMBOLS = [['halb', 'Halb und halb', 'icon.svg'], ...[['diagonal', 'Diagonal'], ['ball', 'Ein Ball'], ['stern', 'Stern'], ['trikot', 'Trikot'], ['euroleague', 'EuroLeague']].map(([v, n]) => [v, n, `symbole/${v}.svg`])];
-const symbols = (now, app) => `<div class="me-sy" role="group" aria-label="App-Symbol">${SYMBOLS.map(([v, n, src]) => `<button type="button" data-set="symbol" data-v="${v}" aria-pressed="${v === now}"><img src="${src}" alt="" width="60" height="60">${n}</button>`).join('')}</div>
+export const SYMBOLS = [['halb', 'Halb und halb', 'icon.svg'], ...[['diagonal', 'Diagonal'], ['ball', 'Ein Ball'], ['euroleague', 'EuroLeague']].map(([v, n]) => [v, n, `symbole/${v}.svg`])];
+const symbols = (want, app, now = SYMBOLS.some(([v]) => v === want) ? want : 'halb') => `<div class="me-sy" role="group" aria-label="App-Symbol">${SYMBOLS.map(([v, n, src]) => `<button type="button" data-set="symbol" data-v="${v}" aria-pressed="${v === now}"><img src="${src}" alt="" width="60" height="60">${n}</button>`).join('')}</div>
   <p class="me-p">${app ? 'Das iPhone übernimmt das Symbol nur beim Hinzufügen: Symbol wählen, Link kopieren und in Safari öffnen. Dort auf «Teilen», dann «Zum Home-Bildschirm». Das alte Symbol kannst du danach löschen.' : 'Symbol wählen, dann im Browser auf «Teilen» und «Zum Home-Bildschirm». Das alte Symbol kannst du danach löschen.'}</p>`;
 
 // s: { name, initials, teams, crests (fertiges HTML), main, mains, start, starts, theme, look, spoiler, push: { busy, why, on, kinds } }
