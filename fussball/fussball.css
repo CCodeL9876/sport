@@ -18,9 +18,22 @@ body:not(.unlocked) .fb{display:none;}
 .fb-top h1{margin:0;font-size:1.25rem;font-weight:600;letter-spacing:-0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .fb-top h1 em{font-style:normal;color:var(--pitch-hi);}
 .fb-top .theme-btn{position:static;flex:none;}
+/* Knöpfe im Kopf (Handy, Tablet): «Meine» als Stern zum Ein- und Ausschalten, Tabellen. Am Laptop stehen beide in kopf.js */
+.fb-hb{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:40px;height:40px;padding:0 10px;border:0;border-radius:12px;background:var(--card);color:var(--dim);font:inherit;font-size:0.88rem;font-weight:600;cursor:pointer;}
+.fb-hb::after{content:"";position:absolute;inset:-2px 0;} .fb-hb:hover{color:var(--text);} .fb-hb .icon{width:19px;height:19px;flex:none;}
+.fb-hb[aria-pressed="true"]{background:var(--pitch);color:#fff;} .fb-hb[aria-pressed="true"] .icon{fill:currentColor;}
+.fb-hb:focus-visible{outline:2px solid var(--pitch-hi);outline-offset:2px;}
+@media (max-width:480px){ .fb-top{gap:8px;} .fb-mark{display:none;} }
+@media (max-width:345px){ .fb-hb span{display:none;} }
+@media (min-width:1100px){ .fb-hb{display:none;} }
+/* «Meine» ohne gewähltes Team: Heute, Als Nächstes, Zuletzt */
+.nx-h{margin:0;padding:13px 14px 5px;font-size:1rem;font-weight:700;} .nx-h.top{padding:0 4px;margin-bottom:-4px;}
+.fb-match.fb-nx{grid-template-columns:54px 28px minmax(0,1fr) auto 22px;gap:10px;min-height:60px;}
+.nx-d{font-size:0.84rem;line-height:1.3;color:var(--dim);white-space:nowrap;} .nx-t{min-width:0;} .nx-t b{display:block;font-size:0.96rem;font-weight:600;} .nx-t small{display:block;font-size:0.82rem;line-height:1.3;color:var(--dim);} .fb-nx strong{font-variant-numeric:tabular-nums;}
+.fb-nx .fb-logo{width:28px;height:28px;} .fb-nx .fb-logo:last-child{width:22px;height:22px;} .fb-nx .fb-logo img{width:100%;height:100%;object-fit:contain;}
 .fb-days{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 20px 14px;border-bottom:1px solid var(--line);}
 .fb-days::-webkit-scrollbar{display:none;}
-/* «Meine»: Team-Leiste (meinsport/teams.css); mit gewähltem Team ohne Tage */
+/* «Meine»: Team-Leiste (meinsport/teams.css); ohne Tage */
 .fb > .ms-teams{margin:0;padding:10px 14px 8px;} .fb > .ms-teams[hidden],.fb-days[hidden]{display:none;}
 .ms-av.all b{font-size:0.94rem;font-weight:600;} .mp-bar i{background:var(--pitch-hi);}
 .fb-day{position:relative;flex:0 0 74px;display:flex;flex-direction:column;align-items:center;gap:1px;border:0;border-radius:14px;background:transparent;padding:8px 6px;cursor:pointer;color:var(--dim);font:inherit;min-height:56px;}
@@ -228,17 +241,12 @@ body:not(.unlocked) .fb-tabs{display:none;}
 .fb-lu-pl{border:0;background:transparent;padding:0;color:inherit;font:inherit;text-align:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;}
 .fb-lu-pl:hover{text-decoration:underline;}
 /* Desktop-Dashboard: Ligen und Teams | Spiele | Tabelle und Torschützen (Grenze wie DASH in fussball.js); darunter eine Spalte wie am Handy */
-.fb-nav,.fb-side{display:none;}
+.fb-side{display:none;}
 @media (min-width:1100px){
   body{padding-bottom:28px;}
   .fb-tabs{display:none;}
   .toast{bottom:24px;}
   .fb{max-width:1480px;overflow:visible;}
-  .fb-nav{display:flex;gap:6px;margin-right:6px;}
-  .fb-nav button,.fb-nav a{display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--card);color:var(--dim);font:inherit;font-size:0.85rem;font-weight:600;cursor:pointer;text-decoration:none;}
-  .fb-nav button:hover,.fb-nav a:hover{color:var(--text);}
-  .fb-nav button[aria-current="page"]{background:var(--pitch);color:#fff;}
-  .fb-nav .fb-nav-bb{color:var(--orange);}
   .fb-days{scrollbar-width:thin;scrollbar-color:var(--line) transparent;}
   .fb-days::-webkit-scrollbar{display:block;height:6px;}
   .fb-days::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px;}
@@ -273,7 +281,7 @@ body:not(.unlocked) .fb-tabs{display:none;}
 /* Link zu «Mein Sport» */
 .fb-tab-ms{color:var(--dim);}
 .fb-tab-ms::before{display:none;}
-.fb-nav-ms{color:var(--dim);text-decoration:none;font-weight:600;}
+
 
 .fl{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-weight:400;line-height:1;}
 
@@ -341,8 +349,6 @@ body:not(.unlocked) .fb-tabs{display:none;}
 .fb-src{display:block;margin-top:4px;}
 
 /* Handy und Tablet: Spiele/Meine/Tabellen als Umschalter unter dem Kopf (am Bildschirm stehen die Ansichten oben in der Kopfleiste) */
-.fb-seg-top{display:flex;}
-@media (min-width:1100px){ .fb-seg-top{display:none;} }
 
 /* Seiten über der Liste: Spielbericht, Team, Spieler (bericht.js, team.js, spieler.js) */
 body.fb-rep-open{overflow:hidden;}

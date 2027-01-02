@@ -14,7 +14,7 @@
 
   /* ---------- Kopf ---------- */
   .lt-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:14px var(--lt-pad) 0;background:var(--panel);}
-  .lt-head > .brand, .lt-head > .fb-brand, .lt-head > .fb-nav, .lt-head > .rg-views, .lt-head > .ms-link, .el-seg, .fb-seg-top{display:none;}
+  .lt-head > .brand, .lt-head > .fb-brand, .lt-head > .rg-views, .lt-head > .ms-link, .el-seg{display:none;}
   h1.lt-only{display:block;}
   .lt-areas{display:flex;align-items:center;gap:8px;grid-area:1 / 1;}
   .lt-logo{margin-right:16px;font-size:1.15rem;font-weight:700;letter-spacing:-0.01em;white-space:nowrap;}

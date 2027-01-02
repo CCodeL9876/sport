@@ -603,14 +603,29 @@ function drawTeams() {
   return teams.find((t) => t.v === mineTeam);
 }
 
+// «Meine» ohne gewähltes Team: heute, danach die nächsten und die letzten Spiele aller deiner Teams
+function mineRow(m) {
+  const home = isFavName(m.h), own = home ? m.h : m.a, k = zDate(new Date(m.utc)), d = new Date(`${k}T12:00:00`), done = m.st === 'ft' && m.hs != null && m.as != null, ex = open.has(m.id) && !hasPage(m);
+  const diff = done ? (home ? m.hs - m.as : m.as - m.hs) : 0, tv = tvOf(m);
+  const info = [`${own} ${home ? 'zu Hause' : 'auswärts'}`, done ? (diff > 0 ? 'Sieg' : diff < 0 ? 'Niederlage' : 'Unentschieden') : zTime(new Date(m.utc)), done ? '' : tv.ch || tv.de].filter(Boolean).join(', ');
+  return `<button type="button" class="fb-match fb-nx" data-id="${esc(m.id)}" ${hasPage(m) ? 'aria-haspopup="dialog"' : `aria-expanded="${ex}"`}><span class="nx-d">${esc(dayLabel(k))}<br>${d.getDate()}. ${MON[d.getMonth()]}</span>${logo(home ? m.al : m.hl)}<span class="nx-t"><b>${esc(home ? m.a : m.h)}</b><small>${esc(info)}</small></span><strong>${done ? `${esc(m.hs)}:${esc(m.as)}` : ''}</strong>${logo(home ? m.hl : m.al)}</button>${ex ? moreHtml(m) : ''}`;
+}
+function mineHtml() {
+  if (!FAV?.size) return '<div class="fb-emptybox"><b>Noch keine Teams gewählt</b><p>Wähle deine Teams, dann stehen hier ihre Spiele.</p><button type="button" class="fb-go" data-act="fb-fav" aria-haspopup="dialog">Teams wählen</button></div>';
+  const today = zDate(new Date()), day = (m) => zDate(new Date(m.utc)), all = data.matches.filter(isFav).sort((a, b) => a.utc.localeCompare(b.utc));
+  const now = all.filter((m) => isLive(m) || day(m) === today), next = all.filter((m) => m.st === 'pre' && day(m) > today).slice(0, 8), last = all.filter((m) => m.st === 'ft' && day(m) < today).reverse().slice(0, 5);
+  const box = (t, l) => (l.length ? `<section class="fb-group"><h2 class="nx-h">${t}</h2>${l.map(mineRow).join('')}</section>` : '');
+  return `${now.length ? `<h2 class="nx-h top">Heute</h2>${heroHtml(now)}` : ''}${box('Als Nächstes', next)}${box('Zuletzt', last)}` || '<p class="fb-empty">In den nächsten zwei Wochen keine Spiele deiner Teams.</p>';
+}
+
 function render() {
   renderPage();
   const days = $('#fbDays'), list = $('#fbList');
   if (!data) { days.innerHTML = ''; list.innerHTML = `<p class="fb-empty">${esc(error || 'Lade Spiele …')}</p>`; return; }
   const team = drawTeams();
-  days.hidden = !!team;
+  days.hidden = mineOnly;
   // Verschobene Spiele ohne neues Datum stehen bei Sportradar mit dem alten Termin: nach 2 Tagen ausblenden
-  const matches = data.matches.filter((m) => (!mineOnly || isFav(m)) && !(m.st === 'off' && Date.now() - Date.parse(m.utc) > 2 * 864e5));
+  const matches = data.matches.filter((m) => !(m.st === 'off' && Date.now() - Date.parse(m.utc) > 2 * 864e5));
   const byDay = {};
   for (const m of matches) (byDay[zDate(new Date(m.utc))] ||= []).push(m);
   const keys = Object.keys(byDay).sort();
@@ -625,8 +640,8 @@ function render() {
   if (focusLg && !dayMs.some((m) => m.l === focusLg)) focusLg = '';
   const lgOnly = DASH.matches ? focusLg : '';
   const ms = lgOnly ? dayMs.filter((m) => m.l === lgOnly) : dayMs;
-  // «Spiele» hat oben die Spiele deiner Teams; «Meine» und die nach einer Liga gefilterte Liste (Laptop) zeigen alles in der Liste
-  const up = mineOnly || lgOnly ? [] : ms.filter(isFav), groups = [];
+  // Oben stehen die Spiele deiner Teams; die nach einer Liga gefilterte Liste (Laptop) zeigt alles in der Liste
+  const up = lgOnly ? [] : ms.filter(isFav), groups = [];
   for (const lg of orderedLeagues()) {
     const l = ms.filter((m) => m.l === lg.id);
     if (l.length) groups.push({ ...lg, sub: l[0].round ? (/^\d+$/.test(l[0].round) ? `${l[0].round}. Runde` : l[0].round) : lg.country, list: l });
@@ -640,7 +655,7 @@ function render() {
   const plain = () => groups.map((g) => `<section class="fb-group">${head(g)}${g.list.map((m) => row(m)).join('')}</section>`).join('') || emptyDayHtml(keys, byDay);
   const blocks = () => (groups.some((g) => g.id === 'pl') ? '' : ligaEntry()) + groups.map((g) => { const rest = g.list.filter((m) => !up.includes(m)); return rest.length || g.id === 'pl' ? lgBlock(g, g.list, rest, ms.length) : ''; }).join('') + (groups.length ? '' : emptyDayHtml(keys, byDay));
   const keep = new Map([...list.querySelectorAll('[data-keep-scroll]')].map((x) => [x.dataset.keepScroll, x.scrollLeft]));
-  const body = team ? myTeamHtml(team) : mineOnly || lgOnly ? (lgOnly === 'pl' ? ligaEntry() : '') + liveHtml() + plain() : heroHtml(up) + liveHtml(up) + blocks() + (DASH.matches ? '' : mobileExtraHtml());
+  const body = team ? myTeamHtml(team) : mineOnly ? mineHtml() : lgOnly ? (lgOnly === 'pl' ? ligaEntry() : '') + liveHtml() + plain() : heroHtml(up) + liveHtml(up) + blocks() + (DASH.matches ? '' : mobileExtraHtml());
   const bad = data.leagues.filter((lg) => lg.status !== 'ok' && lg.status !== 'nokey');
   list.innerHTML = `${staleNote ? `<p class="notice fb-stale">${esc(staleNote)}</p>` : ''}${body}${bad.length ? `<p class="fb-quiet">Zurzeit keine neuen Daten: ${esc(bad.map((lg) => lg.name).join(', '))}.</p>` : ''}`;
   for (const x of list.querySelectorAll('[data-keep-scroll]')) x.scrollLeft = keep.get(x.dataset.keepScroll) || 0;
@@ -673,7 +688,7 @@ function sideLeftHtml(dayMs, matches) {
   const teams = new Map(allTeams().map((t) => [t.n.toLowerCase(), t]));
   const mine = [...(FAV?.values() || [])];
   return `<section class="fb-card"><h3 class="fb-side-h">${esc(dayLabel(sel))} · ${new Date(`${sel}T12:00:00`).getDate()}. ${MON[new Date(`${sel}T12:00:00`).getMonth()]}</h3>
-      <button type="button" class="fb-nav-i" data-act="fb-dash-pick" data-id=""${focusLg ? '' : ' aria-current="true"'}><span class="fb-lg" style="--c:var(--pitch)">≡</span><span class="nm">Alle Ligen</span>${countOf(dayMs.length)}</button>
+      <button type="button" class="fb-nav-i" data-act="fb-dash-pick" data-id=""${focusLg || mineOnly ? '' : ' aria-current="true"'}><span class="fb-lg" style="--c:var(--pitch)">≡</span><span class="nm">Alle Ligen</span>${countOf(dayMs.length)}</button>
       ${today.map((lg) => lgBtn(lg, dayMs.filter((m) => m.l === lg.id).length)).join('')}
       <h3 class="fb-side-h">Meine Teams<button type="button" class="fb-side-more" data-act="fb-fav" aria-haspopup="dialog">Ändern</button></h3>
       ${mine.map((n) => { const t = teams.get(n.toLowerCase());
@@ -716,10 +731,10 @@ function renderDash(dayMs, matches) {
 }
 // Liga links gewählt: Spielliste filtern, rechts die Tabelle zeigen; ohne Spiele am gewählten Tag zum nächsten Spieltag der Liga
 function pickLeague(id) {
-  focusLg = focusLg === id ? '' : id; mineTeam = 'all';
+  focusLg = focusLg === id ? '' : id; mineOnly = false; markView();
   if (TABLE_LEAGUES.has(focusLg)) tableLg = focusLg;
   if (focusLg) {
-    const days = [...new Set(data.matches.filter((m) => m.l === focusLg && (!mineOnly || isFav(m))).map((m) => zDate(new Date(m.utc))))].sort();
+    const days = [...new Set(data.matches.filter((m) => m.l === focusLg).map((m) => zDate(new Date(m.utc))))].sort();
     if (!days.includes(sel)) { const today = zDate(new Date()); sel = days.find((k) => k >= today) || days.at(-1) || sel; delete $('#fbDays').dataset.scrolled; }
   }
   open.clear(); render(); scrollTo(0, 0);
@@ -736,7 +751,7 @@ const gameEl = (id) => document.querySelector(`:is(.fb-hero, .fb-match)[data-id=
 function openMatch(m) {
   lgPeek.add(m.l);
   mineOnly = false; focusLg = ''; sel = zDate(new Date(m.utc)); open.add(m.id);
-  document.querySelectorAll('[data-view]').forEach((x) => { if (x.dataset.view === 'all') x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+  markView();
   delete $('#fbDays').dataset.scrolled;
   render();
   if (hasPage(m)) { openReport(m); return; }
@@ -1265,10 +1280,15 @@ function toast(msg) {
 }
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (sheet) closeSheet(); else if (page) closePage(); });
 
+// Stern im Kopf (Handy) und Ansichten im Kopf am Laptop (kopf.js) auf den aktuellen Stand bringen
+function markView() {
+  const v = mineOnly ? 'mine' : 'all';
+  document.querySelectorAll('[data-view]').forEach((x) => { if (x.dataset.view === v) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+  $('[data-act="fb-mine"]').setAttribute('aria-pressed', String(mineOnly));
+}
 function showView(v) {
   mineOnly = v === 'mine'; sel = ''; focusLg = ''; open.clear();
-  document.querySelectorAll('[data-view]').forEach((x) => { if (x.dataset.view === v) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
-  mineTable(); render(); loadMine(); scrollTo(0, 0);
+  markView(); mineTable(); render(); loadMine(); scrollTo(0, 0);
 }
 swipeTeams({ area: '#fbList', own: '.hero-scroll', wide: DASH, view: () => mineTeam, set: setMine });
 
@@ -1291,7 +1311,9 @@ document.addEventListener('click', (e) => {
   }
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'theme') { toggleTheme(); return; }
-  // Leiste unten: aktueller Bereich nach oben; «Tabellen» im Umschalter öffnet die Tabelle der Liga deiner Teams
+  // Stern: nur deine Teams, nochmals antippen: wieder alle Spiele
+  if (act === 'fb-mine') { mineTeam = 'all'; showView(mineOnly ? 'all' : 'mine'); return; }
+  // Leiste unten: aktueller Bereich nach oben; «Tabellen» im Kopf öffnet die Tabelle der Liga deiner Teams
   if (act === 'page-top') { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   if (act === 'fb-tables') {
     const favLg = (data?.matches || []).filter(isFav).map((m) => m.l).find((l) => TABLE_LEAGUES.has(l) && l !== 'ucl');
@@ -1430,6 +1452,7 @@ function setupPullToRefresh() {
 // «Neu in der App» (neu.js) verlinkt mit ?zeig=… direkt auf eine Ansicht der Premier League, wenn möglich mit einem deiner Teams
 function showNew(what) {
   history.replaceState(null, '', location.pathname);
+  if (what === 'stern') { showView('mine'); return; }
   if (what === 'meine') { showView('mine'); const t = myTeams()[0]; if (t) setMine(t.v); return; }
   if (what === 'chancen' || what === 'elf') { openLiga(what === 'elf' ? 'e' : 'x'); return; }
   const pl = (data?.matches || []).filter((m) => m.l === 'pl' && hasPage(m)).sort((a, b) => (a.utc < b.utc ? -1 : 1));
