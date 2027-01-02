@@ -368,20 +368,20 @@ function clubLogo(name) {
   return LOGO_OK.test(u || '') ? u : '';
 }
 function careerTab(p, d) {
-  const w = plCache.get(`car:${d.p.code}`)?.d, bb = page.pid ? playerCache.get(page.pid) : null;
+  const w = plCache.get(`car:${d.p.code}`)?.d, bb = playerCache.get(page.pid || w?.bb) || null;
   if (!w) return '<section class="rp-card"><p class="rp-note">Lade Karriere …</p></section>';
   const career = w.career?.length ? w.career : bb?.career || [], moves = bb?.transfers || [];
   const transfers = moves.length && !career.length ? careerHtml({ career: [], transfers: moves }) : ''; // eigene Liste nur ohne Stationen
   const fees = [...movesOf(career, moves).values()].some((m) => m.fee);
-  return careerCards({ d, career, transfers: moves, height: w.height || bb?.height, place: w.place, land: natInfo(d.p.cc), logoOf: clubLogo }) + (transfers ? `<section class="rp-card">${transfers}</section>` : '')
-    + `<p class="rp-src">Quellen: Premier League, Wikipedia${transfers || fees ? ', Big Balls' : ''}. Vereine: nur Ligaspiele.${fees ? ' Ablösesummen, soweit bekannt.' : ''}</p>`;
+  return careerCards({ d, career, transfers: moves, titles: w.titles, height: w.height || bb?.height, place: w.place, land: natInfo(d.p.cc), logoOf: clubLogo }) + (transfers ? `<section class="rp-card">${transfers}</section>` : '')
+    + `<p class="rp-src">Quellen: Premier League, Wikipedia${transfers || fees || w.titles?.length ? ', Big Balls' : ''}. Vereine: nur Ligaspiele.${fees ? ' Ablösesummen, soweit bekannt.' : ''}</p>`;
 }
 function pageHtml() {
   if (page.t === 'lg') return leagueBody();
   if (page.t === 'team') return teamHtml({ name: page.id, d: plCache.get(pageId(page))?.d, tab: page.tab, fixture });
   if (page.t === 'pl') {
     const d = plCache.get(pageId(page))?.d;
-    return playerPage({ d, name: page.n || page.label, team: page.team, tab: page.tab, fixture, career: page.tab === 'career' && d?.available ? careerTab(page, d) : '', land: d?.p ? natInfo(d.p.cc)?.name : '', age: d?.p?.birth ? ageOf(d.p.birth) : null });
+    return playerPage({ d, name: page.n || page.label, team: page.team, tab: page.tab, fixture, career: page.tab === 'career' && d?.available ? careerTab(page, d) : '', land: d?.p ? natInfo(d.p.cc)?.name : '', more: d?.p ? plCache.get(`more:${d.p.code}`)?.d : null, sel: page.sel, pick: page.pick, age: d?.p?.birth ? ageOf(d.p.birth) : null });
   }
   const m = repGame(), tab = page.tab;
   const bg = currentTheme() === 'dark' ? '#264534' : '#eef5f0'; // --card in fussball.css
@@ -404,10 +404,10 @@ function renderPage() {
   else if (g) tint(el, kitOfName(g.h), kitOfName(g.a)); else tint(el, kitOfName(page.t === 'team' ? pd?.n || page.id : pd?.team?.n || page.team));
   if (html === repHtml) return;
   repHtml = html;
-  const cur = el.contains(document.activeElement) ? document.activeElement.closest('[data-act]') : null, top = el.scrollTop, side = el.querySelector('.lg-jump')?.scrollLeft || 0;
+  const cur = el.contains(document.activeElement) ? document.activeElement.closest('[data-act]') : null, top = el.scrollTop, side = el.querySelector('.lg-jump, .sh-games')?.scrollLeft || 0;
   const back = cur && `[data-act="${cur.dataset.act}"]${['tab', 'name', 'code', 'team', 'id', 'dir', 'to'].map((k) => (cur.dataset[k] ? `[data-${k}="${CSS.escape(cur.dataset[k])}"]` : '')).join('')}`;
   el.innerHTML = html; el.scrollTop = top;
-  const bar = el.querySelector('.lg-jump'); if (bar) bar.scrollLeft = side;
+  const bar = el.querySelector('.lg-jump, .sh-games'); if (bar) bar.scrollLeft = side;
   if (back) el.querySelector(back)?.focus({ preventScroll: true });
 }
 async function getPage(query) {
@@ -460,9 +460,10 @@ async function loadPage() {
   if (!d.available && (p.pid || p.mid)) { plCache.delete(pageId(p)); afterBack = () => (p.pid ? openPlayer(p.pid) : openScorer(p.mid, p.n)); closePage(); return; }
   renderPage();
   if (p.tab === 'career' && d.available) {
-    await Promise.all([loadPl(`car:${d.p.code}`, `fbstats=${d.p.code}&career=1`), p.pid ? fetchPlayer(p.pid) : null]);
+    const [w] = await Promise.all([loadPl(`car:${d.p.code}`, `fbstats=${d.p.code}&career=1`), p.pid ? fetchPlayer(p.pid) : null]);
     if (page === p) renderPage();
-  }
+    if (!p.pid && /^bb:/.test(w?.bb || '')) { await fetchPlayer(w.bb); if (page === p) renderPage(); } // Ablösen auch ohne Aufstellung
+  } else if (p.tab === 'main' && d.available) { await loadPl(`more:${d.p.code}`, `fbstats=${d.p.code}&more=1`); if (page === p) renderPage(); }
 }
 // p = { t: 'rep' | 'team' | 'pl', id, tab, … }; push = false: Adresse steht schon (Mitteilung, Link)
 function openPage(p, push = true) {
@@ -1341,6 +1342,13 @@ document.addEventListener('click', (e) => {
   if (act === 'rep-open') { const m = data?.matches.find((x) => x.id === e.target.closest('[data-id]').dataset.id); if (m) openReport(m); return; }
   if (act === 'fb-team') { openTeam(e.target.closest('[data-team]').dataset.team); return; }
   if (act === 'pl-open') { openPage({ t: 'pl', id: e.target.closest('[data-code]').dataset.code, tab: 'main' }); return; }
+  if (act === 'pl-game' || act === 'pl-cmp') { const b = e.target.closest('[data-act]'); page[act === 'pl-game' ? 'sel' : 'pick'] = act === 'pl-game' ? b.dataset.id : b.dataset.to; renderPage(); return; }
+  if (act === 'pl-shot') { // nächster Schuss beim Finger, die Kreise sind klein und liegen eng
+    const svg = e.target.closest('svg'), far = (c) => { const r = c.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); };
+    const c = [...svg.querySelectorAll('circle')].sort((a, b) => far(a) - far(b))[0]; if (!c || far(c) > 44) return;
+    svg.querySelector('.pick')?.classList.remove('pick'); c.classList.add('pick'); svg.append(c);
+    svg.closest('.rp-card').querySelector('.sh-say').innerHTML = c.dataset.say; return; // data-say: von shotText() geprüft
+  }
   if (act === 'rep-tab') {
     if (!page) return;
     page = { ...page, tab: e.target.closest('[data-tab]').dataset.tab };

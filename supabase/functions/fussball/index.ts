@@ -20,7 +20,7 @@
 //     Quellen: FPL (inoffiziell), Big Balls (Tore mit Minuten), football-data.co.uk (xG, Schiedsrichter, Teamwerte; Spiele vom Vortag)
 //   GET ?fbteam=<Teamname | FPL-Code> → Teamseite (Premier League): Rang, alle Spiele der Saison, nächste Gegner mit Schwierigkeit, Ausfälle, Kader, Tore gegen xG
 //   GET ?fbstats=<Foto-Nummer> | ?fbstats=1&n=<Name>&teams=<Team|Team> → Spielerprofil (Premier League) aus FPL: Saison, alle Spiele, Vergleich auf der Position,
-//     frühere Saisons; mit &career=1 nur die Karriere (Wikipedia)
+//     frühere Saisons; mit &career=1 nur die Karriere (Wikipedia) und die Titel (Big Balls), mit &more=1 Schüsse, Werte pro Spiel und Ränge (FPL-Core-Insights)
 //   GET ?fbpreview=bb-<uuid> → Vorschau vor dem Anpfiff (Premier League): pro Team Rang, Form, Chancen pro Spiel, Ausfälle; letzte Duelle (sechs Saisons)
 //   GET ?fbseason=pl → Tabellenplatz und Punkte nach jedem Spieltag, dazu die Tabelle nach erwarteten Punkten (aus xG)
 //   GET ?fbliga=pl → wichtigste Ausfälle aller Teams, Torschützen, Vorlagen und die Paarungen je Spieltag (aus FPL)
@@ -1145,6 +1145,7 @@ function useTag(src, path, params, el) {
   }
   if (src === 'fpl') return [/^fixtures/.test(path) ? 'Live-Stand' : /^event/.test(path) ? 'Spielbericht' : /^element/.test(path) ? 'Spielerprofil' : /^dream/.test(path) ? 'Elf der Woche' : 'Stammdaten', 'pl'];
   if (src === 'fd') return ['Spielbericht', 'pl'];
+  if (src === 'fci') return ['Spielerprofil', 'pl'];
   if (src === 'oldb') {
     const [kind, key] = path.split('/');
     return [/goalgetters/.test(kind) ? 'Torschützenliste' : /table/.test(kind) ? 'Tabelle' : 'Spielplan & Live-Stand', lgOfKey(key) || ''];
@@ -1740,14 +1741,15 @@ async function fbReport(id, now = Date.now()) {
 // Funktion fürs Spielerprofil (FPL selbst kennt keine). Ohne eindeutigen Treffer bleibt die Nummer weg
 export function lineupCodes(d, st, m) {
   const side = (x, name) => {
-    const t = fplTeamOf(st.teams, name); if (!x || !t) return [x, []];
+    const t = fplTeamOf(st.teams, name); if (!x || !t) return [x, [], []];
     const find = (n) => fplPlayerOf(st.players, n, [t.id])?.code || 0;
     const start = (x.start || []).map((p) => ({ ...p, code: p.code || find(p.n) })), benchCode = (x.bench || []).map((n, i) => x.benchCode?.[i] || find(n));
     const nos = [...start.map((p) => [p.code, p.no]), ...benchCode.map((c, i) => [c, x.benchNo?.[i]])].filter(([c, no]) => c && Number(no) > 0).map(([c, no]) => [c, [t.id, Number(no)]]);
-    return [{ ...x, start, benchCode }, nos];
+    const ids = [...start.map((p) => [p.code, p.id]), ...benchCode.map((c, i) => [c, x.benchIds?.[i]])].map(([c, id]) => [c, /^bb:([0-9a-f-]{36})$/i.exec(String(id || ''))?.[1]]).filter(([c, id]) => c && id);
+    return [{ ...x, start, benchCode }, nos, ids];
   };
-  const [home, hn] = side(d.home, m.h), [away, an] = side(d.away, m.a);
-  return { data: { ...d, home, away }, nos: Object.fromEntries([...hn, ...an]) };
+  const [home, hn, hi] = side(d.home, m.h), [away, an, ai] = side(d.away, m.a);
+  return { data: { ...d, home, away }, nos: Object.fromEntries([...hn, ...an]), bbs: Object.fromEntries([...hi, ...ai]) };
 }
 async function withCodes(id, d, now) {
   if (!d?.available || !d.home?.start) return d;
@@ -1756,6 +1758,8 @@ async function withCodes(id, d, now) {
   if (!st) return d;
   const x = lineupCodes(d, st, m), old = (await cacheGet('plnos'))?.data || {};
   if (Object.entries(x.nos).some(([c, v]) => old[c]?.join() !== v.join())) await cacheSet('plnos', { ...old, ...x.nos });
+  const bbs = (await cacheGet('plbb'))?.data || {}; // Spieler-Kennungen von Big Balls für Ablösen und Titel im Profil
+  if (Object.entries(x.bbs).some(([c, id]) => bbs[c] !== id)) await cacheSet('plbb', { ...bbs, ...x.bbs });
   return x.data;
 }
 
@@ -1965,16 +1969,19 @@ async function fplPlayerPage(params, now) {
   const p = name ? fplPlayerOf(st.players, name, ids) : st.players.find((x) => String(x.code) === code);
   if (!p) return { v: 1, available: false };
   const t = st.teams.find((x) => x.id === p.t);
+  if (params.get('more') === '1') return fciPlayer(p, st, now);
   if (params.get('career') === '1') {
+    const bb = (await cacheGet('plbb'))?.data?.[p.code] || '', titles = /^[0-9a-f-]{36}$/.test(bb) ? await bbTitles(bb, now).catch(() => null) : null;
+    const extra = { bb: bb ? `bb:${bb}` : '', titles };
     const ck = `fplcar2:${p.code}`, hit = await cacheGet(ck);
-    if (hit && now - hit.at < (hit.data.career.length ? 30 : 1) * 864e5) return hit.data;
-    if (!(await playerAllowed())) return hit?.data || { v: 1, available: false };
+    if (hit && now - hit.at < (hit.data.career.length ? 30 : 1) * 864e5) return { ...hit.data, ...extra };
+    if (!(await playerAllowed())) return hit ? { ...hit.data, ...extra } : { v: 1, available: false };
     const w = await wikiFootballer(p.fn, p.birth).catch(() => null), w2 = w?.career?.length ? w : await wikiByName(p.fn, t?.n).catch(() => null);
     // Bei der Suche über den Namen muss das Geburtsdatum passen, sonst ist es jemand anders
     const ok = w2 && (w2 === w || !w2.birth || !p.birth || w2.birth === p.birth);
     const data = { v: 1, available: true, career: ok ? w2.career : [], height: w?.height || (ok ? w2.height : null) || null, place: w?.place || '' };
     await cacheSet(ck, data);
-    return data;
+    return { ...data, ...extra };
   }
   const ck = `fplpl:${p.code}`;
   let sum = await cacheGet(ck);
@@ -1991,6 +1998,133 @@ async function fplPlayerPage(params, now) {
   const nos = (await cacheGet('plnos'))?.data || {}, no = nos[p.code]?.[0] === p.t ? nos[p.code][1] : null;
   const { id: _i, t: _t, ...me } = { ...p, no }, y = fbSeason(new Date(now));
   return { v: 1, available: true, p: me, team: { n: t?.n || '', code: t?.code || 0 }, season: `${y}/${String(y + 1).slice(2)}`, rank: { g: rankOf(st.players, p.g, (x) => x.g), a: rankOf(st.players, p.a, (x) => x.a) }, cmp: fplCompare(st.players, p, st.rounds), ...sum.data };
+}
+
+// ---------- Werte pro Spieler und Spiel (Premier League): Schüsse mit Ort, Pässe, Zweikämpfe, Laufen ----------
+// Quelle: github.com/olbauday/FPL-Core-Insights (privates Projekt, zweimal täglich, Nennung mit Link), zwei CSV-Dateien pro Spieltag mit den
+// Spieler-Nummern von FPL. «fci:<Saison>:<Spieltag>» = gekürzte Spiele, «fci:<Saison>» = Stand der Spieltage und Summen pro Spieler
+const FCI = 'https://raw.githubusercontent.com/olbauday/FPL-Core-Insights/main/data';
+const FCI_COLS = { min: 'minutes_played', sh: 'total_shots', on: 'shots_on_target', tc: 'touches', ps: 'accurate_passes', pp: 'accurate_passes_percent', ch: 'chances_created', dw: 'duels_won', dl: 'duels_lost', rc: 'recoveries', tk: 'tackles_won',
+  cl: 'clearances', hd: 'aerial_duels_won', lb: 'accurate_long_balls', xg: 'xg', xa: 'xa', sv: 'saves', gp: 'goals_prevented', km: 'distance_covered', top: 'top_speed', sp: 'number_of_sprints' };
+const FCI_OUT = { goal: 'g', save: 's', miss: 'm', block: 'b', post: 'p', 'blocked-off-line': 'l' }, FCI_BODY = { 'right-foot': 'r', 'left-foot': 'l', head: 'h' };
+const csvObjects = (text) => { const [head, ...lines] = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean).map((l) => l.split(',')); return lines.filter((l) => l.length === head.length).map((l) => Object.fromEntries(head.map((k, i) => [k, l[i]]))); };
+// Ein Spieltag → { '<Heim>-<Gast>': { p: { <Spieler>: Werte }, s: { <Spieler>: [[x, y, xG, Ausgang, Körperteil, Minute], …] } } } (Nummern von FPL).
+// Die Quelle ordnet einzelne Schüsse niemandem oder dem Falschen zu: gültig ist ein Schütze nur, wenn die Zahl zu seinen Schüssen im Spiel passt.
+// Übrige Schüsse eines Teams bekommt ein Spieler nur, wenn er als Einziger seines Teams welche vermisst und die Zahl genau aufgeht
+export function fciRound(stats, shots, teams, teamOf) {
+  const find = teamFinder(teams), out = {};
+  const game = (id) => { const m = /-prem-(.+)-vs-(.+)$/.exec(String(id || '')), h = m && find(m[1].replace(/-/g, ' ')), a = m && find(m[2].replace(/-/g, ' ')); return h && a && h !== a ? [`${h.id}-${a.id}`, h.id, a.id] : null; };
+  for (const r of csvObjects(stats)) {
+    const g = game(r.match_id), id = Number(r.player_id);
+    if (!g || !id || !(Number(r.minutes_played) > 0)) continue;
+    const v = {};
+    for (const [k, c] of Object.entries(FCI_COLS)) if (r[c] !== '' && r[c] != null && Number.isFinite(Number(r[c]))) v[k] = r2(Number(r[c]));
+    if (v.km) v.km = r2(v.km / 1000);
+    for (const [k, c] of [['ps', 'gk_accurate_passes'], ['lb', 'gk_accurate_long_balls']]) if (v[k] == null && Number(r[c]) > 0) v[k] = Number(r[c]); // Torhüter: eigene Spalten
+    (out[g[0]] ||= { p: {}, s: {} }).p[id] = v;
+  }
+  const open = new Map(); // «Spiel|Team» → Schüsse ohne gültigen Schützen
+  const lists = new Map();
+  for (const r of csvObjects(shots)) {
+    const g = game(r.match_id); if (!g || !out[g[0]] || !FCI_OUT[r.outcome]) continue;
+    const home = /^true$/i.test(r.is_home), id = Number(r.player_id) || 0, k = `${g[0]}|${home ? g[1] : g[2]}|${id}`;
+    if (!lists.has(k)) lists.set(k, []);
+    lists.get(k).push([r2(Number(r.start_x)), r2(Number(r.start_y)), r2(n0(r.xg)), FCI_OUT[r.outcome], FCI_BODY[r.body_part] || '', Number(r.minute) || 0]);
+  }
+  for (const [k, l] of lists) {
+    const [m, t, id] = k.split('|'), total = out[m].p[id]?.sh || 0;
+    if (Number(id) && l.length <= total) out[m].s[id] = l; else open.set(`${m}|${t}`, [...(open.get(`${m}|${t}`) || []), ...l]);
+  }
+  for (const [k, l] of open) {
+    const [m, t] = k.split('|'), want = Object.entries(out[m].p).filter(([id, v]) => String(teamOf(Number(id))) === t && (v.sh || 0) > (out[m].s[id]?.length || 0));
+    if (want.length === 1 && want[0][1].sh - (out[m].s[want[0][0]]?.length || 0) === l.length) out[m].s[want[0][0]] = [...(out[m].s[want[0][0]] || []), ...l];
+  }
+  for (const x of Object.values(out)) for (const l of Object.values(x.s)) l.sort((a, b) => a[5] - b[5]);
+  return out;
+}
+// Summen pro Spieler über alle Spieltage; kmin = Minuten mit Laufwerten
+export function fciTotals(rounds) {
+  const tot = {};
+  for (const r of rounds) for (const g of Object.values(r || {})) for (const [id, v] of Object.entries(g.p)) {
+    const t = (tot[id] ||= { n: 0, kmin: 0, top: 0 });
+    t.n++;
+    for (const [k, x] of Object.entries(v)) if (k !== 'top' && k !== 'pp') t[k] = r2((t[k] || 0) + x);
+    if (v.km) t.kmin += v.min;
+    t.top = Math.max(t.top, v.top || 0);
+  }
+  return tot;
+}
+const fciMem = new Map();
+let fciBusy = null;
+const fciState = (st, now) => (fciBusy ||= fciRefresh(st, now).finally(() => { fciBusy = null; }));
+async function fciRefresh(st, now) {
+  const y = fbSeason(new Date(now)), ck = `fci:${y}`, hit = await cacheGet(ck), idx = hit?.data || { gws: {}, tot: {} };
+  const rounds = new Map();
+  for (const f of await fplSeason(now)) if (f.ev && f.fin) { const r = rounds.get(f.ev) || { n: 0, last: 0 }; r.n++; r.last = Math.max(r.last, Date.parse(f.utc) || 0); rounds.set(f.ev, r); }
+  // Neu laden: fehlende Spiele alle 2 Std., sonst alle 12 Std. für Korrekturen; 3 Tage (mit Lücken 10) nach dem letzten Spiel gilt der Spieltag als fertig
+  const due = [...rounds].filter(([ev, r]) => { const g = idx.gws[ev]; if (!g) return !idx.fail || now - idx.fail > 10 * 60 * 1000; const gap = g.n < r.n; return g.at < r.last + (gap ? 10 : 3) * 864e5 && now - g.at > (gap ? 2 : 12) * 3600e3; }).map(([ev]) => ev);
+  const load = async (ev) => {
+    const mem = fciMem.get(`${y}:${ev}`); if (mem && mem.at === idx.gws[ev]?.at) return mem.data;
+    const d = (await cacheGet(`fci:${y}:${ev}`))?.data || {}; fbMem.delete(`fci:${y}:${ev}`); fciMem.set(`${y}:${ev}`, { at: idx.gws[ev]?.at, data: d }); return d;
+  };
+  if (due.length) {
+    const team = new Map(st.players.map((p) => [p.id, p.t])), csv = async (ev, file) => {
+      countUse('fci', file);
+      const r = await fetch(`${FCI}/${y}-${y + 1}/By%20Gameweek/GW${ev}/${file}.csv`, { headers: { 'user-agent': FPL_UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    };
+    let changed = false;
+    for (let i = 0; i < due.length; i += 6) await Promise.all(due.slice(i, i + 6).map(async (ev) => {
+      try {
+        const [a, b] = await Promise.all([csv(ev, 'playermatchstats'), csv(ev, 'shots').catch(() => '')]);
+        const data = fciRound(a, b, st.teams, (id) => team.get(id)), n = Object.keys(data).length;
+        if (n < (idx.gws[ev]?.n || 0)) { idx.gws[ev].at = now; changed = true; return; } // nie einen volleren Stand ersetzen
+        await cacheSet(`fci:${y}:${ev}`, data); fbMem.delete(`fci:${y}:${ev}`);
+        idx.gws[ev] = { at: now, n }; fciMem.set(`${y}:${ev}`, { at: now, data }); changed = true;
+      } catch { if (idx.gws[ev]) idx.gws[ev].at = now - 90 * 60 * 1000; else idx.fail = now; changed = true; }
+    }));
+    if (changed) { idx.tot = fciTotals(await Promise.all(Object.keys(idx.gws).map(load))); await cacheSet(ck, idx); }
+  }
+  return { idx, load };
+}
+// Ränge auf der Position nach Thema: [Name, Wert pro Spieler, Kommastellen, 'max' = bester Wert statt pro 90 Minuten]
+const FCI_RUN = ['Laufen', [['Kilometer', (t) => (t.kmin ? t.km / t.kmin * 90 : 0), 1], ['Sprints', (t) => (t.kmin ? (t.sp || 0) / t.kmin * 90 : 0), 0], ['Spitze in km/h', (t) => t.top, 1]]];
+const per = (k) => (t) => (t[k] || 0) / t.min * 90, fplPer = (k) => (t, p) => (p.min ? p[k] / p.min * 90 : 0);
+const FCI_SHOT = ['Abschluss', [['Schüsse', per('sh'), 1], ['Schüsse aufs Tor', per('on'), 1], ['Tore', fplPer('g'), 2], ['Erwartete Tore', per('xg'), 2]]];
+const FCI_BUILD = ['Spielaufbau', [['Chancen herausgespielt', per('ch'), 1], ['Erwartete Vorlagen', per('xa'), 2], ['Ballkontakte', per('tc'), 0], ['Angekommene Pässe', per('ps'), 0]]];
+const FCI_DUEL = ['Zweikampf', [['Ballgewinne', per('rc'), 1], ['Gewonnene Tacklings', per('tk'), 1], ['Gewonnene Zweikämpfe', per('dw'), 1], ['Gewonnene Kopfballduelle', per('hd'), 1]]];
+const FCI_CMP = { 1: [['Paraden', [['Paraden', per('sv'), 1], ['Verhinderte Tore', per('gp'), 2], ['Spiele ohne Gegentor', fplPer('cs'), 2]]], ['Spielaufbau', [['Ballkontakte', per('tc'), 0], ['Angekommene Pässe', per('ps'), 0], ['Angekommene lange Bälle', per('lb'), 1]]]],
+  2: [['Abwehr', [['Ballgewinne', per('rc'), 1], ['Klärungen', per('cl'), 1], ['Gewonnene Tacklings', per('tk'), 1], ['Spiele ohne Gegentor', fplPer('cs'), 2]]], ['Zweikampf', [['Gewonnene Zweikämpfe', per('dw'), 1], ['Gewonnene Kopfballduelle', per('hd'), 1]]], FCI_BUILD, FCI_RUN],
+  3: [FCI_BUILD, FCI_SHOT, FCI_DUEL, FCI_RUN], 4: [FCI_SHOT, FCI_BUILD, FCI_DUEL, FCI_RUN] };
+export function fciCompare(players, tot, me, need) {
+  const mine = tot[me.id];
+  if (!mine || !(mine.min >= need) || !FCI_CMP[me.pos]) return { n: 0, groups: [] };
+  const pool = players.filter((p) => p.pos === me.pos && tot[p.id]?.min >= need);
+  return { n: pool.length, groups: FCI_CMP[me.pos].map(([t, rows]) => ({ t, rows: rows.map(([k, get, d]) => { const v = get(mine, me); return { k, v: r2(v), d, r: rankOf(pool, v, (p) => get(tot[p.id], p)) }; }) })) };
+}
+async function fciPlayer(p, st, now) {
+  const { idx, load } = await fciState(st, now), t = idx.tot[p.id];
+  if (!t) return { v: 1, available: false };
+  const team = new Map(st.teams.map((x) => [x.id, x])), games = [];
+  for (const r of await Promise.all(Object.keys(idx.gws).map(load))) for (const [k, g] of Object.entries(r)) if (g.p[p.id]) { const [h, a] = k.split('-').map((x) => team.get(Number(x))?.code || 0); games.push({ h, a, v: g.p[p.id], s: g.s[p.id] || [] }); }
+  return { v: 1, available: true, games, top: t.top, cmp: fciCompare(st.players, idx.tot, p, Math.max(180, Math.round(st.rounds * 39 / 10) * 10)) };
+}
+// Gewonnene Titel (Big Balls, 30 Tage gespeichert). Die Quelle nennt Saison, Wettbewerb und Land, aber keinen Verein
+export function wonTitles(rows) {
+  const seen = new Set();
+  return (Array.isArray(rows) ? rows : []).filter((x) => x && (x.won === true || (x.won == null && /^(winner|champion|1st|1$)/i.test(String(x.place ?? ''))))).map((x) => ({ s: String(x.season || '').slice(0, 20), c: String(x.competition?.name || x.competition || '').slice(0, 60), l: String(x.country?.name || x.country || '').slice(0, 40) }))
+    .filter((x) => { const k = `${x.s}|${x.c}|${x.l}`; if (!x.c || !/\d{4}/.test(x.s) || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 80);
+}
+async function bbTitles(uuid, now) {
+  const ck = `bbtro:${uuid}`, hit = await cacheGet(ck);
+  if (hit && now - hit.at < 30 * 864e5) return hit.data;
+  if (!Deno.env.get('BIGBALLS_KEY') || !(await playerAllowed()) || !(await bbAllowed())) return hit?.data || null;
+  const d = await bbGet(`players/${uuid}/trophies`).catch(() => null);
+  if (!d) return hit?.data || null;
+  const data = wonTitles(d.data);
+  await cacheSet(ck, data);
+  return data;
 }
 
 // ---------- Push-Mitteilungen bei Toren der Lieblingsteams (Web Push, ohne Inhalt: das Gerät holt die Meldung danach ab) ----------
@@ -2814,7 +2948,7 @@ async function goalGet(path, q = {}) {
   throw new Error(last);
 }
 const goalList = (d) => (Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(d?.response) ? d.response : []);
-const FN_VERSION = '2027-01-02b';
+const FN_VERSION = '2027-01-02c';
 async function handle(req) {
   const cors = corsFor(req);
   const headers = { ...cors, 'Content-Type': 'application/json' };

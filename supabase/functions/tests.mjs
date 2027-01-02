@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { srLineupStep, fplXi, fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists, lineupCodes, cmOf, pushOff } from './fussball/index.ts';
+import { srLineupStep, fplXi, fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists, lineupCodes, fciRound, fciTotals, fciCompare, wonTitles, cmOf, pushOff } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -234,6 +234,25 @@ eq('Verlängerung als Grund', gameExcitement({ FirstQuarter: [row('09:00', 2, 0)
   eq('lineupCodes Rückennummern', x.nos, { 11: [1, 7], 12: [1, 14], 21: [2, 7] });
   eq('cmOf', [cmOf('1.76'), cmOf('195'), cmOf(undefined), cmOf('19')], [176, 195, null, null]);
   eq('pushOff nur Ausgeschaltetes, keine fremden Felder', pushOff({ goal: false, lineup: true, x: false, final: 0 }), { goal: false });
+}
+
+// --- Schüsse und Werte pro Spiel (FPL-Core-Insights), Titel ---
+{
+  const teams = [{ id: 1, n: 'Liverpool' }, { id: 2, n: 'Manchester United' }, { id: 3, n: 'Manchester City' }], side = { 10: 1, 11: 1, 20: 2, 21: 2 };
+  const st = 'player_id,match_id,minutes_played,total_shots,distance_covered,top_speed\n10,26-27-prem-liverpool-vs-manchester-united,90,2,10000,31\n11,26-27-prem-liverpool-vs-manchester-united,90,,9000,\n20,26-27-prem-liverpool-vs-manchester-united,45,1,,30\n21,26-27-prem-liverpool-vs-manchester-united,0,1,,\n10,26-27-efl-cup-liverpool-vs-manchester-united,90,9,,';
+  const H = 'match_id,minute,is_home,player_id,outcome,body_part,xg,start_x,start_y', M = '26-27-prem-liverpool-vs-manchester-united';
+  const sh = [H, `${M},50,True,10.0,goal,head,0.5,8,50`, `${M},20,True,11.0,miss,left-foot,0.1,20,40`, `${M},30,False,,save,right-foot,0.2,15,45`].join('\n');
+  const r = fciRound(st, sh, teams, (id) => side[id]), g = r['1-2'];
+  eq('fciRound nur Liga, nur mit Einsatz', [Object.keys(r), Object.keys(g.p)], [['1-2'], ['10', '11', '20']]);
+  eq('fciRound falsch zugeordneter Schuss geht an den, dem er fehlt', [g.s[10].map((x) => x[5]), g.s[11]], [[20, 50], undefined]);
+  eq('fciRound Schuss ohne Namen, nur einer kommt in Frage', g.s[20], [[15, 45, 0.2, 's', 'r', 30]]);
+  const two = fciRound(st.replace('90,,9000', '90,1,9000'), [H, `${M},20,True,,miss,left-foot,0.1,20,40`].join('\n'), teams, (id) => side[id]);
+  eq('fciRound mehrdeutig bleibt weg', two['1-2'].s, {});
+  const tot = fciTotals([r, r]);
+  eq('fciTotals', [tot[10].n, tot[10].sh, tot[10].km, tot[10].top, tot[20].kmin], [2, 4, 20, 31, 0]);
+  const c = fciCompare([{ id: 10, pos: 4, min: 180, g: 2 }, { id: 11, pos: 4, min: 180, g: 0 }], tot, { id: 10, pos: 4, min: 180, g: 2 }, 180);
+  eq('fciCompare', [c.n, c.groups[0].t, c.groups[0].rows[0]], [2, 'Abschluss', { k: 'Schüsse', v: 2, d: 1, r: 1 }]);
+  eq('wonTitles', wonTitles([{ season: '2023/2024', competition: 'Bundesliga', country: 'Germany', place: 'Winner', won: true }, { season: '2023/2024', competition: 'Bundesliga', country: 'Germany', place: 'Winner', won: true }, { season: '2022/2023', competition: 'Cup', place: '2nd Place', won: false }]), [{ s: '2023/2024', c: 'Bundesliga', l: 'Germany' }]);
 }
 
 out(`${passed} bestanden, ${failed} fehlgeschlagen`);
