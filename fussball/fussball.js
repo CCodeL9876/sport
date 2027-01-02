@@ -338,49 +338,6 @@ function emptyDayHtml(keys, byDay) {
   return `<div class="fb-emptybox"><b>An diesem Tag keine Spiele</b><p>Nächster Spieltag: ${esc(dayLabel(next))}, ${d.getDate()}. ${MON[d.getMonth()]} mit ${n} ${n === 1 ? 'Spiel' : 'Spielen'}.</p>
     <button type="button" class="fb-go" data-act="fb-goto-day" data-d="${esc(next)}">Zu ${esc(dayLabel(next))}</button></div>`;
 }
-// Handy: unter den Spielen des Tages deine Teams (nächstes Spiel, letztes Resultat) und ein Tabellenausschnitt rund um sie.
-// Am Bildschirm steht beides in den Spalten daneben.
-const MOBILE_TABLES = 3;
-function mobileExtraHtml() {
-  const names = FAV ? [...FAV.values()] : [];
-  if (!names.length || !data) return '';
-  const now = Date.now();
-  const when = (m) => `${dayLabel(zDate(new Date(m.utc)))} ${zTime(new Date(m.utc))}`;
-  const cards = [], lgs = [];
-  for (const n of names) {
-    const k = n.toLowerCase(), list = data.matches.filter((m) => m.h.toLowerCase() === k || m.a.toLowerCase() === k);
-    const next = list.filter((m) => m.st === 'pre' && Date.parse(m.utc) > now).sort((a, b) => a.utc.localeCompare(b.utc))[0];
-    const last = list.filter((m) => m.st === 'ft' && m.hs != null && m.as != null).sort((a, b) => b.utc.localeCompare(a.utc))[0];
-    // Liga des Teams für den Tabellenausschnitt: die eigene Meisterschaft vor der Champions League
-    const own = list.filter((m) => TABLE_LEAGUES.has(m.l)).map((m) => m.l), dom = own.find((l) => l !== 'ucl') || own[0];
-    if (dom && !lgs.includes(dom)) lgs.push(dom);
-    if (!next && !last) continue;
-    const home = (m) => m.h.toLowerCase() === k, opp = (m) => (home(m) ? m.a : m.h);
-    let res = '';
-    if (last) { const us = home(last) ? last.hs : last.as, them = home(last) ? last.as : last.hs; res = `<em class="${us > them ? 'w' : us < them ? 'l' : 'd'}">${us > them ? 'S' : us < them ? 'N' : 'U'} ${us}:${them}</em>`; }
-    cards.push(`<button type="button" class="fb-mine-c" data-act="fb-goto-m" data-id="${esc((next || last).id)}"><b>${esc(n)}</b>${next ? `<small>${esc(when(next))}<br>${home(next) ? 'gegen' : 'bei'} ${esc(opp(next))}</small>` : '<small>kein Spiel geplant</small>'}${res}</button>`);
-  }
-  const order = orderedLeagues().map((l) => l.id);
-  const tables = lgs.sort((a, b) => order.indexOf(a) - order.indexOf(b)).slice(0, MOBILE_TABLES).map((id) => {
-    const d = leagueCache.get(`${id}|table`), lg = data.leagues.find((l) => l.id === id);
-    if (!d) { fetchLeague(id, 'table').then((ok) => { if (ok) render(); }); return ''; }
-    if (!d.available || !d.rows?.length) return '';
-    const rows = liveTable(id, d) || d.rows;
-    const idx = rows.map((r, i) => (isFavName(r.team) ? i : -1)).filter((i) => i >= 0);
-    if (!idx.length) return '';
-    const show = new Set(idx.flatMap((i) => [i - 1, i, i + 1]).filter((i) => i >= 0 && i < rows.length));
-    let prev = -1, out = '';
-    for (const i of [...show].sort((a, b) => a - b)) {
-      if (prev >= 0 && i > prev + 1) out += '<p class="fb-mini-gap" aria-hidden="true">⋯</p>';
-      const r = rows[i];
-      out += `<div class="fb-mini-r${isFavName(r.team) ? ' me' : ''}"><span>${esc(r.rank)}.</span><span>${esc(r.team)}${isFavName(r.team) ? ' ★' : ''}${r.live && r.old !== r.rank ? ` <i class="${r.old > r.rank ? 'up' : 'down'}">${r.old > r.rank ? '▲' : '▼'}</i>` : ''}</span><span>${esc(r.p)}</span><span>${esc(r.pts)}</span></div>`;
-      prev = i;
-    }
-    return `<section class="fb-mini"><div class="fb-mini-h"><span class="fb-lg" style="--c:${esc(lg?.color || '#555')}">${esc(lg?.short || '')}</span><b>${esc(lg?.name || id)}</b><button type="button" data-act="fb-table" data-id="${esc(id)}" aria-haspopup="dialog">Ganze Tabelle ›</button></div>
-      <div class="fb-mini-r hd" aria-hidden="true"><span>#</span><span>Team</span><span>Sp</span><span>Pkt</span></div>${out}</section>`;
-  }).join('');
-  return `${cards.length ? `<div class="fb-mine-h"><b>Deine Teams</b><button type="button" data-act="fb-fav" aria-haspopup="dialog">Ändern</button></div><div class="fb-mine">${cards.join('')}</div>` : ''}${tables}`;
-}
 // Ligawahl für Tabellen: wischbare Leiste mit Kürzel und Namen (Handy-Blatt und rechte Spalte)
 const lgChips = (cur, act) => `<div class="fb-lgchips" role="tablist" aria-label="Liga wählen">${orderedLeagues().filter((l) => TABLE_LEAGUES.has(l.id)).map((l) => `<button type="button" role="tab" data-act="${act}" data-id="${esc(l.id)}" aria-selected="${l.id === cur}"><span class="fb-lg" style="--c:${esc(l.color)}">${esc(l.short)}</span>${esc(l.name)}</button>`).join('')}</div>`;
 const centerChip = (root) => { const box = root?.querySelector('.fb-lgchips'), b = box?.querySelector('[aria-selected="true"]'); if (box && b) box.scrollLeft = b.offsetLeft - box.clientWidth / 2 + b.clientWidth / 2; };
@@ -655,7 +612,7 @@ function render() {
   const blocks = () => (groups.some((g) => g.id === 'pl') ? '' : ligaEntry()) + groups.map((g) => { const rest = g.list.filter((m) => !up.includes(m) && !isLive(m)); return rest.length || g.id === 'pl' ? lgBlock(g, g.list, rest, ms.length) : ''; }).join('') + (groups.length ? '' : emptyDayHtml(keys, byDay));
   const keep = new Map([...list.querySelectorAll('[data-keep-scroll]')].map((x) => [x.dataset.keepScroll, x.scrollLeft]));
   const board = team || mineOnly || lgOnly ? '' : liveHtml(up);
-  const body = team ? myTeamHtml(team) : mineOnly ? mineHtml() : lgOnly ? (lgOnly === 'pl' ? ligaEntry() : '') + plain() : heroHtml(up) + board + (board && ms.some((m) => !up.includes(m) && !isLive(m)) ? '<div class="fb-live-head"><b>Weitere Spiele</b></div>' : '') + blocks() + (DASH.matches ? '' : tickerHtml(livesNow()) + mobileExtraHtml());
+  const body = team ? myTeamHtml(team) : mineOnly ? mineHtml() : lgOnly ? (lgOnly === 'pl' ? ligaEntry() : '') + plain() : heroHtml(up) + board + (board && ms.some((m) => !up.includes(m) && !isLive(m)) ? '<div class="fb-live-head"><b>Weitere Spiele</b></div>' : '') + blocks() + (DASH.matches ? '' : tickerHtml(livesNow()));
   const bad = data.leagues.filter((lg) => lg.status !== 'ok' && lg.status !== 'nokey');
   list.innerHTML = `${staleNote ? `<p class="notice fb-stale">${esc(staleNote)}</p>` : ''}${body}${bad.length ? `<p class="fb-quiet">Zurzeit keine neuen Daten: ${esc(bad.map((lg) => lg.name).join(', '))}.</p>` : ''}`;
   for (const x of list.querySelectorAll('[data-keep-scroll]')) x.scrollLeft = keep.get(x.dataset.keepScroll) || 0;
@@ -1344,7 +1301,6 @@ document.addEventListener('click', (e) => {
   if (act === 'fb-dash-pick') { pickLeague(e.target.closest('[data-id]').dataset.id); return; }
   if (act === 'fb-sheet-lg') { const id = e.target.closest('[data-id]').dataset.id; openSheet(id, sheet?.tab === 'scorers' && id !== 'efl' ? 'scorers' : 'table'); return; }
   if (act === 'fb-goto-day') { sel = e.target.closest('[data-d]').dataset.d; open.clear(); delete $('#fbDays').dataset.scrolled; render(); scrollTo({ top: 0 }); return; }
-  if (act === 'fb-goto-m') { const m = data?.matches.find((x) => x.id === e.target.closest('[data-id]').dataset.id); if (m) openMatch(m); return; }
   if (act === 'fb-src') { srcOpen = !srcOpen; render(); return; }
   if (act === 'fb-dash-lg') { tableLg = e.target.closest('[data-id]').dataset.id; render(); return; }
   if (act === 'fb-dash-team') { const m = teamGame(e.target.closest('[data-team]').dataset.team); if (m) openMatch(m); return; }
