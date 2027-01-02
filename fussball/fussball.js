@@ -190,7 +190,7 @@ function lineupHtml(m) {
   if (!d.available || !d.home || !d.away) return `<p class="fb-x-note">${esc(d.message || 'Keine Aufstellung verfügbar.')}</p>`;
   const sc = scorerMap(m);
   return `<div class="fb-lu">${lineupView({ m, d, side: lineupSide.get(m.id) || (isFavName(m.a) && !isFavName(m.h) ? 'a' : 'h'), men: repCache.get(m.id)?.men, goals: (s, id, n) => goalsBy(sc, s, id, n), logo, nat: natInfo })}
-    <p class="fb-x-src">Aufstellung: ${d.src === 'bb' ? 'Big Balls' : d.src === 'goal' ? 'GOAL' : 'Sportradar'}</p></div>`;
+    <p class="fb-x-src">Aufstellung: ${d.src === 'bb' ? 'Big Balls' : d.src === 'goal' ? 'GOAL' : d.src === 'fpl' ? 'Fantasy Premier League' : 'Sportradar'}</p></div>`;
 }
 function statsHtml(m) {
   let d = detailCache.get(`${m.id}|stats`);

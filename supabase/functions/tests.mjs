@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { srLineupStep, fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists, lineupCodes, cmOf, pushOff } from './fussball/index.ts';
+import { srLineupStep, fplXi, fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists, lineupCodes, cmOf, pushOff } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -86,6 +86,13 @@ const eq = (name, got, want) => {
   eq('fplSummary xG', sm[7].xg, [0.4, 1.11]);
   eq('fplSummary bester Spieler', [sm[7].best[0].n, sm[7].best[0].g, sm[7].best[0].p, sm[7].best.length], ['Wirtz', 1, 66, 2]);
   eq('fplSummary Platzverweis', sm[7].red, [{ n: 'Villa-Mann', s: 1, m: 39 }]);
+  eq('fplSummary Startelf', [sm[7].xi, sm[7].subs], [[[[11, 2]], [[22, 3]]], [[], []]]);
+  const eleven = (o) => [1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4].map((pos, i) => [o + i, pos]), R = { xi: [eleven(100).reverse(), eleven(200)], subs: [[[150, 3]], []] };
+  const pl = [...eleven(100), ...eleven(200), [150, 3]].map(([code]) => ({ code, t: code < 200 ? 1 : 2, n: code === 150 ? 'B.Fernandes' : `Name${code}`, fn: code === 101 ? 'Name101 Silva' : 'Kai Muster', cc: 'de' }));
+  const xd = fplXi(R, pl, { 100: [1, 22], 200: [9, 5] });
+  eq('fplXi Startelf nach Position', [xd.home.start.length, xd.home.start[0].pos, xd.home.start[10].pos, xd.home.start[0].no, xd.away.start[0].no], [11, 'TW', 'ST', 22, '']);
+  eq('fplXi Namen', [xd.home.start.find((x) => x.code === 101).n, xd.home.start.find((x) => x.code === 102).n, xd.home.bench, xd.home.benchCode], ['Name101', 'K. Name102', ['K. Fernandes'], [150]]);
+  eq('fplXi unvollständig', fplXi({ xi: [eleven(100).slice(1), eleven(200)] }, pl), null);
   eq('fplSummary nur begonnene Spiele', Object.keys(sm), ['7']);
   eq('fplSummary Doppelrunde ohne xG', fplSummary({ elements: [p(1, 90, 0.4, {}, [7, 9])] }, [fx], boot)[7].xg, null);
 }

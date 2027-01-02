@@ -671,7 +671,7 @@ function drawMe() {
   const box = $('#msMe');
   if (!meOpen() || document.activeElement?.matches?.('#msMe select')) return; // offene Auswahl nicht unter dem Finger wegzeichnen
   const own = catalog().filter(isFavTeam), name = store.get('el-profile-name', ''), main = store.get('el-main', '');
-  const html = mePage({ name, initials: konto.initials(name), teams: elFav.length + fbFav.length + chFav.length, crests: own.filter((t) => t.logo).slice(0, 4).map((t) => crest(t.logo)).join(''),
+  const html = mePage({ name, symbol: store.get('el-symbol', 'halb'), app: navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, initials: konto.initials(name), teams: elFav.length + fbFav.length + chFav.length, crests: own.filter((t) => t.logo).slice(0, 4).map((t) => crest(t.logo)).join(''),
     main: elFav.includes(main) ? main : elFav[0] || '', mains: elFav.map((c) => [c, el?.teams?.[c]?.short || c]), start: startPage(), starts: Object.entries(START_NAME),
     theme: document.documentElement.dataset.theme || 'auto', look: document.documentElement.dataset.look === 'trikot' ? 'trikot' : 'klassisch', spoiler: spoilerOn(), push });
   if (html === meHtml && box.firstChild) return;
@@ -722,17 +722,18 @@ function setting(key, v) {
   else if (key === 'spoiler') { store.set(msKey('spoiler'), spoilerOn() ? '0' : '1'); saveSeen(); render(); drawMe(); }
   else if (key === 'main') { store.set('el-main', v); render(); }
   else if (key === 'start') store.set('el-start', v);
+  else if (key === 'symbol') { store.set('el-symbol', v); window.setAppSymbol?.(v); drawMe(); }
   else if (key === 'push') setPush(!push.on);
   else if (key.startsWith('k:')) setKind(key.slice(2));
 }
 $('#msMe').addEventListener('click', (e) => { const b = e.target.closest('button[data-set]'); if (b) setting(b.dataset.set, b.dataset.v); });
 $('#msMe').addEventListener('change', (e) => { if (e.target.matches('select[data-set]')) setting(e.target.dataset.set, e.target.value); });
 // Die Home-App (iPhone) hat einen eigenen Speicher und keine Adresszeile: dort fügt man diesen Link im Fenster «Zugang nötig» ein (gate.js)
-async function copyLink() {
+async function copyLink(symbol = '') {
   const key = store.get('el-gate-key', '');
   if (!key) return toast('Link nicht gespeichert. Gerät abmelden und mit dem Zugangslink neu anmelden.');
-  const url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?key=${encodeURIComponent(key)}`;
-  try { await navigator.clipboard.writeText(url); toast('Link kopiert. In der Home-App bei «Zugang nötig» einfügen.'); } catch { prompt('Link kopieren:', url); }
+  const url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?key=${encodeURIComponent(key)}${symbol ? `&symbol=${encodeURIComponent(symbol)}` : ''}`;
+  try { await navigator.clipboard.writeText(url); toast(symbol ? 'Link kopiert. Jetzt in Safari öffnen.' : 'Link kopiert. In der Home-App bei «Zugang nötig» einfügen.'); } catch { prompt('Link kopieren:', url); }
 }
 // Ganz abmelden: Token auf dem Server sperren, Freischaltung (gate.js) vergessen, danach kommt wieder die Codeabfrage
 function logout() {
@@ -772,6 +773,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'pf-open') konto.openSecurity();
   else if (act === 'theme') toggleTheme();
   else if (act === 'copy-link') copyLink();
+  else if (act === 'copy-symbol') copyLink(store.get('el-symbol', 'halb'));
   else if (act === 'push-test') { toast('Testmeldung kommt gleich.'); mitteilungen.test().then(toast); }
   else if (act === 'profile-logout') { konto.signOut(); location.href = 'basketball/euroleague/'; }
   else if (act === 'logout') logout();

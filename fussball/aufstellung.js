@@ -12,7 +12,9 @@ export function rowsOf(t) {
     let i = 1; return [[all[0]], ...n.map((k) => all.slice(i, (i += k)))];
   }
   const by = LINES.map((k) => all.filter((p) => p.pos === k));
-  return by[0].length === 1 && by.every((l) => l.length <= 5) && by.flat().length === all.length && all.length > 6 ? by.filter((l) => l.length) : null;
+  if (by[0].length !== 1 || by.flat().length !== all.length || all.length <= 6) return null;
+  // Mehr als fünf in einer Reihe (FPL führt auch Flügelspieler als Mittelfeld): auf zwei Reihen verteilen
+  return by.filter((l) => l.length).flatMap((l) => (l.length > 5 ? [l.slice(0, l.length >> 1), l.slice(l.length >> 1)] : [l]));
 }
 const marks = (p) => `${'<i class="g">T</i>'.repeat(Math.min(p.g, 4))}${'<i class="a">V</i>'.repeat(Math.min(p.a, 4))}${p.y ? '<i class="y"></i>' : ''}${p.r ? '<i class="r"></i>' : ''}`;
 const say = (p) => [p.n, p.land, p.no ? `Nummer ${p.no}` : '', p.g ? count(p.g, 'Tor', 'Tore') : '', p.a ? count(p.a, 'Vorlage', 'Vorlagen') : '', p.y ? 'Gelb' : '', p.r ? 'Rot' : ''].filter(Boolean).join(', ');

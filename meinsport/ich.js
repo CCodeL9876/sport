@@ -13,6 +13,11 @@ const pick = (icon, t, key, now, opts, small = '') => `<label class="me-r">${ic(
 const seg = (icon, t, key, now, opts) => `<div class="me-r${opts.length > 2 ? ' wide' : ''}">${ic(icon)}<span>${t}</span><div class="me-seg" role="group" aria-label="${t}">${opts.map(([v, n]) => `<button type="button" data-set="${key}" data-v="${v}" aria-pressed="${v === now}">${n}</button>`).join('')}</div></div>`;
 const group = (t, rows) => `<section><h3>${t}</h3><div class="me-l">${rows.filter(Boolean).join('')}</div></section>`;
 
+// App-Symbol: Bild und Name; das Symbol selbst setzt symbol.js
+export const SYMBOLS = [['halb', 'Halb und halb', 'icon.svg'], ...[['diagonal', 'Diagonal'], ['ball', 'Ein Ball'], ['stern', 'Stern'], ['trikot', 'Trikot'], ['euroleague', 'EuroLeague']].map(([v, n]) => [v, n, `symbole/${v}.svg`])];
+const symbols = (now, app) => `<div class="me-sy" role="group" aria-label="App-Symbol">${SYMBOLS.map(([v, n, src]) => `<button type="button" data-set="symbol" data-v="${v}" aria-pressed="${v === now}"><img src="${src}" alt="" width="60" height="60">${n}</button>`).join('')}</div>
+  <p class="me-p">${app ? 'Das iPhone übernimmt das Symbol nur beim Hinzufügen: Symbol wählen, Link kopieren und in Safari öffnen. Dort auf «Teilen», dann «Zum Home-Bildschirm». Das alte Symbol kannst du danach löschen.' : 'Symbol wählen, dann im Browser auf «Teilen» und «Zum Home-Bildschirm». Das alte Symbol kannst du danach löschen.'}</p>`;
+
 // s: { name, initials, teams, crests (fertiges HTML), main, mains, start, starts, theme, look, spoiler, push: { busy, why, on, kinds } }
 export function mePage(s) {
   const p = s.push, k = p.on && p.kinds;
@@ -23,6 +28,7 @@ export function mePage(s) {
       link('list', 'Reihenfolge der Ligen', 'fussball/?blatt=reihenfolge'), pick('home', 'Start der App', 'start', s.start, s.starts)])}
     ${group('Darstellung', [seg('sun', 'Helligkeit', 'theme', s.theme, [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']]), seg('shirt', 'Ansicht', 'look', s.look, [['klassisch', 'Klassisch'], ['trikot', 'Trikot']]),
       sw('eye', 'Spoilerschutz', 'spoiler', s.spoiler, 'Resultate erst nach einem Tipp zeigen')])}
+    ${group('App-Symbol', [symbols(s.symbol, s.app), run('link', 'Link mit diesem Symbol kopieren', 'copy-symbol')])}
     ${group('Mitteilungen', [sw('bell', 'Auf diesem Gerät', 'push', p.on, p.why || (p.on ? '' : 'Tore und Resultate deiner Teams'), p.busy || (Boolean(p.why) && !p.on)),
       k && sw('ball', 'Fussball: Tore', 'k:goal', k.goal), k && sw('ball', 'Fussball: Aufstellung', 'k:lineup', k.lineup), k && sw('ball', 'Fussball: Anpfiff, Halbzeit, Schluss', 'k:phase', k.phase),
       k && sw('bb', 'Basketball: Viertel', 'k:quarter', k.quarter), k && sw('bb', 'Basketball: Endstand', 'k:final', k.final), p.on && run('bell', 'Testmeldung senden', 'push-test')])}

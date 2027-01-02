@@ -755,7 +755,12 @@ async function bbLineup(m, now) {
   await cacheSet(ck, data);
   return data;
 }
-// Gespeicherter Sportradar-Stand einer Aufstellung: 'hit' = zeigen, 'bb' = Ersatz von Big Balls, 'load' = Sportradar fragen.
+// Ersatz ohne Sportradar: Big Balls, in der Premier League danach FPL
+async function spareLineup(m, now) {
+  const d = await bbLineup(m, now);
+  return d.available ? d : (await fplLineup(m, now).catch(() => null)) || d;
+}
+// Gespeicherter Sportradar-Stand einer Aufstellung: 'hit' = zeigen, 'bb' = Ersatz (spareLineup), 'load' = Sportradar fragen.
 // Ein gemerkter Fehler sperrt nur Sportradar für 15 Min., nie den Ersatz
 export function srLineupStep(hit, utc, now, renew = false) {
   const d = hit?.data;
@@ -801,7 +806,7 @@ async function fbDetail(id, kind, now = Date.now(), overview = null) {
   }
   // Aufstellung: erst ab 90 Min. vor Anpfiff sinnvoll; nach Spielende dauerhaft. Sportradar, wo vorhanden, sonst Big Balls
   const sr = await srMatchFor(m, now).catch(() => null);
-  if (!sr) return bbLineup(m, now);
+  if (!sr) return spareLineup(m, now);
   const ck = `srlu:${sr.id}`;
   const hit = await cacheGet(ck);
   // Ältere gespeicherte Aufstellungen ohne Spieler-IDs, Rückennummern oder Nationalität: einmal neu laden
@@ -818,13 +823,13 @@ async function fbDetail(id, kind, now = Date.now(), overview = null) {
   const noIds = hit?.data?.available && (!hit.data.home?.start?.[0]?.id || !hit.data.home?.benchNo || !hit.data.home?.benchCc) && (hit.data.n || 0) < 2;
   // Fertige Aufstellung (ab Anpfiff ändert sie sich nicht mehr) nie neu holen; sonst höchstens 8 Sportradar-Abfragen pro Spiel
   const step = srLineupStep(hit, m.utc, now, noIds);
-  if (step !== 'load') return step === 'hit' ? hit.data : bbLineup(m, now);
+  if (step !== 'load') return step === 'hit' ? hit.data : spareLineup(m, now);
   if (Date.parse(m.utc) - now > 90 * 60 * 1000) return { available: false, message: 'Die Aufstellung erscheint etwa eine Stunde vor Anpfiff.' };
-  if (!(await srAllowed())) return hit?.data?.available ? hit.data : bbLineup(m, now);
+  if (!(await srAllowed())) return hit?.data?.available ? hit.data : spareLineup(m, now);
   const d = await srGet(`sport_events/${srUrn(sr.id)}/lineups`).catch(() => null);
   // Fehler: den alten Stand (oder «nicht verfügbar») 15 Min. merken, statt jede Minute erneut zu fragen
   const n = (hit?.data?.n || 0) + 1;
-  if (!d) { await cacheSet(ck, { ...(hit?.data || LU_NONE), n }); return hit?.data?.available ? hit.data : bbLineup(m, now); }
+  if (!d) { await cacheSet(ck, { ...(hit?.data || LU_NONE), n }); return hit?.data?.available ? hit.data : spareLineup(m, now); }
   const flip = (n) => String(n || '').replace(/^(.+), (.+)$/, '$2 $1');
   const POS = { goalkeeper: 'TW', right_back: 'RV', left_back: 'LV', central_defender: 'IV', defensive_midfielder: 'DM', central_midfielder: 'ZM', right_winger: 'RA', left_winger: 'LA',
     attacking_midfielder: 'OM', striker: 'ST', right_midfielder: 'RM', left_midfielder: 'LM', midfielder: 'M', defender: 'V', forward: 'ST' };
@@ -843,7 +848,7 @@ async function fbDetail(id, kind, now = Date.now(), overview = null) {
     if (ph.ok) data.imgv = 1; else { data.pt = now; data.raw = comps.flatMap((c) => (c.players || []).filter((p) => p.starter)).map((p) => ({ id: p.id, name: p.name, date_of_birth: p.date_of_birth })); }
   }
   await cacheSet(ck, data);
-  return data.available ? data : bbLineup(m, now);
+  return data.available ? data : spareLineup(m, now);
 }
 
 // ---------- Spielerprofil: Sportradar (Steckbrief, Saisonwerte, letzte Spiele) + Wikipedia (Karriere, Foto) ----------
@@ -1614,7 +1619,7 @@ export function fplSummary(live, fx, boot) {
     const sideOf = new Map([...bps.h.map((x) => [x.element, 1]), ...bps.a.map((x) => [x.element, 2])]);
     const goals = stat('goals_scored'), assists = stat('assists'), points = stat('bps'), yellow = stat('yellow_cards'), sent = stat('red_cards');
     const xg = [0, 0]; let complete = true;
-    const rows = [];
+    const rows = [], xi = [[], []], subs = [[], []];
     for (const [id, e] of ev) {
       const mine = (e.explain || []).find((x) => x.fixture === f.id);
       if (!mine) continue;
@@ -1623,6 +1628,8 @@ export function fplSummary(live, fx, boot) {
       const [team, code, pos] = boot.info?.[id] || [];
       const s = sideOf.get(id) || (team === f.team_h ? 1 : team === f.team_a ? 2 : 0);
       if (!s) continue;
+      // Startelf und Eingewechselte als [Foto-Nummer, Position]; «starts» zählt bei zwei Spielen in der Runde beide
+      (e.stats?.starts >= e.explain.length ? xi : subs)[s - 1].push([code || 0, pos || 0]);
       // Zwei Spiele in derselben Runde: die Werte gelten für beide zusammen und lassen sich nicht trennen
       const single = (e.explain || []).length === 1;
       if (single) xg[s - 1] += Number(e.stats?.expected_goals) || 0; else complete = false;
@@ -1634,12 +1641,36 @@ export function fplSummary(live, fx, boot) {
     const best = rows.filter((x) => x.p > 0).sort((a, b) => b.p - a.p || b.g - a.g || b.a - a.a).slice(0, 3).map(({ id: _i, starts: _s, ...x }) => x);
     // Alle Eingesetzten für die Aufstellung: Foto-Nummer, Minuten, Tore, Vorlagen, Karten
     const men = rows.filter((x) => x.code).map((x) => ({ code: x.code, min: x.min, g: x.g, a: x.a, y: yellow.get(x.id) || 0, r: sent.get(x.id) || 0 }));
-    out[f.id] = { men, xg: complete && rows.length ? xg.map((x) => Math.round(x * 100) / 100) : null, best, red, fin: f.finished === true };
+    out[f.id] = { men, xi, subs, xg: complete && rows.length ? xg.map((x) => Math.round(x * 100) / 100) : null, best, red, fin: f.finished === true };
   }
   return out;
 }
+// Aufstellung der Premier League aus FPL (erst ab Anpfiff): Startelf und Eingewechselte; r = Spiel aus fplSummary, players = fplStats().players,
+// nos = gemerkte Rückennummern (plnos). null, solange nicht beide Teams genau elf Startspieler haben. FPL kennt weder Bank noch Formation
+export function fplXi(r, players, nos = {}) {
+  if (!r?.xi || r.xi.some((l) => l.length !== 11)) return null;
+  const by = new Map(players.map((p) => [p.code, p])), POS = ['', 'TW', 'V', 'M', 'ST'];
+  const man = ([code, pos]) => {
+    const p = by.get(code), web = String(p?.n || '').replace(/^[A-Z]\.\s*/, ''), first = String(p?.fn || '').split(' ')[0];
+    return { id: '', code, pos: POS[pos] || '', cc: p?.cc || '', no: nos[code]?.[0] === p?.t ? nos[code]?.[1] ?? '' : '', n: !first || web.startsWith(first) ? web : `${first[0]}. ${web}` };
+  };
+  const team = (s) => {
+    const start = [...r.xi[s]].sort((a, b) => a[1] - b[1]).map(man), b = (r.subs?.[s] || []).map(man);
+    return { formation: '', coach: '', start, bench: b.map((p) => p.n), benchIds: b.map(() => ''), benchNo: b.map((p) => p.no), benchCc: b.map((p) => p.cc), benchCode: b.map((p) => p.code) };
+  };
+  const d = { available: true, home: team(0), away: team(1), src: 'fpl' };
+  return [...d.home.start, ...d.away.start].every((p) => p.n) ? d : null;
+}
+async function fplLineup(m, now) {
+  if (m.l !== 'pl' || Date.parse(m.utc) > now) return null;
+  const boot = await fplBoot(now), ev = boot?.events?.length ? fplEventOf(boot, Date.parse(m.utc)) : null;
+  const fx = ev ? await fplFixtures(ev, now, m.st !== 'ft') : [], f = ev ? fplFind(fx, boot, m) : null;
+  const [r, st] = f ? await Promise.all([fplRound(ev, f, fx, boot, now), fplStats(now)]) : [];
+  const d = r && st ? fplXi(r, st.players, (await cacheGet('plnos'))?.data || {}) : null;
+  return d && { ...d, final: m.st === 'ft' };
+}
 async function fplRound(ev, f, fx, boot, now) {
-  const ck = `fplrep2:${ev}`; // fplrep2: mit allen Eingesetzten
+  const ck = `fplrep3:${ev}`; // fplrep3: mit Startelf
   const hit = await cacheGet(ck);
   const mine = hit?.data?.[f.id];
   if (mine && (mine.fin || now - hit.at < (f.finished_provisional ? 10 : 1) * 60 * 1000)) return mine;
@@ -1711,7 +1742,7 @@ export function lineupCodes(d, st, m) {
   const side = (x, name) => {
     const t = fplTeamOf(st.teams, name); if (!x || !t) return [x, []];
     const find = (n) => fplPlayerOf(st.players, n, [t.id])?.code || 0;
-    const start = (x.start || []).map((p) => ({ ...p, code: find(p.n) })), benchCode = (x.bench || []).map(find);
+    const start = (x.start || []).map((p) => ({ ...p, code: p.code || find(p.n) })), benchCode = (x.bench || []).map((n, i) => x.benchCode?.[i] || find(n));
     const nos = [...start.map((p) => [p.code, p.no]), ...benchCode.map((c, i) => [c, x.benchNo?.[i]])].filter(([c, no]) => c && Number(no) > 0).map(([c, no]) => [c, [t.id, Number(no)]]);
     return [{ ...x, start, benchCode }, nos];
   };
@@ -2783,7 +2814,7 @@ async function goalGet(path, q = {}) {
   throw new Error(last);
 }
 const goalList = (d) => (Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(d?.response) ? d.response : []);
-const FN_VERSION = '2027-01-02a';
+const FN_VERSION = '2027-01-02b';
 async function handle(req) {
   const cors = corsFor(req);
   const headers = { ...cors, 'Content-Type': 'application/json' };
