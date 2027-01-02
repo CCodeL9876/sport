@@ -5,7 +5,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { tvOf } from './tv.js';
 import * as konto from '../profil.js';
-import { kitOfName, tint } from '../teamfarben.js';
+import { kitOfName, pair, tint } from '../teamfarben.js';
 import { esc, MON } from './seiten.js';
 import { hasPage, hasReport, reportHtml } from './bericht.js';
 import { previewHtml } from './vorschau.js';
@@ -234,25 +234,58 @@ function tvHtml(m) {
   return `<small class="fb-tv"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M9 2l3 4 3-4"/></svg>${t.ch && t.ch === t.de ? `<span>${esc(t.ch)}</span>` : `${t.ch ? `<span><abbr title="Schweiz">CH</abbr> ${esc(t.ch)}</span>` : ''}${t.de ? `<span><abbr title="Deutschland">D</abbr> ${esc(t.de)}</span>` : ''}`}</small>`;
 }
 
-function row(m) {
+function row(m, tv = true) {
   const done = m.hs != null && m.as != null;
   const hw = m.st === 'ft' && m.hs > m.as, aw = m.st === 'ft' && m.as > m.hs;
   const ex = open.has(m.id) && !hasPage(m);
   const live = m.st === 'live' || m.st === 'ht';
   return `<button type="button" class="fb-match${live ? ' is-live' : ''}${isFav(m) ? ' fav' : ''}" data-id="${esc(m.id)}" ${hasPage(m) ? 'aria-haspopup="dialog"' : `aria-expanded="${ex}"`}>${status(m)}
     <span class="fb-teams"><span class="fb-t${hw ? ' win' : aw ? ' lose' : ''}${isFavName(m.h) ? ' fav' : ''}">${logo(m.hl)}<span>${esc(m.h)}</span></span>
-      <span class="fb-t${aw ? ' win' : hw ? ' lose' : ''}${isFavName(m.a) ? ' fav' : ''}">${logo(m.al)}<span>${esc(m.a)}</span></span>${tvHtml(m)}</span>
+      <span class="fb-t${aw ? ' win' : hw ? ' lose' : ''}${isFavName(m.a) ? ' fav' : ''}">${logo(m.al)}<span>${esc(m.a)}</span></span>${tv ? tvHtml(m) : ''}</span>
     <span class="fb-sc">${done ? `<span class="${aw ? 'lose' : ''}">${esc(m.hs)}</span><span class="${hw ? 'lose' : ''}">${esc(m.as)}</span>` : ''}</span>
-    <span class="fb-chev" aria-hidden="true">›</span></button>${ex ? (hasExtra(m) ? extraHtml(m) : `<div class="fb-detail">${goalsHtml(m)}</div>`) : ''}`;
+    <span class="fb-chev" aria-hidden="true">›</span></button>${ex ? moreHtml(m) : ''}`;
+}
+const moreHtml = (m) => (hasExtra(m) ? extraHtml(m) : `<div class="fb-detail">${goalsHtml(m)}</div>`);
+
+// ---------- «Spiele»: dein Spiel als flacher Block in den Farben beider Teams, darunter die Ligen zum Auf- und Zuklappen ----------
+function heroHtml(list) {
+  if (!list.length) return '';
+  const card = (m) => {
+    const [h, a] = pair(kitOfName(m.h), kitOfName(m.a)), score = m.hs != null && m.as != null && m.st !== 'pre', on = isLive(m), ex = open.has(m.id) && !hasPage(m), t = tvOf(m);
+    const since = Date.now() - Date.parse(m.utc), late = m.st === 'pre' && since > 3 * 60e3 && since < 130 * 60e3;
+    const sub = m.st === 'ht' ? 'Halbzeit' : m.st === 'live' ? (m.min ? `${m.min}. Minute` : 'Läuft') : late ? 'Läuft' : m.st === 'ft' ? 'Ende' : m.st === 'off' ? (/cancel/i.test(m.note) ? 'Abgesagt' : /postpon/i.test(m.note) ? 'Verschoben' : 'Unterbrochen') : t.ch || t.de;
+    const team = (n, u) => `<span class="fb-hero-t">${logo(u)}<b>${esc(n)}</b></span>`;
+    return `<button type="button" class="fb-hero${on ? ' on' : ''}" data-id="${esc(m.id)}" ${hasPage(m) ? 'aria-haspopup="dialog"' : `aria-expanded="${ex}"`} style="--k1:${h[0]};--f1:${h[1]};--k2:${a[0]};--f2:${a[1]}">${team(m.h, m.hl)}<span class="fb-hero-m"><strong>${score ? `${esc(m.hs)}:${esc(m.as)}` : esc(zTime(new Date(m.utc)))}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${team(m.a, m.al)}</button>`;
+  };
+  const ex = list.filter((m) => open.has(m.id) && !hasPage(m));
+  return `<section class="fb-heroes" aria-label="${list.length > 1 ? 'Spiele deiner Teams' : 'Spiel deines Teams'}"><div class="hero-scroll${list.length > 1 ? ' multi' : ''}" data-keep-scroll="fb-hero">${list.map(card).join('')}</div>${ex.map((m) => `<div class="fb-group">${moreHtml(m)}</div>`).join('')}</section>`;
+}
+// Offen sind von selbst die Premier League, die Super League und die Ligen deiner Teams, an Tagen mit wenig Spielen alle.
+// Was du selbst auf- oder zuklappst, bleibt auf diesem Gerät so
+const LG_OPEN = new Set(['pl', 'chsl']), FEW = 8;
+let lgFold = (() => { try { const v = JSON.parse(store.get('el-fb-fold', '{}')); return v && typeof v === 'object' ? v : {}; } catch { return {}; } })();
+const lgPeek = new Set(); // für diesen Besuch geöffnet, weil zu einem Spiel gesprungen wurde
+const lgIsOpen = (id, total) => lgPeek.has(id) || (lgFold[id] ?? (total <= FEW || LG_OPEN.has(id) || data.matches.some((m) => m.l === id && isFav(m))));
+// Sender der ganzen Liga (gleich bei allen noch nicht beendeten Spielen), sonst leer: dann steht er beim Spiel
+function lgTv(list) {
+  const all = list.filter((m) => m.st === 'pre' || isLive(m)).map(tvOf), t = all[0];
+  return t && all.every((x) => x.ch === t.ch && x.de === t.de) ? t.ch || t.de : '';
+}
+// all = alle Spiele der Liga an diesem Tag, list = ohne die, die schon oben stehen
+function lgBlock(lg, all, list, total) {
+  const tv = lgTv(all), n = `${all.length} ${all.length === 1 ? 'Spiel' : 'Spiele'}`, lives = all.filter(isLive).length, rows = list.map((m) => row(m, !tv)).join('');
+  if (lg.id === 'pl') return ligaEntry(all.length ? `${n}${tv ? `, ${tv}` : ''}` : '', rows);
+  const on = lgIsOpen(lg.id, total);
+  return `<section class="fb-group${on ? '' : ' shut'}"><button type="button" class="fb-fold" data-act="fb-fold" data-id="${esc(lg.id)}" aria-expanded="${on}"><span class="fb-lg" style="--c:${esc(lg.color)}">${esc(lg.short)}</span><span class="nm"><b>${esc(lg.name)}</b>${on && tv ? `<small>${esc(tv)}</small>` : ''}</span><em>${lives ? `<i class="live-dot" aria-hidden="true"></i>${lives} live` : n}</em><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>${on ? `${rows}${TABLE_LEAGUES.has(lg.id) ? `<button type="button" class="fb-fold-t" data-act="fb-table" data-id="${esc(lg.id)}" aria-haspopup="dialog">Tabelle</button>` : ''}` : ''}</section>`;
 }
 
 // Live-Tafel zuoberst: alle laufenden Spiele (unabhängig vom gewählten Tag) als Fallblatt-Anzeige wie im Basketball-Bereich
 const isLive = (m) => m.st === 'live' || m.st === 'ht';
 const livesNow = () => data.matches.filter((m) => isLive(m) && (!mineOnly || isFav(m)))
   .sort((a, b) => isFav(b) - isFav(a) || a.utc.localeCompare(b.utc) || a.h.localeCompare(b.h));
-function liveHtml() {
-  const lives = livesNow();
-  if (!lives.length) return '';
+function liveHtml(up = []) {
+  const all = livesNow(), lives = all.filter((m) => !up.includes(m));
+  if (!lives.length) return DASH.matches ? '' : tickerHtml(all);
   const cards = lives.map((m) => {
     const hs = String(m.hs ?? 0), as = String(m.as ?? 0);
     const chars = [...hs, '|', ...as];
@@ -274,7 +307,7 @@ function liveHtml() {
         <span class="flap-clock">${goal ? `<span class="fb-live-goal">${goal}</span>` : ''}<span class="flap-more" aria-hidden="true">›</span></span></span></button>`;
   }).join('');
   return `<section class="fb-live" aria-label="Live-Spiele"><div class="fb-live-head"><b><i class="live-dot" aria-hidden="true"></i>Live</b><small>${lives.length} ${lives.length === 1 ? 'Spiel' : 'Spiele'}</small></div>
-    <div class="hero-scroll${lives.length > 1 ? ' multi' : ''}" data-keep-scroll="fb-live">${cards}</div>${DASH.matches ? '' : tickerHtml(lives)}</section>`;
+    <div class="hero-scroll${lives.length > 1 ? ' multi' : ''}" data-keep-scroll="fb-live">${cards}</div>${DASH.matches ? '' : tickerHtml(all)}</section>`;
 }
 
 // Konferenz: die letzten Tore aller laufenden Spiele, neustes zuoberst (Zeit = Anpfiff + Minute, nach der Pause 15 Minuten mehr)
@@ -495,7 +528,7 @@ function showPage(p, k = 0) {
   page = p; pageKey = k; renderPage();
   const el = $('#fbRep');
   if (el) { el.scrollTop = pageTop.get(k) || 0; el.focus({ preventScroll: true }); loadPage(); }
-  else if (old?.t === 'rep') document.querySelector(`.fb-match[data-id="${CSS.escape(old.id)}"]`)?.focus({ preventScroll: true });
+  else if (old?.t === 'rep') gameEl(old.id)?.focus({ preventScroll: true });
   const next = afterBack; afterBack = null; next?.();
 }
 addEventListener('popstate', () => {
@@ -592,23 +625,25 @@ function render() {
   if (focusLg && !dayMs.some((m) => m.l === focusLg)) focusLg = '';
   const lgOnly = DASH.matches ? focusLg : '';
   const ms = lgOnly ? dayMs.filter((m) => m.l === lgOnly) : dayMs;
-  const groups = [];
-  const fav = ms.filter(isFav);
-  if (fav.length && !mineOnly && !lgOnly) groups.push({ star: true, name: 'Meine Spiele', sub: `${fav.length} ${fav.length === 1 ? 'Spiel' : 'Spiele'}`, list: fav });
+  // «Spiele» hat oben die Spiele deiner Teams; «Meine» und die nach einer Liga gefilterte Liste (Laptop) zeigen alles in der Liste
+  const up = mineOnly || lgOnly ? [] : ms.filter(isFav), groups = [];
   for (const lg of orderedLeagues()) {
     const l = ms.filter((m) => m.l === lg.id);
     if (l.length) groups.push({ ...lg, sub: l[0].round ? (/^\d+$/.test(l[0].round) ? `${l[0].round}. Runde` : l[0].round) : lg.country, list: l });
   }
   const head = (g) => {
-    const inner = `<span class="fb-lg" style="--c:${g.star ? 'var(--gold)' : esc(g.color)}">${g.star ? '★' : esc(g.short)}</span><b>${esc(g.name)}</b><small>${esc(g.sub || '')}</small>`;
-    return !g.star && TABLE_LEAGUES.has(g.id)
+    const inner = `<span class="fb-lg" style="--c:${esc(g.color)}">${esc(g.short)}</span><b>${esc(g.name)}</b><small>${esc(g.sub || '')}</small>`;
+    return TABLE_LEAGUES.has(g.id)
       ? `<button type="button" class="fb-g-head fb-g-link" data-act="fb-table" data-id="${esc(g.id)}" aria-haspopup="dialog">${inner}<span class="fb-g-more">Tabelle ›</span></button>`
       : `<div class="fb-g-head">${inner}</div>`;
   };
-  const strip = list.querySelector('[data-keep-scroll="fb-live"]'), keep = strip ? strip.scrollLeft : 0;
-  list.innerHTML = (staleNote ? `<p class="notice fb-stale">${esc(staleNote)}</p>` : '') + (team ? myTeamHtml(team) : (mineOnly || (lgOnly && lgOnly !== 'pl') ? '' : ligaEntry()) + liveHtml() + (groups.length ? groups.map((g) => `<section class="fb-group">${head(g)}${g.list.map(row).join('')}</section>`).join('') : emptyDayHtml(keys, byDay)) + (!DASH.matches && !mineOnly && !lgOnly ? mobileExtraHtml() : ''))
-    + (() => { const bad = data.leagues.filter((lg) => lg.status !== 'ok' && lg.status !== 'nokey'); return bad.length ? `<p class="fb-quiet">Zurzeit keine neuen Daten: ${esc(bad.map((lg) => lg.name).join(', '))}.</p>` : ''; })();
-  const strip2 = list.querySelector('[data-keep-scroll="fb-live"]'); if (strip2) strip2.scrollLeft = keep;
+  const plain = () => groups.map((g) => `<section class="fb-group">${head(g)}${g.list.map((m) => row(m)).join('')}</section>`).join('') || emptyDayHtml(keys, byDay);
+  const blocks = () => (groups.some((g) => g.id === 'pl') ? '' : ligaEntry()) + groups.map((g) => { const rest = g.list.filter((m) => !up.includes(m)); return rest.length || g.id === 'pl' ? lgBlock(g, g.list, rest, ms.length) : ''; }).join('') + (groups.length ? '' : emptyDayHtml(keys, byDay));
+  const keep = new Map([...list.querySelectorAll('[data-keep-scroll]')].map((x) => [x.dataset.keepScroll, x.scrollLeft]));
+  const body = team ? myTeamHtml(team) : mineOnly || lgOnly ? (lgOnly === 'pl' ? ligaEntry() : '') + liveHtml() + plain() : heroHtml(up) + liveHtml(up) + blocks() + (DASH.matches ? '' : mobileExtraHtml());
+  const bad = data.leagues.filter((lg) => lg.status !== 'ok' && lg.status !== 'nokey');
+  list.innerHTML = `${staleNote ? `<p class="notice fb-stale">${esc(staleNote)}</p>` : ''}${body}${bad.length ? `<p class="fb-quiet">Zurzeit keine neuen Daten: ${esc(bad.map((lg) => lg.name).join(', '))}.</p>` : ''}`;
+  for (const x of list.querySelectorAll('[data-keep-scroll]')) x.scrollLeft = keep.get(x.dataset.keepScroll) || 0;
   renderDash(dayMs, matches);
   const src = 'Big Balls · Premier League live: FPL · Bundesliga 2: OpenLigaDB · Schweiz: GOAL API · Championship: Sportradar';
   $('#fbFoot').innerHTML = `${data.paused ? 'Live-Stände pausiert, das Tageslimit der Datenquelle ist erreicht. ' : ''}Stand ${esc(zTime(new Date(data.updated)))} · <button type="button" class="fb-src-btn" data-act="fb-src" aria-expanded="${srcOpen}">Quellen</button>${srcOpen ? `<span class="fb-src"> ${esc(src)}</span>` : ''}`;
@@ -696,14 +731,17 @@ function teamGame(n) {
   return all.find(isLive) || all.find((m) => m.st === 'pre' && Date.parse(m.utc) >= now) || all.at(-1);
 }
 // Zu einem Spiel springen und aufklappen (Live-Tafel, Ticker, Team im Dashboard)
+// Ein Spiel auf der Seite: Block oben oder Zeile in der Liste
+const gameEl = (id) => document.querySelector(`:is(.fb-hero, .fb-match)[data-id="${CSS.escape(id)}"]`);
 function openMatch(m) {
+  lgPeek.add(m.l);
   mineOnly = false; focusLg = ''; sel = zDate(new Date(m.utc)); open.add(m.id);
   document.querySelectorAll('[data-view]').forEach((x) => { if (x.dataset.view === 'all') x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   delete $('#fbDays').dataset.scrolled;
   render();
   if (hasPage(m)) { openReport(m); return; }
   if (m.st !== 'pre' && !m.goals) loadGoals(m);
-  document.querySelector(`.fb-match[data-id="${CSS.escape(m.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  gameEl(m.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 // ---------- Live-Tabelle: laufende Spiele (und heute schon beendete, die die Tabelle noch nicht enthält) einrechnen ----------
@@ -804,15 +842,17 @@ async function loadLiga() {
 }
 const openLiga = (to = '') => openPage({ t: 'lg', id: 'pl', ...(to ? { to } : {}) });
 // Karte über den Spielen: wo dein Team steht und wann es spielt
-function ligaEntry() {
+// Kopf der Premier League; text = Angaben zum Tag (leer: wo dein Team steht und wann es spielt), rows = die Spiele darunter
+function ligaEntry(text = '', rows = '') {
   const all = plGames(); if (!all.length) return '';
+  if (text) return entryHtml(text, rows);
   const names = [...(FAV?.values() || [])], team = names.find((n) => all.some((m) => [m.h, m.a].some((x) => x.toLowerCase() === n.toLowerCase())));
   const mine = team ? all.filter((m) => [m.h, m.a].some((x) => x.toLowerCase() === team.toLowerCase())) : all;
   const m = mine.find(isLive) || mine.find((x) => x.st === 'pre' && Date.parse(x.utc) > Date.now());
   const t = team && leagueCache.get('pl|table');
   if (team && !t) fetchLeague('pl', 'table').then((ok) => { if (ok) render(); });
   const rank = t?.available ? (liveTable('pl', t) || t.rows).find((r) => r.team.toLowerCase() === team.toLowerCase())?.rank || 0 : 0;
-  return entryHtml(entryText({ team, rank, m, when: m ? plWhen(m) : '', live: !!m && isLive(m) }));
+  return entryHtml(entryText({ team, rank, m, when: m ? plWhen(m) : '', live: !!m && isLive(m) }), rows);
 }
 function sheetBody(id, tab) {
   return tableBody(id, tab) + (id === 'pl' ? '<button type="button" class="lg-more" data-act="lg-open">Alles zur Premier League</button>' : '');
@@ -1286,7 +1326,14 @@ document.addEventListener('click', (e) => {
   if (act === 'fb-src') { srcOpen = !srcOpen; render(); return; }
   if (act === 'fb-dash-lg') { tableLg = e.target.closest('[data-id]').dataset.id; render(); return; }
   if (act === 'fb-dash-team') { const m = teamGame(e.target.closest('[data-team]').dataset.team); if (m) openMatch(m); return; }
-  if (act === 'lg-open') { openLiga(); return; }
+  if (act === 'lg-open') { openLiga(e.target.closest('[data-act]').dataset.to); return; }
+  if (act === 'fb-fold') {
+    const b = e.target.closest('[data-id]'), { id } = b.dataset;
+    lgPeek.delete(id); lgFold = { ...lgFold, [id]: b.getAttribute('aria-expanded') !== 'true' };
+    store.set('el-fb-fold', JSON.stringify(lgFold)); render();
+    document.querySelector(`.fb-fold[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (act === 'lg-jump') { stopJump(); jumpTo(e.target.closest('[data-to]').dataset.to, true); return; }
   if (act === 'lg-day') { lgDay = Number(e.target.closest('[data-ev]').dataset.ev); renderPage(); return; }
   if (act === 'lg-kind') { lgKind = e.target.closest('[data-tab]').dataset.tab; renderPage(); return; }
@@ -1329,7 +1376,7 @@ document.addEventListener('click', (e) => {
     openMatch(m);
     return;
   }
-  const b = e.target.closest('.fb-match');
+  const b = e.target.closest('.fb-match, .fb-hero');
   if (b) {
     const id = b.dataset.id, rm = data?.matches.find((x) => x.id === id);
     if (rm && hasPage(rm)) { openReport(rm); return; }
@@ -1416,14 +1463,14 @@ load().then(() => {
   if (q.get('spieler')) { const n = q.get('spieler').slice(0, 60), bei = (q.get('bei') || '').slice(0, 120); openPage({ t: 'pl', tab: 'main', ...(bei ? { id: `${n}|${bei}`, n, teams: bei } : { id: n }) }, false); return; }
   const m = openFromPush && data?.matches.find((x) => x.id === openFromPush);
   if (!m) return;
-  mineOnly = false; sel = zDate(new Date(m.utc)); open.add(m.id);
+  mineOnly = false; sel = zDate(new Date(m.utc)); open.add(m.id); lgPeek.add(m.l);
   // Mitteilung «Aufstellung»: gleich den Reiter Aufstellung öffnen
   const tab = new URLSearchParams(location.search).get('tab') === 'lineup' ? 'lineup' : '';
   if (tab) detailTab.set(m.id, tab);
   render();
   if (hasPage(m)) { openReport(m, tab || 'report', false); return; }
   if (tab) loadDetail(m, tab); else if (!m.goals) loadGoals(m);
-  document.querySelector(`.fb-match[data-id="${CSS.escape(m.id)}"]`)?.scrollIntoView({ block: 'center' });
+  gameEl(m.id)?.scrollIntoView({ block: 'center' });
 });
 pullFav();
 setupPullToRefresh();

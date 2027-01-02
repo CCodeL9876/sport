@@ -1,4 +1,4 @@
-// Seite «Premier League»: alles zur Liga untereinander, mit Sprungleiste. Einstieg ist die violette Karte über den Spielen.
+// Seite «Premier League»: alles zur Liga untereinander, mit Sprungleiste. Einstieg ist der violette Kopf über den Spielen der Liga.
 // Daten: Spiele aus ?fb=1, Tabelle aus ?fbleague=, Chancen/Verlauf aus ?fbseason=pl, Elf aus ?fbxi=, Ausfälle/Torschützen/Vorlagen/Spieltage
 // aus ?fbliga=pl (supabase/functions/fussball). Laden und Zustand in fussball.js
 import { esc, count, crest, face, short, spaced, injury, chip, dateOf } from './seiten.js';
@@ -9,7 +9,8 @@ const wait = '<p class="fb-x-note">Lade …</p>', none = '<p class="fb-x-note">G
 const SECTIONS = [['g', 'Spieltag'], ['t', 'Tabelle'], ['x', 'Chancen'], ['c', 'Verlauf'], ['e', 'Elf der Woche'], ['s', 'Torschützen'], ['o', 'Ausfälle'], ['m', 'Teams']];
 const box = (id, title, body, side = '') => `<section class="lg-sec" data-sec="${id}"><header><h3>${title}</h3>${side}</header>${body}</section>`;
 
-export const entryHtml = (text) => `<button type="button" class="lg-entry" data-act="lg-open"><span><b>Premier League</b><small>${esc(text)}</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+// Kopf der Premier League auf der Hauptseite: führt zur Seite der Liga, Knöpfe springen direkt zum Abschnitt; rows = Spiele des Tages
+export const entryHtml = (text, rows = '') => `<section class="fb-group lg-box"><div class="lg-head"><button type="button" class="lg-entry" data-act="lg-open"><span><b>Premier League</b><small>${esc(text)}</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><div class="lg-quick">${[['t', 'Tabelle'], ['x', 'Chancen'], ['e', 'Elf der Woche']].map(([to, t]) => `<button type="button" data-act="lg-open" data-to="${to}">${t}</button>`).join('')}</div></div>${rows}</section>`;
 
 // day = { ev, list, prev, next }; ev = 0: Spieltag unbekannt (Angaben der Funktion fehlen), dann einfach die nächsten Spiele
 function gamesHtml(day, h) {
