@@ -2,10 +2,6 @@
 :root{--pitch:#2E9E5B;--pitch-hi:#5BD08A;}
 /* Dunkelmodus in Tannengrün (statt Blau-Violett wie im Basketball-Teil); der helle Modus aus style.css überschreibt das */
 :root{--frame:#B4D6C0;--bg:#1B3326;--panel:#203B2D;--card:#264534;--card-2:#2D503D;--line:#365C46;--text:#ECF6EF;--dim:#A7C4B1;--faint:#98B8A3;}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .live-hero{--flap-board:#142A1E;--flap-top:#2D503D;--flap-bot:#264534;--flap-hinge:#10231A;} }
-:root[data-theme="dark"] .live-hero{--flap-board:#142A1E;--flap-top:#2D503D;--flap-bot:#264534;--flap-hinge:#10231A;}
-@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]) .live-hero{--flap-top:#2D503D;--flap-bot:#264534;--flap-hinge:#10231A;} }
-:root[data-theme="light"] .live-hero{--flap-top:#2D503D;--flap-bot:#264534;--flap-hinge:#10231A;}
 /* Hellmodus: heller Grünton passend zum Tannengrün (statt Lavendel wie im Basketball-Teil) */
 @media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){--pitch:#1F7A45;--pitch-hi:#1B6E3E;--frame:#C4DDCC;--bg:#DDEBE1;--panel:#D3E4D8;--card:#EEF5F0;--card-2:#CCDFD2;--line:#B4CFBD;--text:#12241A;--dim:#33493B;--faint:#465C4E;} }
 :root[data-theme="light"]{--pitch:#1F7A45;--pitch-hi:#1B6E3E;--frame:#C4DDCC;--bg:#DDEBE1;--panel:#D3E4D8;--card:#EEF5F0;--card-2:#CCDFD2;--line:#B4CFBD;--text:#12241A;--dim:#33493B;--faint:#465C4E;}
@@ -92,15 +88,20 @@ body:not(.unlocked) .fb{display:none;}
   .fb-detail{padding-left:66px;}
 }
 
-/* Live-Tafel zuoberst (Fallblatt-Stil aus style.css) */
+/* Live-Tafel zuoberst: laufende Spiele als Kacheln; .goal = eben gefallenes Tor in der Teamfarbe */
 .fb-live{display:flex;flex-direction:column;gap:10px;min-width:0;}
 .fb-live-head{display:flex;align-items:baseline;gap:8px;padding:0 4px;}
-.fb-live-head b{font-size:0.92rem;}
-.fb-live-head small{font-size:0.75rem;color:var(--dim);}
-.fb-live-card{font:inherit;text-align:left;width:100%;}
-.fb-logo.fb-logo-lg{width:40px;height:40px;}
-.fb-live-goal{font-size:0.74rem;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw;}
-@media (max-width:520px){ .fb-logo.fb-logo-lg{width:34px;height:34px;} }
+.fb-live-head b{font-size:1rem;}
+.fb-live-head small{margin-left:auto;font-size:0.78rem;color:var(--dim);}
+.fb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));grid-auto-flow:dense;gap:8px;}
+.fb-tile{display:block;min-width:0;padding:10px 12px 0;border:0;border-radius:17px;overflow:hidden;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:background .3s;}
+.fb-tile:hover{background:var(--card-2);} .fb-tile:focus-visible{outline:3px solid var(--pitch-hi);outline-offset:2px;}
+.fb-tile-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:0.78rem;color:var(--dim);} .fb-tile-h span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .fb-tile-h b{flex:none;color:var(--coral-text);font-variant-numeric:tabular-nums;}
+.fb-tile-t{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:0.9rem;} .fb-tile-t > span:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .fb-tile-t b{font-size:1.15rem;line-height:1.2;font-variant-numeric:tabular-nums;}
+.fb-tile-p{display:block;height:4px;margin:8px -12px 0;background:color-mix(in srgb, var(--dim) 30%, transparent);} .fb-tile-p i{display:block;height:100%;background:var(--pitch-hi);}
+.fb-tile.goal{background:var(--k);color:var(--f);box-shadow:inset 0 0 0 1px #8884;} .fb-tile.goal .fb-tile-h, .fb-tile.goal .fb-tile-h b{color:inherit;font-weight:600;} .fb-tile.goal .fb-tile-p{background:transparent;} .fb-tile.goal .fb-tile-p i{background:currentColor;opacity:.6;}
+.fb-tile-x{grid-column:1 / -1;}
+@media (prefers-reduced-motion:reduce){ .fb-tile{transition:none;} }
 .fb-st .live-dot{margin-right:3px;}
 .fb-ticker{margin-top:2px;}
 .fb-tick{display:grid;grid-template-columns:40px 22px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:9px 14px;border:0;border-bottom:1px solid var(--line);
@@ -255,8 +256,6 @@ body:not(.unlocked) .fb-tabs{display:none;}
   .fb-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;min-width:0;}
   .fb-side > *{flex:none;}
   .fb-heroes .hero-scroll{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));overflow:visible;scroll-snap-type:none;}
-  .fb-live .hero-scroll{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));overflow:visible;scroll-snap-type:none;}
-  .fb-live-goal{display:none;} /* steht rechts unter «Letzte Tore» */
   .fb-side .fb-ticker{margin-top:0;}
 }
 .fb-card{background:var(--card);border-radius:20px;overflow:hidden;}
