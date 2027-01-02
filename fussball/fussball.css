@@ -20,6 +20,9 @@ body:not(.unlocked) .fb{display:none;}
 .fb-top .theme-btn{position:static;flex:none;}
 .fb-days{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 20px 14px;border-bottom:1px solid var(--line);}
 .fb-days::-webkit-scrollbar{display:none;}
+/* «Meine»: Team-Leiste (meinsport/teams.css); mit gewähltem Team ohne Tage */
+.fb > .ms-teams{margin:0;padding:10px 14px 8px;} .fb > .ms-teams[hidden],.fb-days[hidden]{display:none;}
+.ms-av.all b{font-size:0.94rem;font-weight:600;} .mp-bar i{background:var(--pitch-hi);}
 .fb-day{position:relative;flex:0 0 74px;display:flex;flex-direction:column;align-items:center;gap:1px;border:0;border-radius:14px;background:transparent;padding:8px 6px;cursor:pointer;color:var(--dim);font:inherit;min-height:56px;}
 .fb-day b{font-size:0.92rem;color:var(--text);font-weight:600;white-space:nowrap;}
 .fb-day small{font-size:0.7rem;}

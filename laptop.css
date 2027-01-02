@@ -49,14 +49,15 @@
 
   /* ---------- Fussball ---------- */
   body.lt-fb{--lt-acc:#1F7A45;}
-  .fb{display:grid;grid-template-columns:var(--lt-l) minmax(0,1fr) var(--lt-r);grid-template-rows:auto auto 1fr auto;column-gap:var(--lt-gap);padding:0 var(--lt-pad);}
+  .fb{display:grid;grid-template-columns:var(--lt-l) minmax(0,1fr) var(--lt-r);grid-template-rows:auto auto auto 1fr auto;column-gap:var(--lt-gap);padding:0 var(--lt-pad);}
   .fb > .lt-head{grid-area:1 / 1 / auto / -1;margin:0 calc(-1 * var(--lt-pad)) var(--lt-gap);}
   .fb-dash{display:contents;}
-  .fb-days{position:relative;grid-area:2 / 2;padding:0 0 10px;margin-bottom:6px;border:0;}
-  .fb-list{grid-area:3 / 2;padding:0;}
-  #fbSideL{grid-area:2 / 1 / span 2;}
-  #fbSideR{grid-area:2 / 3 / span 2;}
-  .fb-foot{grid-area:4 / 1 / auto / -1;padding:20px 0;}
+  .fb > .ms-teams{grid-area:2 / 2;padding:0 0 12px;}
+  .fb-days{position:relative;grid-area:3 / 2;padding:0 0 10px;margin-bottom:6px;border:0;}
+  .fb-list{grid-area:4 / 2;padding:0;}
+  #fbSideL{grid-area:2 / 1 / span 3;}
+  #fbSideR{grid-area:2 / 3 / span 3;}
+  .fb-foot{grid-area:5 / 1 / auto / -1;padding:20px 0;}
 
   /* ---------- Mein Sport ---------- */
   .ms-top{gap:8px;}

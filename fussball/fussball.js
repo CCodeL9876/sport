@@ -14,6 +14,7 @@ import { leagueHtml, entryHtml, entryText } from './liga.js';
 import { teamHtml } from './team.js';
 import { playerPage, careerCards } from './spieler.js';
 import { lineupView } from './aufstellung.js';
+import { teamPage, crest, dayKey, hhmm, whenText, stripHtml, teamInfo, centerTeam, swipeTeams, addSeason, ADD_ICON } from '../meinsport/partien.js';
 
 const DATA_URL = `${SUPABASE_URL}/functions/v1/fussball`;
 const LIVE_POLL_MS = 60 * 1000;
@@ -86,7 +87,7 @@ const isFav = (m) => isFavName(m.h) || isFavName(m.a);
 const LOGO_OK = /^(https:\/\/(upload\.wikimedia\.org|i\.imgur\.com|assets\.dfb\.de|media\.api-sports\.io|(www\.)?live-football-api\.com|img\.uefa\.com|derivates\.kicker\.de|s\.hs-data\.com|api\.bigballsdata\.com\/v1\/assets)\/|data:image\/(png|jpeg|gif|webp);base64,)/;
 const logo = (u) => `<span class="fb-logo">${LOGO_OK.test(u || '') ? `<img src="${esc(u)}" alt="" loading="lazy">` : ''}</span>`;
 
-let data = null, error = '', sel = '', mineOnly = false, timer = 0, staleNote = '';
+let data = null, error = '', sel = '', mineOnly = false, mineTeam = 'all', timer = 0, staleNote = '';
 // «Stand von 21:40 Uhr» bzw. an einem anderen Tag «Stand vom 18.11., 21:40 Uhr» (Schweizer Zeit)
 const standText = (iso) => {
   const d = new Date(iso); if (!Number.isFinite(d.getTime())) return '';
@@ -520,10 +521,61 @@ function openLineupPlayer(pid, code, label) {
   else if (p) openPage({ t: 'pl', id: `${p.n}|${p.team}`, tab: 'main', n: p.n, teams: p.team, team: p.team, pid }); else openPlayer(pid);
 }
 
+// ---------- «Meine»: Team-Leiste und Ansicht eines Teams (Darstellung aus meinsport/partien.js) ----------
+const plOf = (name) => plCache.get(pageId({ t: 'team', id: name }))?.d;
+function myTeams() {
+  const names = [...(FAV?.values() || [])], lg = new Map(data.leagues.map((l) => [l.id, l.name])), known = new Map(allTeams().map((t) => [t.n.toLowerCase(), t])), logos = new Map([...known.values()].map((t) => [t.n, t.logo]));
+  const all = data.matches.filter((m) => m.st !== 'off' && isFav(m)).map((m) => ({ sport: 'f', id: m.id, l: m.l, utc: m.utc, at: Date.parse(m.utc), st: isLive(m) ? 'live' : m.st, h: m.h, a: m.a, hl: LOGO_OK.test(m.hl || '') ? m.hl : '', al: LOGO_OK.test(m.al || '') ? m.al : '', hs: m.hs, as: m.as, lg: lg.get(m.l) || '', href: `?m=${encodeURIComponent(m.id)}` }));
+  for (const n of names) { const d = plOf(n); if (d?.available) addSeason(all, { ...d, n }, logos, ''); }
+  all.sort((x, y) => x.at - y.at);
+  return names.map((n) => { const key = n.toLowerCase(); return teamInfo({ sport: 'f', key, is: (g, home) => (home ? g.h : g.a).toLowerCase() === key, fallback: { n, lg: lg.get(known.get(key)?.l), logo: known.get(key)?.logo }, kit: kitOfName }, all); }).sort((x, y) => x.order - y.order);
+}
+function myRank(g, home) {
+  const d = leagueCache.get(`${g.l}|table`), r = d?.available && d.rows?.length ? rowOf(liveTable(g.l, d) || d.rows, home ? g.h : g.a) : null;
+  return r ? { rank: r.rank, rec: `${r.pts} Pkt` } : null;
+}
+function myTeamHtml(t) {
+  const d = plOf(t.name), pl = d?.available ? d : null, now = Date.now();
+  // Läuft gerade (oder der Anpfiff ist vorbei und der Stand folgt noch): das Spiel wie in der Liste zuoberst
+  const on = data.matches.filter((m) => [m.h, m.a].some((x) => x.toLowerCase() === t.key) && (isLive(m) || (m.st === 'pre' && Date.parse(m.utc) <= now && now - Date.parse(m.utc) < 130 * 60 * 1000)));
+  const h = { esc, crest, hidden: () => false, gkey: (g) => g.id, favSide: (g) => [isFavName(g.h), isFavName(g.a)], dayKey, hhmm, whenText, tvText: (g) => (g.st === 'ft' ? '' : tvOf(g).ch), rankOf: myRank, fb: '' };
+  const page = { ...t, href: pl ? `?team=${encodeURIComponent(t.name)}` : '', hrefText: 'Ganze Teamseite öffnen' };
+  return `${on.length ? `<section class="fb-group">${on.map(row).join('')}</section>` : ''}${teamPage(h, page, { pl, heroes: new Set() })}`;
+}
+// Saison (Premier League) und Tabellen zum gewählten Team holen
+async function loadMine() {
+  const t = mineOnly && data && mineTeam !== 'all' && myTeams().find((x) => x.v === mineTeam);
+  if (!t) return;
+  const show = () => { if (mineOnly && mineTeam === t.v) render(); };
+  const lgs = [...new Set(t.mine.map((g) => g.l))].filter((l) => TABLE_LEAGUES.has(l)), had = plOf(t.name);
+  await Promise.all([...lgs.map((l) => fetchLeague(l, 'table').then((ok) => { if (ok) show(); })),
+    lgs.includes('pl') ? loadPl(pageId({ t: 'team', id: t.name }), `fbteam=${encodeURIComponent(t.name)}`).then((d) => { if (d !== had) show(); }) : null]);
+}
+// «Tabellen» und die rechte Spalte zeigen die Liga des gewählten Teams, ohne Team wieder die übliche
+function mineTable() {
+  const l = mineOnly && data && mineTeam !== 'all' ? myTeams().find((x) => x.v === mineTeam)?.l : '';
+  tableLg = TABLE_LEAGUES.has(l) ? l : '';
+}
+function setMine(v) {
+  mineTeam = v; open.clear();
+  mineTable(); render(); loadMine(); scrollTo({ top: 0 }); centerTeam($('#fbTeams'));
+}
+function drawTeams() {
+  const box = $('#fbTeams'), teams = mineOnly && data ? myTeams() : [];
+  if (!teams.some((t) => t.v === mineTeam) && teams.length) mineTeam = 'all';
+  const html = mineOnly && data ? `${stripHtml(mineTeam, teams, '<b>Alle</b>')}<button type="button" class="ms-add" data-act="fb-fav" aria-haspopup="dialog" aria-label="Teams hinzufügen oder entfernen" title="Teams ändern">${ADD_ICON}</button>` : '';
+  box.hidden = !html;
+  // Nur bei einer Änderung neu zeichnen: Fokus und Scrollstand bleiben beim Nachladen
+  if (drawTeams.html !== html) { const x = box.scrollLeft, v = box.contains(document.activeElement) && document.activeElement.dataset.v; box.innerHTML = drawTeams.html = html; box.scrollLeft = x; if (v) box.querySelector(`[data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); }
+  return teams.find((t) => t.v === mineTeam);
+}
+
 function render() {
   renderPage();
   const days = $('#fbDays'), list = $('#fbList');
   if (!data) { days.innerHTML = ''; list.innerHTML = `<p class="fb-empty">${esc(error || 'Lade Spiele …')}</p>`; return; }
+  const team = drawTeams();
+  days.hidden = !!team;
   // Verschobene Spiele ohne neues Datum stehen bei Sportradar mit dem alten Termin: nach 2 Tagen ausblenden
   const matches = data.matches.filter((m) => (!mineOnly || isFav(m)) && !(m.st === 'off' && Date.now() - Date.parse(m.utc) > 2 * 864e5));
   const byDay = {};
@@ -553,9 +605,8 @@ function render() {
       ? `<button type="button" class="fb-g-head fb-g-link" data-act="fb-table" data-id="${esc(g.id)}" aria-haspopup="dialog">${inner}<span class="fb-g-more">Tabelle ›</span></button>`
       : `<div class="fb-g-head">${inner}</div>`;
   };
-  const favBar = mineOnly ? `<button type="button" class="fb-fav-edit" data-act="fb-fav" aria-haspopup="dialog">${icon('star')}<span>${FAV?.size ? `${FAV.size} ${FAV.size === 1 ? 'Team' : 'Teams'}: ${esc([...FAV.values()].join(', '))}` : 'Noch keine Teams gewählt'}</span><b>Ändern ›</b></button>` : '';
   const strip = list.querySelector('[data-keep-scroll="fb-live"]'), keep = strip ? strip.scrollLeft : 0;
-  list.innerHTML = (staleNote ? `<p class="notice fb-stale">${esc(staleNote)}</p>` : '') + favBar + (mineOnly || (lgOnly && lgOnly !== 'pl') ? '' : ligaEntry()) + liveHtml() + (groups.length ? groups.map((g) => `<section class="fb-group">${head(g)}${g.list.map(row).join('')}</section>`).join('') : emptyDayHtml(keys, byDay)) + (!DASH.matches && !mineOnly && !lgOnly ? mobileExtraHtml() : '')
+  list.innerHTML = (staleNote ? `<p class="notice fb-stale">${esc(staleNote)}</p>` : '') + (team ? myTeamHtml(team) : (mineOnly || (lgOnly && lgOnly !== 'pl') ? '' : ligaEntry()) + liveHtml() + (groups.length ? groups.map((g) => `<section class="fb-group">${head(g)}${g.list.map(row).join('')}</section>`).join('') : emptyDayHtml(keys, byDay)) + (!DASH.matches && !mineOnly && !lgOnly ? mobileExtraHtml() : ''))
     + (() => { const bad = data.leagues.filter((lg) => lg.status !== 'ok' && lg.status !== 'nokey'); return bad.length ? `<p class="fb-quiet">Zurzeit keine neuen Daten: ${esc(bad.map((lg) => lg.name).join(', '))}.</p>` : ''; })();
   const strip2 = list.querySelector('[data-keep-scroll="fb-live"]'); if (strip2) strip2.scrollLeft = keep;
   renderDash(dayMs, matches);
@@ -630,7 +681,7 @@ function renderDash(dayMs, matches) {
 }
 // Liga links gewählt: Spielliste filtern, rechts die Tabelle zeigen; ohne Spiele am gewählten Tag zum nächsten Spieltag der Liga
 function pickLeague(id) {
-  focusLg = focusLg === id ? '' : id;
+  focusLg = focusLg === id ? '' : id; mineTeam = 'all';
   if (TABLE_LEAGUES.has(focusLg)) tableLg = focusLg;
   if (focusLg) {
     const days = [...new Set(data.matches.filter((m) => m.l === focusLg && (!mineOnly || isFav(m))).map((m) => zDate(new Date(m.utc))))].sort();
@@ -657,6 +708,10 @@ function openMatch(m) {
 
 // ---------- Live-Tabelle: laufende Spiele (und heute schon beendete, die die Tabelle noch nicht enthält) einrechnen ----------
 const teamKey = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, '').replace(/\b(a?fc|cf|sc)\b/g, '').replace(/[^a-z]/g, '');
+function rowOf(rows, n) {
+  const k = teamKey(n);
+  return rows.find((r) => teamKey(r.team) === k) || (k.length >= 5 ? rows.find((r) => { const t = teamKey(r.team); return t.startsWith(k.slice(0, 6)) || k.startsWith(t.slice(0, 6)); }) : null);
+}
 function liveTable(id, d) {
   if (!d?.rows?.length || !data) return null;
   const ms = data.matches.filter((m) => m.l === id && m.hs != null && m.as != null);
@@ -667,11 +722,9 @@ function liveTable(id, d) {
   const use = ms.filter((m) => isLive(m) || (m.st === 'ft' && (missing.has(m.id) || recent(m))));
   if (!use.length) return null;
   const rows = d.rows.map((r) => ({ ...r, old: r.rank, live: null }));
-  const exact = new Map(rows.map((r) => [teamKey(r.team), r]));
-  const find = (n) => { const k = teamKey(n); return exact.get(k) || (k.length >= 5 ? rows.find((r) => { const t = teamKey(r.team); return t.startsWith(k.slice(0, 6)) || k.startsWith(t.slice(0, 6)); }) : null); };
   let n = 0;
   for (const m of use) {
-    const H = find(m.h), A = find(m.a);
+    const H = rowOf(rows, m.h), A = rowOf(rows, m.a);
     if (!H || !A || H === A) continue;
     n++;
     for (const [T, f, a] of [[H, m.hs, m.as], [A, m.as, m.hs]]) {
@@ -1091,7 +1144,7 @@ async function load() {
   } catch (err) {
     if (!data) error = err?.message || 'Die Fussball-Daten sind gerade nicht erreichbar.';
   }
-  render();
+  render(); loadMine();
   window.dispatchEvent(new Event('app-ready'));
   if (sheet?.tab === 'table' && leagueCache.get(`${sheet.id}|table`)?.available) { try { renderSheet(); } catch { /* Darstellung fehlgeschlagen */ } }
   // Offener Spielbericht: bis zum Schluss nachführen
@@ -1172,14 +1225,29 @@ function toast(msg) {
 }
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (sheet) closeSheet(); else if (page) closePage(); });
 
+function showView(v) {
+  mineOnly = v === 'mine'; sel = ''; focusLg = ''; open.clear();
+  document.querySelectorAll('[data-view]').forEach((x) => { if (x.dataset.view === v) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+  mineTable(); render(); loadMine(); scrollTo(0, 0);
+}
+swipeTeams({ area: '#fbList', own: '.hero-scroll', wide: DASH, view: () => mineTeam, set: setMine });
+
 document.addEventListener('click', (e) => {
+  // Links der Teamansicht ohne Neuladen öffnen (mit Zusatztaste wie gewohnt im neuen Tab)
+  const link = e.target.closest('.mp-team a');
+  if (link && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+    const q = new URLSearchParams(link.search), m = q.get('m') && data?.matches.find((x) => x.id === q.get('m'));
+    e.preventDefault();
+    if (m) openMatch(m); else if (q.get('team')) openTeam(q.get('team')); else if (q.get('spieler')) openPage({ t: 'pl', id: q.get('spieler'), tab: 'main' });
+    return;
+  }
   const d = e.target.closest('.fb-day');
   if (d) { sel = d.dataset.d; open.clear(); render(); return; }
   const tab = e.target.closest('[data-view]');
   if (tab) {
-    mineOnly = tab.dataset.view === 'mine'; sel = ''; focusLg = ''; open.clear();
-    document.querySelectorAll('[data-view]').forEach((x) => { if (x.dataset.view === tab.dataset.view) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
-    render(); scrollTo(0, 0); return;
+    // «Meine» nochmals antippen: zurück zu allen Teams; sonst bleibt das zuletzt gewählte Team
+    if (mineOnly && tab.dataset.view === 'mine') mineTeam = 'all';
+    showView(tab.dataset.view); return;
   }
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'theme') { toggleTheme(); return; }
@@ -1191,6 +1259,7 @@ document.addEventListener('click', (e) => {
     if (id) openSheet(id, 'table');
     return;
   }
+  if (act === 'view') { setMine(e.target.closest('[data-v]').dataset.v); return; }
   if (act === 'fb-fav') { openFav(); return; }
   if (act === 'fb-lu-side') {
     // Nur umschalten, nicht neu zeichnen (Scrollstand und aufgeklappte Spiele bleiben)
@@ -1314,6 +1383,7 @@ function setupPullToRefresh() {
 // «Neu in der App» (neu.js) verlinkt mit ?zeig=… direkt auf eine Ansicht der Premier League, wenn möglich mit einem deiner Teams
 function showNew(what) {
   history.replaceState(null, '', location.pathname);
+  if (what === 'meine') { showView('mine'); const t = myTeams()[0]; if (t) setMine(t.v); return; }
   if (what === 'chancen' || what === 'elf') { openLiga(what === 'elf' ? 'e' : 'x'); return; }
   const pl = (data?.matches || []).filter((m) => m.l === 'pl' && hasPage(m)).sort((a, b) => (a.utc < b.utc ? -1 : 1));
   const next = pl.filter((m) => m.st === 'pre' && Date.parse(m.utc) > Date.now()), done = pl.filter((m) => m.st === 'ft').reverse();
@@ -1366,7 +1436,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // Spielerfoto in der Aufstellung lädt nicht: zurück zum Kreis mit Nummer
 document.addEventListener('error', (e) => {
   const img = e.target;
-  if (!(img instanceof HTMLImageElement) || !img.classList.contains('ph')) return;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.classList.contains('mp-ph')) { img.remove(); return; } // Teamansicht: nur die Zahl zeigen
+  if (!img.classList.contains('ph')) return;
   img.parentElement?.classList.remove('photo');
   img.remove();
 }, true);
