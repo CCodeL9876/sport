@@ -1,15 +1,60 @@
 {
-  "issue": 93,
-  "updated": "1. Januar 2027 · 07:15 Uhr (CH)",
+  "issue": 94,
+  "updated": "2. Januar 2027 · 07:15 Uhr (CH)",
   "items": [
     {
+      "tag": "Transfer · Zalgiris",
+      "title": "Zalgiris leiht Akobundu-Ehiogu an Joventut aus",
+      "text": "Zalgiris gibt Center Kaodirichi Akobundu-Ehiogu leihweise an Joventut Badalona ab, damit er mehr Spielzeit erhält. «Wir können ihm nicht die Spielzeit und den Rhythmus geben, die er braucht», sagte Sportdirektor Gediminas Navickas. Der Klub sucht weiterhin einen neuen Big Man.",
+      "time": "01.01.2027 · 20:00",
+      "source": "BasketNews",
+      "url": "https://basketnews.com/news-262254-kaodirichi-akobundu-ehiogu-leaves-zalgiris-on-loan.html",
+      "firstShown": "02.01.2027"
+    },
+    {
+      "tag": "Transfer · Real Madrid",
+      "title": "Johnny Davis bestätigt Wechsel zu Real Madrid",
+      "text": "Johnny Davis hat nach seinem Abschiedsspiel für Körfez, einem 88:77-Sieg gegen Bandirma Bordo, den Wechsel bestätigt: «Ich werde mit Real Madrid in der EuroLeague spielen.» Der 24-jährige frühere Zehnte des NBA-Drafts 2022 kam in der türkischen Liga in zwölf Spielen auf 17,0 Punkte im Schnitt. Real Madrid steht nach zahlreichen Verletzungen bei einer Bilanz von 10-10.",
+      "time": "01.01.2027 · 18:06",
+      "source": "Eurohoops",
+      "url": "https://www.eurohoops.net/en/euroleague/2058221/real-madrid-reportedly-reach-agreement-with-johnny-davis/",
+      "firstShown": "02.01.2027"
+    },
+    {
+      "tag": "Stimmen · Paris",
+      "title": "Hifi: «Ich bin besser als viele NBA-Spieler»",
+      "text": "Paris-Guard Nadir Hifi, mit 19,5 Punkten pro Spiel bester Werfer der EuroLeague, glaubt weiter an einen Wechsel in die NBA: «Ich denke wirklich, dass es eines Tages passieren wird.» Zugleich betonte der 24-Jährige gegenüber L'Equipe, er könne auch in der EuroLeague sportlich und finanziell eine sehr erfolgreiche Karriere machen.",
+      "time": "01.01.2027 · 18:04",
+      "source": "Eurohoops",
+      "url": "https://www.eurohoops.net/en/euroleague/2058219/nadir-hifi-i-know-im-better-than-many-nba-players/",
+      "firstShown": "02.01.2027"
+    },
+    {
       "tag": "Trainer · Barcelona",
-      "title": "Sekulics Zukunft bleibt offen, Galbiati und Sfairopoulos als Kandidaten",
-      "text": "Laut Mundo Deportivo prüft Barcelona weiterhin eine Entlassung von Trainer Aleksander Sekulic; eine Sitzung am 31. Dezember endete ohne Mitteilung. Paolo Galbiati und Ioannis Sfairopoulos gelten als Hauptkandidaten für die Nachfolge. Das Spiel gegen Baskonia am Sonntag erhöht den Druck, da die Qualifikation für die Copa del Rey noch nicht gesichert ist.",
-      "time": "31.12.2026 · 18:38",
+      "title": "Barcelona stellt Galbiati als Nachfolger von Sekulic vor",
+      "text": "Barcelona hat Paolo Galbiati offiziell als neuen Cheftrainer vorgestellt, nur Minuten nachdem der Klub die Trennung von Aleksander Sekulic bekanntgegeben hatte. Der Italiener erhält einen Vertrag bis 30. Juni 2029.",
+      "time": "01.01.2027 · 15:06",
+      "source": "Eurohoops",
+      "url": "https://www.eurohoops.net/en/euroleague/2058186/paolo-galbiati-has-been-officially-announced-as-barcas-head-coach/",
+      "firstShown": "02.01.2027"
+    },
+    {
+      "tag": "Auszeichnung · Olimpia Milano",
+      "title": "Banchi ist Sportandos Trainer des Monats Dezember",
+      "text": "Luca Banchi wurde von Sportando zum EuroLeague-Trainer des Monats Dezember gekürt. Olimpia Milano gewann alle sechs Dezemberspiele, steht bei neun Siegen in Serie und hat die Bilanz auf 10-10 ausgeglichen. Dies trotz der Ausfälle von Devin Booker, Marko Guduric und zuletzt Leandro Bolmaro.",
+      "time": "01.01.2027 · 08:16",
       "source": "Sportando",
-      "url": "https://sportando.basketball/en/aleksander-sekulics-barcelona-future-unresolved-as-galbiati-and-sfairopoulos-lead-shortlist/",
-      "firstShown": "01.01.2027"
+      "url": "https://sportando.basketball/en/euroleague-luca-banchi-is-sportandos-december-coach-of-the-month/",
+      "firstShown": "02.01.2027"
+    },
+    {
+      "tag": "Auszeichnung · Olimpia Milano",
+      "title": "Moses Wright ist Sportandos MVP des Monats Dezember",
+      "text": "Milano-Center Moses Wright wurde von Sportando zum EuroLeague-MVP des Monats Dezember gewählt. In den sechs Spielen der Runden 15 bis 20, die Milano alle gewann, kam er auf durchschnittlich 28 PIR und blieb nie unter 20. Seine beste Partie lieferte er gegen Bayern mit 20 Punkten, 5 Blocks und 35 PIR.",
+      "time": "01.01.2027 · 08:14",
+      "source": "Sportando",
+      "url": "https://sportando.basketball/en/euroleague-moses-wright-is-sportandos-december-mvp/",
+      "firstShown": "02.01.2027"
     },
     {
       "tag": "Stimmen · Besiktas",
@@ -93,15 +138,6 @@
       "firstShown": "01.01.2027"
     },
     {
-      "tag": "Transfergerücht · Zalgiris",
-      "title": "Joventut verhandelt über Leihe von Akobundu-Ehiogu",
-      "text": "Joventut Badalona und Zalgiris sprechen laut Chema de Lucas über eine Ausleihe von Center Kaodirichi Akobundu-Ehiogu. Trainer Darius Songaila bestätigte, dass Zalgiris Verstärkung sucht: «Wir reden weiter und diskutieren.» Der 27-Jährige kam in vier EuroLeague-Spielen auf 1,5 Punkte und 1,5 Rebounds.",
-      "time": "31.12.2026 · 11:43",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/joventut-reportedly-in-talks-with-zalgiris-over-akobundu-ehiogu-loan/",
-      "firstShown": "01.01.2027"
-    },
-    {
       "tag": "Resultat · Olimpia Milano",
       "title": "Milano gewinnt das Derby in Bologna 100:84",
       "text": "Olimpia Milano hat bei Virtus Bologna 100:84 gewonnen und als erstes Team in der neuen Unipol Hall gesiegt. Mit neun Siegen in Serie egalisiert Milano den Klubrekord in der EuroLeague. Bester Werfer war RJ Cole mit 19 Punkten, Devon Hall kam auf 18 Punkte und 8 Assists; bei Virtus erzielte Marcus Carr 19 Punkte.",
@@ -109,42 +145,6 @@
       "source": "Sportando",
       "url": "https://sportando.basketball/en/olimpia-milano-cruise-past-virtus-bologna-to-extend-record-winning-streak-to-nine-games/",
       "firstShown": "31.12.2026"
-    },
-    {
-      "tag": "Stimme · Hapoel Tel Aviv",
-      "title": "Yannay erklärt Satoranskys Abgang und stützt Scariolo",
-      "text": "Hapoel-Präsident Ofer Yannay sieht einen Zusammenhang zwischen den Abgängen von Trainer Dimitris Itoudis und Tomas Satoransky. Sergio Scariolo habe dem Team die fehlende Disziplin gebracht: «Er ist der Trainer, den wir brauchen.» Neuzugang Chris Butler bezeichnete Yannay als Schlüsselspieler, sofern er genug Spielzeit erhalte.",
-      "time": "30.12.2026 · 20:50",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/hapoel-tel-aviv-yannay-discusses-satoranskys-departure-and-backs-scariolo/",
-      "firstShown": "31.12.2026"
-    },
-    {
-      "tag": "Resultat · Anadolu Efes",
-      "title": "Efes überrollt Barcelona 101:75",
-      "text": "Anadolu Efes hat Barcelona in Runde 20 mit 101:75 deklassiert und zur Pause bereits mit 58:33 geführt. Matthew Strazel erzielte 19 Punkte, PJ Dozier 17. Bei Barcelona punktete einzig Joel Parra (18) zweistellig; Efes steht nun bei 8:12, Barcelona bei 9:11 Siegen.",
-      "time": "30.12.2026 · 20:26",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/anadolu-efes-crush-barcelona-in-dominant-euroleague-win/",
-      "firstShown": "31.12.2026"
-    },
-    {
-      "tag": "Resultate · EuroLeague",
-      "title": "Olympiacos siegt 109:83 bei ASVEL, Besiktas mit Buzzer-Beater in München",
-      "text": "Olympiacos hat bei ASVEL 109:83 gewonnen, Sasha Vezenkov kam auf 18 Punkte, 9 Rebounds und 5 Assists. Besiktas setzte sich bei Bayern dank eines Dreiers von Anthony Brown mit der Schlusssirene 74:72 durch, Lonnie Walker steuerte 13 Punkte bei. Crvena Zvezda gewann in Paris 80:73.",
-      "time": "30.12.2026 · 20:24",
-      "source": "Eurohoops",
-      "url": "https://www.eurohoops.net/en/euroleague/2057600/euroleague-roundup-efes-dominates-barcelona/",
-      "firstShown": "31.12.2026"
-    },
-    {
-      "tag": "Vorschau · Olympiacos",
-      "title": "Bartzokas warnt vor Falle in Villeurbanne",
-      "text": "Olympiacos spielt am Mittwoch um 20 Uhr bei ASVEL. Trainer Georgios Bartzokas sagte, das Spiel könne eine Falle sein: Beim Sieg vor drei Wochen fehlten bei ASVEL die beiden besten Werfer Patty Mills und Jae Crowder. Kein EuroLeague-Spiel sei einfach.",
-      "time": "30.12.2026 · 14:56",
-      "source": "Sportando",
-      "url": "https://sportando.basketball/en/bartzokas-warns-olympiacos-against-asvel-trap/",
-      "firstShown": "30.12.2026"
     }
   ]
 }
