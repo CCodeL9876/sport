@@ -10,7 +10,7 @@ const SECTIONS = [['g', 'Spieltag'], ['t', 'Tabelle'], ['x', 'Chancen'], ['c', '
 const box = (id, title, body, side = '') => `<section class="lg-sec" data-sec="${id}"><header><h3>${title}</h3>${side}</header>${body}</section>`;
 
 // Kopf der Premier League auf der Hauptseite: führt zur Seite der Liga, Knöpfe springen direkt zum Abschnitt; rows = Spiele des Tages
-export const entryHtml = (text, rows = '') => `<section class="fb-group lg-box"><div class="lg-head"><button type="button" class="lg-entry" data-act="lg-open"><span><b>Premier League</b><small>${esc(text)}</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><div class="lg-quick">${[['t', 'Tabelle'], ['x', 'Chancen'], ['e', 'Elf der Woche']].map(([to, t]) => `<button type="button" data-act="lg-open" data-to="${to}">${t}</button>`).join('')}</div></div>${rows}</section>`;
+export const entryHtml = (text, rows = '') => `<section class="fb-group lg-box"><div class="lg-head"><button type="button" class="lg-entry" data-act="lg-open"><img class="lg-logo" src="pl.svg" alt="" width="28" height="34"><span><b>Premier League</b><small>${esc(text)}</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><div class="lg-quick">${[['t', 'Tabelle'], ['x', 'Chancen'], ['e', 'Elf der Woche']].map(([to, t]) => `<button type="button" data-act="lg-open" data-to="${to}">${t}</button>`).join('')}</div></div>${rows}</section>`;
 
 // day = { ev, list, prev, next }; ev = 0: Spieltag unbekannt (Angaben der Funktion fehlen), dann einfach die nächsten Spiele
 function gamesHtml(day, h) {

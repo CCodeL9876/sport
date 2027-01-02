@@ -451,6 +451,7 @@ body.fb-rep-open{overflow:hidden;}
 /* ---------- Seite «Premier League» (liga.js): violetter Kopf, Sprungleiste, darunter alle Abschnitte ---------- */
 .lg-head{background:#3d195b;color:#fff;padding:4px 14px 12px;}
 .lg-entry{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:0;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.lg-logo{flex:none;width:28px;height:34px;object-fit:contain;}
 .lg-entry span{flex:1;min-width:0;} .lg-entry b{display:block;font-size:1.05rem;font-weight:600;letter-spacing:-0.01em;} .lg-entry small{display:block;font-size:0.86rem;line-height:1.35;color:#e0d3ec;} .lg-entry .icon{flex:none;width:20px;height:20px;}
 .lg-quick{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:6px;} .lg-quick button{min-height:44px;padding:0 6px;border:0;border-radius:12px;background:#5a3779;color:#fff;font:inherit;font-size:0.88rem;font-weight:600;cursor:pointer;}
 .lg-quick button:active{background:#6b4690;} .lg-entry:focus-visible,.lg-quick button:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:12px;}
