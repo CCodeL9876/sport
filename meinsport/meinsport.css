@@ -24,12 +24,6 @@ body:not(.unlocked) .ms, body:not(.unlocked) .ms-tabs{display:none;}
 .ms-feed li.f{--c:var(--fb);}
 .ms-feed li.c{--c:#E30613;}
 .ms-logo.ab.flag{font-size:0.74rem;}
-/* Live: Fallblatt-Tafeln aus style.css, Fussball in Grün wie im Fussball-Bereich */
-a.live-hero{text-decoration:none;}
-.ms-logo.flag{width:40px;height:40px;}
-.live-hero.f{--flap-board:#142A1E;--flap-top:#2D503D;--flap-bot:#264534;--flap-hinge:#10231A;}
-@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]) .live-hero.f{--flap-board:var(--panel);} }
-:root[data-theme="light"] .live-hero.f{--flap-board:var(--panel);}
 .ms-more{border:0;background:none;color:var(--text);font:inherit;font-size:0.84rem;font-weight:500;padding:6px 4px;min-height:36px;text-align:left;cursor:pointer;}
 .ms-feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;}
 .ms-feed li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;padding:6px 4px;border-top:1px solid var(--line);align-items:baseline;}
@@ -82,9 +76,6 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 .msx-heroes-wrap{display:flex;flex-direction:column;gap:8px;}
 .msx-heroes{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;}
 .msx-heroes::-webkit-scrollbar{display:none;}
-.msx-k{display:flex;justify-content:space-between;gap:10px;font-size:0.78rem;font-weight:600;}
-.msx-k span{display:inline-flex;align-items:center;gap:6px;min-width:0;}
-.msx-k span:last-child{color:var(--dim);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ms-logo.xl{width:58px;height:58px;}
 .ms-logo.ab.xl{font-size:0.8rem;}
 .msx-dots{display:flex;justify-content:center;gap:5px;}
@@ -120,33 +111,24 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 .msx-w .ms-feed{margin:0;}
 @media (min-width:700px){ .msx-grid{grid-template-columns:repeat(4,minmax(0,1fr));} .msx-w.wide{grid-column:span 2;} }
 
-/* Live: Fallblatt-Tafel (Farben aus style.css .live-hero) im Plakat der Vereinsfarbe, darunter Details */
-.msx-poster{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;gap:10px;padding:10px 10px 12px;border-radius:24px;color:var(--text);text-decoration:none;
-  background:linear-gradient(160deg, color-mix(in srgb, var(--tc) 52%, var(--card)) 0%, var(--card) 85%);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent);}
-.msx-poster:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
-.msx-poster .msx-k{padding:4px 6px 0;}
-.msx-poster .msx-k span:first-child{color:var(--live);}
-.msx-board{cursor:inherit;padding:14px;border-radius:18px;border-color:color-mix(in srgb, var(--tc) 35%, var(--line));}
-.msx-board .flap-row .flap{width:36px;height:52px;font-size:2.2rem;}
-.msx-board .ms-logo.flag{width:42px;height:42px;}
-.msx-board .flap-name{font-size:0.95rem;padding:11px 10px;}
-.msx-goal{font:600 0.72rem var(--mono);letter-spacing:0.05em;text-transform:uppercase;color:var(--flap-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
-.msx-det{display:flex;flex-direction:column;gap:8px;padding:0 6px;}
+/* Live: Box in den Farben beider Teams mit Resultat in der Mitte, darunter Tore und Zahlen oder die Viertel */
+.msx-lives{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start;gap:10px;}
+.msx-live{display:block;min-width:0;border-radius:20px;overflow:hidden;background:var(--card);color:var(--text);text-decoration:none;}
+.msx-live:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px;}
+.ml-b{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;min-height:90px;padding:10px 8px;background:linear-gradient(90deg,var(--k1) 50%,var(--k2) 50%);box-shadow:inset 0 0 0 1px #8884;text-align:center;}
+.ml-t{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;color:var(--kb);} .ml-t b{max-width:100%;font-size:0.94rem;font-weight:700;line-height:1.12;overflow-wrap:break-word;}
+.ml-t .ms-logo{width:42px;height:42px;padding:6px;box-sizing:border-box;border-radius:50%;background:#fff;color:#14152e;}
+.ml-m{display:grid;gap:2px;min-width:96px;padding:7px 11px 8px;border-radius:15px;background:#101128;color:#fff;} .ml-m strong{font-size:1.55rem;font-weight:700;line-height:1.08;} .ml-m small{font-size:0.78rem;font-weight:600;line-height:1.25;color:#ffb3b6;}
+.ml-m .new{animation:ml-new 1s ease 2;} @keyframes ml-new{40%{transform:scale(1.18);color:#ffb3b6;}}
+.ml-d{display:flex;flex-direction:column;gap:6px;padding:10px 14px 11px;} .ml-f{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:0.8rem;color:var(--dim);} .ml-f b{color:var(--text);font-weight:600;}
+@media (prefers-reduced-motion: reduce){ .ml-m .new{animation:none;} }
 .msx-qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:5px;}
-.msx-qs span{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--card);border-radius:9px;padding:6px 0;font:600 0.7rem var(--mono);color:var(--dim);}
+.msx-qs span{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--card-2);border-radius:9px;padding:6px 0;font:600 0.7rem var(--mono);color:var(--dim);}
 .msx-qs span b{font-size:0.86rem;color:var(--text);}
 .msx-qs span.cur{box-shadow:inset 0 0 0 1px var(--live);color:var(--live);}
 .msx-scorers{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:0.8rem;color:var(--dim);}
 .msx-scorers span:last-child{text-align:right;}
 .msx-scorers b{color:var(--text);font-weight:600;}
-.msx-poss{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:0.78rem;font-weight:600;}
-.msx-poss .bar{height:6px;border-radius:3px;background:color-mix(in srgb, var(--text) 25%, transparent);overflow:hidden;}
-.msx-poss .bar i{display:block;height:100%;background:var(--tc);}
-.msx-poss-l{font-size:0.7rem;color:var(--dim);text-align:center;margin-top:-6px;}
-.msx-chips{display:flex;flex-wrap:wrap;gap:6px;}
-.msx-chips span{font-size:0.74rem;color:var(--dim);background:var(--card);border-radius:9px;padding:4px 8px;}
-.msx-chips b{color:var(--text);font-weight:600;}
-@media (max-width:420px){ .msx-board .flap-row .flap{width:30px;height:44px;font-size:1.8rem;} .msx-board .flap-name{font-size:0.84rem;padding:9px 8px;} }
 
 /* Beendet: Ticket mit Abriss (Endstand), darunter der Verlauf (Tore auf der Zeitachse bzw. Vorsprung im Basketball) */
 .msx-fin{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;gap:10px;color:var(--text);text-decoration:none;}
@@ -265,7 +247,6 @@ body.me-on .ms-top > div small, body.me-on .ms-pill, .ich[hidden]{display:none;}
  .msx-row span:first-child{grid-column:1;grid-row:1;}
  .msx-tbl div{grid-template-columns:8px 30px minmax(0,1fr) auto auto;} .msx-tbl div::before{content:"";width:8px;height:26px;border-radius:99px;background:var(--ka);box-shadow:inset 0 0 0 1px #8886;}
  .msx-dots i.on{background:var(--mc, #121212);}
- .msx-k{font-size:.88rem;} .msx-k span{color:#fff!important;background:rgba(12,12,12,.62);border-radius:99px;padding:5px 12px;}
  /* Nächstes Spiel: beide Farben laufen ineinander */
  .mp-next{border-radius:28px;isolation:isolate;background:linear-gradient(90deg,var(--k1) var(--ma,30%),var(--k2) var(--mb,70%));box-shadow:inset 0 0 0 1px #8884;}
  .mp-next::after{content:"";position:absolute;inset:auto 0 0;height:84px;z-index:-1;background:linear-gradient(transparent,var(--deep) 90%);}
@@ -277,10 +258,8 @@ body.me-on .ms-top > div small, body.me-on .ms-pill, .ich[hidden]{display:none;}
  .mp-seg,.mp-seg button,.mp-show,.mp-more{border-radius:99px;} .mp-seg [aria-pressed="true"]{background:var(--mc);color:var(--mx);} .mp-cd{border-radius:16px;}
  .ms-av button,.ms-add{border-radius:20px;}
  /* Live und beendet */
- .msx-poster{background:none;box-shadow:none;padding:0;color:var(--text);} .msx-poster>.msx-k{display:none;} .msx-board{padding:0;border-radius:28px;}
- .msx-board .flap-row{padding:12px 16px;} .msx-board .flap-row .flap{width:auto;height:auto;font:800 3.8rem/1 var(--cond);} .msx-board .flap-name{padding:0;font:800 1.7rem/1.05 var(--cond);}
- .msx-board .ms-logo.flag{width:50px;height:50px;padding:7px;box-sizing:border-box;background:#fff;border-radius:50%;}
- .msx-det{padding:0;} .msx-qs span{font-family:var(--font);border-radius:16px;} .msx-qs span b{font:800 1.15rem/1.1 var(--cond);} .msx-chips span{border-radius:99px;}
+ .msx-live{border-radius:28px;} .ml-b{background:linear-gradient(90deg,var(--k1) var(--ma,26%),var(--k2) var(--mb,74%));} .ml-m strong{font:800 2rem/1 var(--cond);} .ml-t b{font-weight:800;}
+ .msx-qs span{font-family:var(--font);border-radius:16px;} .msx-qs span b{font:800 1.15rem/1.1 var(--cond);}
  .msx-ticket{display:block;border-radius:28px;background:none;box-shadow:none;isolation:isolate;} .msx-ticket::before,.msx-ticket::after{display:none;}
  .msx-ticket .main{padding:0;gap:0;} .msx-ticket .trow{position:relative;color:var(--kb);padding:12px 16px;} .msx-ticket .trow.lose{opacity:1;}
  .msx-ticket .trow>*{position:relative;z-index:2;} .msx-ticket .trow::before{content:"";position:absolute;inset:0 0 -30px;background:var(--ka);z-index:0;}
@@ -289,8 +268,8 @@ body.me-on .ms-top > div small, body.me-on .ms-pill, .ich[hidden]{display:none;}
  .msx-ticket .trow .ms-logo{width:46px;height:46px;padding:7px;box-sizing:border-box;background:#fff;border-radius:50%;}
  .msx-ticket .tline{order:3;position:relative;z-index:3;background:color-mix(in srgb,var(--deep),#fff 9%);color:#fff;font:600 .88rem var(--font);letter-spacing:0;text-transform:none;padding:9px 16px 11px;}
  .msx-ticket .stub{display:none;} .msx-flow{border-radius:var(--r);background:var(--card);} .msx-spark path{stroke:var(--mc);}
- /* Live-Plakat und Ticket füllen die Höhe des grössten Plakats in der Reihe */
- .msx-poster,.msx-fin,.msx-board,.msx-ticket,.msx-ticket .main{display:flex;flex-direction:column;} .msx-board,.msx-ticket,.msx-ticket .main,.msx-board .flap-row,.msx-ticket .trow{flex:1 1 auto;} .msx-flow{flex:none;}
+ /* Das Ticket füllt die Höhe des grössten Plakats in der Reihe */
+ .msx-fin,.msx-ticket,.msx-ticket .main{display:flex;flex-direction:column;} .msx-ticket,.msx-ticket .main,.msx-ticket .trow{flex:1 1 auto;} .msx-flow{flex:none;}
 }
 @media(min-width:600px) and (max-width:1099px){:root:root:root[data-look="trikot"] body[data-root]{
  .msx-grid>.msx-w.wide{grid-column:1/-1;} .ms-top{padding-inline:max(18px,calc(50% - 392px));}}}

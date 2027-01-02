@@ -257,8 +257,8 @@ function heroGames(list) {
   const rankSt = (g) => (g.st === 'live' ? 0 : g.st === 'pre' ? 1 : 2);
   return out.sort((x, y) => rankSt(x) - rankSt(y) || (x.st === 'ft' ? y.at - x.at : x.at - y.at));
 }
-// ---------- Live: Fallblatt-Tafel im Plakat (wie in den Bereichen), darunter Details der Sportart ----------
-const lastFlaps = new Map(); // letzter Stand pro Spiel: geänderte Blätter klappen um
+// ---------- Live: Box in den Farben beider Teams (wie «dein Spiel» im Fussball), darunter Tore oder Viertel; mehrere untereinander ----------
+const shownScore = new Map(); // letzter Stand pro Spiel: Ändert er sich, hebt sich das Resultat kurz hervor
 const liveStats = new Map(); // Fussball-Spiel → { at, d } Statistik der Funktion (Ballbesitz, Schüsse)
 const STAT_LG = new Set(['pl', 'ucl', 'efl', 'bl1', 'laliga', 'seriea', 'ligue1', 'chsl', 'chcl']);
 async function loadLiveStats(list) {
@@ -283,44 +283,26 @@ function quarters(g) {
   }
   return { list };
 }
-function livePoster(g, rk) {
-  const bk = g.sport !== 'f';
-  const n = Number((/\d+/.exec(g.period || '') || [])[0]);
-  const running = bk && n >= 1 && /^\d{1,2}:\d\d$/.test(g.clock || '') && g.clock !== '00:00';
-  const clock = running ? g.clock.replace(/^0(?=\d:)/, '') : '';
-  const hs = String(g.hs ?? 0), as = String(g.as ?? 0), key = gkey(g);
-  const chars = [...hs.padStart(3), ...as.padStart(3), ...clock], before = lastFlaps.get(key) || [];
-  lastFlaps.set(key, chars);
-  let i = 0;
-  const tiles = (str, pad) => { const p = pad ? str.padStart(pad) : str; return `<span class="flaps">${[...p].map((ch) => { const flip = before.length && before[i] !== ch; i += 1;
-    return ch === ' ' ? '' : `<span class="flap${ch === ':' ? ' sep' : ''}${flip ? ' flip' : ''}">${esc(ch)}</span>`; }).join('')}</span>`; };
-  const kt = kitsOf(g);
-  const row1 = `<span class="flap-row" style="${kt.h}">${crest(g.hl, 'flag', g.hab)}<span class="flap-name">${esc(g.h)}</span>${tiles(hs, 3)}</span>`;
-  const row2 = `<span class="flap-row" style="${kt.a}">${crest(g.al, 'flag', g.aab)}<span class="flap-name">${esc(g.a)}</span>${tiles(as, 3)}</span>`;
-  const last = (g.goals || []).at(-1);
-  const goal = !bk && last ? `Tor ${last.n || (last.s === 1 ? g.h : g.a)}${last.m !== '' && last.m != null ? ` ${last.m}'` : ''}` : '';
-  const right = clock ? `<span class="flap-clock">${tiles(clock)}</span>` : goal ? `<span class="msx-goal">${esc(goal)}</span>` : '';
-  const stateTxt = bk ? (running ? (n > 4 ? 'Verlängerung' : `${n}. Viertel`) : g.label) : g.label;
-  // Details: Basketball die Viertel, Fussball Torschützen, Ballbesitz, Schüsse, Live-Tabellenplatz
+function liveBox(g, rk) {
+  const n = Number((/\d+/.exec(g.period || '') || [])[0]), hs = g.hs ?? 0, as = g.as ?? 0, key = gkey(g), old = shownScore.get(key);
+  const running = g.sport !== 'f' && n >= 1 && /^\d{1,2}:\d\d$/.test(g.clock || '') && g.clock !== '00:00';
+  const state = running ? `${n > 4 ? 'Verl.' : `${n}. Viertel`} ${g.clock.replace(/^0(?=\d:)/, '')}` : g.label;
+  shownScore.set(key, `${hs}:${as}`);
+  const kt = kitsOf(g), side = (home) => `<span class="ml-t" style="${home ? kt.h : kt.a}">${crest(home ? g.hl : g.al, '', home ? g.hab : g.aab)}<b>${esc(home ? g.h : g.a)}</b></span>`;
   let det = '';
   if (g.sport === 'b') {
     const qs = quarters(g);
     if (qs) det = `<span class="msx-qs">${qs.list.map((x) => `<span class="${x.cur ? 'cur' : ''}">${x.q <= 4 ? `Q${esc(x.q)}` : `V${x.q - 4}`}<b class="num">${x.s ? `${esc(x.s[0])}:${esc(x.s[1])}` : '–'}</b></span>`).join('')}</span>`;
-  } else if (!bk) {
-    const sc = (s) => (g.goals || []).filter((x) => x.s === s).map((x) => `<b>${esc(String(x.n || '').replace(/\s*\(Pen\.\)$/, ' (P)'))}</b>${x.m !== '' && x.m != null ? ` ${esc(x.m)}'` : ''}`).join(', ') || '–';
+  } else if (g.sport === 'f') {
+    // Torschützen nur, wenn die Quelle sie nennt; ohne Tore keine leere Zeile
+    const sc = (s) => (g.goals || []).filter((x) => x.s === s).map((x) => `<b>${esc(String(x.n || 'Tor').replace(/\s*\(Pen\.\)$/, ' (P)'))}</b>${x.m !== '' && x.m != null ? ` ${esc(x.m)}'` : ''}`).join(', ');
     const st = liveStats.get(g.id)?.d, hm = st?.available ? st.home : null, aw = st?.available ? st.away : null;
-    const [fh, fa] = favSide(g), r = rk(g, fh || !fa);
-    const chips = [hm?.shots != null && aw?.shots != null ? `Schüsse <b class="num">${esc(hm.shots)}:${esc(aw.shots)}</b>` : '',
-      hm?.on != null && aw?.on != null ? `aufs Tor <b class="num">${esc(hm.on)}:${esc(aw.on)}</b>` : '',
-      r ? `Live-Tabelle <b>${esc(fh || !fa ? g.h : g.a)} ${esc(r.rank)}.${r.mv ? ` ${r.mv > 0 ? '▲' : '▼'}` : ''}</b>` : ''].filter(Boolean);
-    det = `<span class="msx-scorers"><span>${sc(1)}</span><span>${sc(2)}</span></span>
-      ${hm?.poss != null && aw?.poss != null ? `<span class="msx-poss"><span class="num">${esc(hm.poss)}%</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, Number(hm.poss)))}%"></i></span><span class="num">${esc(aw.poss)}%</span></span><span class="msx-poss-l">Ballbesitz</span>` : ''}
-      ${chips.length ? `<span class="msx-chips">${chips.map((c) => `<span>${c}</span>`).join('')}</span>` : ''}`;
+    const [fh, fa] = favSide(g), r = rk(g, fh || !fa), vs = (k) => (hm?.[k] != null && aw?.[k] != null ? `<b class="num">${esc(hm[k])}:${esc(aw[k])}</b>` : '');
+    const facts = [vs('poss') && `Ballbesitz ${vs('poss')}`, vs('shots') && `Schüsse ${vs('shots')}`, r && `Platz <b>${esc(r.rank)}.${r.mv ? ` ${r.mv > 0 ? '▲' : '▼'}` : ''}</b>`].filter(Boolean);
+    det = `${g.goals?.length ? `<span class="msx-scorers"><span>${sc(1)}</span><span>${sc(2)}</span></span>` : ''}${facts.length ? `<span class="ml-f">${facts.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}`;
   }
-  return `<a class="msx-poster ${esc(g.sport)}" href="${esc(g.href)}" style="--tc:${tintOf(g)}" aria-label="${esc(`${g.h} ${g.hs ?? 0}, ${g.a} ${g.as ?? 0}, ${stateTxt}`)}">
-    <span class="msx-k"><span><i class="ms-dot"></i>Live</span><span>${esc(g.lg)}${g.sport === 'b' ? ` · Spieltag ${esc(g.round)}` : ''} ★</span></span>
-    <span class="live-hero msx-board">${row1}${row2}<span class="flap-bar"><span class="flap-q"><i class="live-dot" aria-hidden="true"></i>${esc(stateTxt)}</span>${right}</span></span>
-    ${det ? `<span class="msx-det">${det}</span>` : ''}</a>`;
+  return `<a class="msx-live" href="${esc(g.href)}" aria-label="${esc(`Live, ${g.lg}: ${g.h} ${hs}, ${g.a} ${as}, ${state}`)}">
+    <span class="ml-b" style="${kt.both}">${side(true)}<span class="ml-m"><strong class="num${old && old !== `${hs}:${as}` ? ' new' : ''}">${esc(hs)}:${esc(as)}</strong><small>${esc(state)}</small></span>${side(false)}</span>${det ? `<span class="ml-d">${det}</span>` : ''}</a>`;
 }
 // ---------- Beendet: Ticket mit Abriss (Endstand), darunter der Verlauf ----------
 // Fussball: Tore auf der Zeitachse (Heim oben, Gast unten). Basketball (EuroLeague): Vorsprung über die Spielzeit aus dem Spielverlauf.
@@ -359,7 +341,7 @@ function ticketPoster(g) {
       <span class="stub"><small>Endstand</small><b class="num">${esc(g.hs)}:${esc(g.as)}</b>${res[0] ? `<small class="r ${res[0]}">${res[1]}</small>` : ''}</span></span>
     ${flow ? `<span class="msx-flow"><span class="h">So lief das Spiel</span>${flow}</span>` : ''}</a>`;
 }
-const heroCard = (g, rk, h) => (g.st === 'live' ? livePoster(g, rk) : g.st === 'ft' ? ticketPoster(g) : nextBox(h, g));
+const heroCard = (g, h) => (g.st === 'ft' ? ticketPoster(g) : nextBox(h, g));
 // Tabellenplatz eines Teams: EuroLeague aus den Spielen, Schweizer Basketball aus dessen Tabelle, Fussball aus der Tabelle
 // der Funktion (mit laufenden Spielen eingerechnet, wie die Live-Tabelle im Fussball-Bereich)
 const fbTab = new Map(); // Liga → { at, rows }
@@ -411,15 +393,15 @@ function render() {
   if (!team) ui.view = 'all';
   const h = { esc, crest, hidden, gkey, favSide, dayKey, hhmm, whenText, tvText, rankOf, kitsOf, fb: 'fussball/' };
 
-  // Oben das laufende oder heutige Spiel, mehrere zum Wischen; sonst auf «Alle» das nächste
+  // Oben alle laufenden Spiele untereinander, dann die übrigen von heute (mehrere zum Wischen); sonst auf «Alle» das nächste
   const heroes = heroGames(team ? team.mine : list);
   const upcoming = all.filter((g) => g.st === 'pre' && g.at > now - 3 * 3600e3);
   if (!heroes.length && !team && ui.seg === 'next' && upcoming.length) heroes.push(upcoming[0]);
   const heroIds = new Set(heroes.map(gkey));
-  const heroHtml = heroes.length
-    ? `<section class="msx-heroes-wrap" aria-label="${heroes[0].st === 'pre' ? 'Nächstes Spiel' : 'Deine Spiele heute'}"><div class="msx-heroes" data-keep="hero-${esc(ui.view)}">${heroes.map((g) => heroCard(g, rankOf, h)).join('')}</div>
-      ${heroes.length > 1 ? `<div class="msx-dots" aria-hidden="true">${heroes.map((_, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}</section>`
-    : '';
+  const lives = heroes.filter((g) => g.st === 'live'), rest = heroes.filter((g) => g.st !== 'live');
+  const heroHtml = (lives.length ? `<section class="msx-lives" aria-label="Laufende Spiele deiner Teams">${lives.map((g) => liveBox(g, rankOf)).join('')}</section>` : '')
+    + (rest.length ? `<section class="msx-heroes-wrap" aria-label="${heroes[0].st === 'pre' ? 'Nächstes Spiel' : 'Deine Spiele heute'}"><div class="msx-heroes" data-keep="hero-${esc(ui.view)}">${rest.map((g) => heroCard(g, h)).join('')}</div>
+      ${rest.length > 1 ? `<div class="msx-dots" aria-hidden="true">${rest.map((_, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}</section>` : '');
   const unseen = all.filter(hidden), segs = [['next', 'Nächste'], ['done', 'Gespielt'], ['cal', 'Kalender']];
   const segHtml = `<div class="mp-seg" role="group" aria-label="Partien">${segs.map(([k, t]) => `<button type="button" data-act="seg" data-s="${k}" aria-pressed="${ui.seg === k}">${t}${k === 'done' && unseen.length ? `<i class="num" aria-label="${unseen.length} neu">${unseen.length}</i>` : ''}</button>`).join('')}</div>`;
   const body = team ? teamPage(h, team, { pl: team.pl, heroes: heroIds, top: team.sport === 'b' && elPlayers?.filter((p) => p.team === team.key && p.gp > 2).sort((a, b) => b.pts - a.pts).slice(0, 3) })

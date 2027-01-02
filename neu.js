@@ -24,6 +24,7 @@ t: '<rect width="160" height="110" fill="#0e5f4c"/><path d="M62 20l-34 16 10 24 
 s: '<rect width="160" height="110" fill="#3d3568"/><path d="M62 50V38a18 18 0 0 1 36 0v12" fill="none" stroke="#fff" stroke-width="7"/><rect x="50" y="48" width="60" height="44" rx="12" fill="#fff"/><circle cx="80" cy="67" r="6" fill="#3d3568"/><path d="M80 70v11" stroke="#3d3568" stroke-width="5" stroke-linecap="round"/>',
 };
 const ITEMS = [
+  { n: 10, day: '2. Januar', pic: 'h', t: 'Live auf Mein Sport', s: 'Alle laufenden Spiele deiner Teams untereinander', href: './' },
   { n: 9, day: '2. Januar', pic: 'w', t: 'Live-Spiele als Kacheln', s: 'Alle laufenden Fussballspiele auf einen Blick', href: 'fussball/' },
   { n: 8, day: '2. Januar', pic: 'y', t: 'App-Symbol wählen', s: 'Neues Symbol und drei weitere unter «Ich»', href: './?me=1' },
   { n: 6, day: '2. Januar', pic: 'o', t: '«Meine» als Stern', s: 'Nur Spiele deiner Teams, Knopf oben rechts', href: 'fussball/?zeig=stern' },
