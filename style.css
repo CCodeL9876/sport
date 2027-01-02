@@ -1500,6 +1500,7 @@ a.pm-btn.pm-yt{text-decoration:none;}
 .app-opener .op-sy{width:88px;height:88px;opacity:0;animation:op-in .3s .5s ease forwards,op-puls 1.6s .8s ease-in-out infinite;}
 /* Ladeseite eines Bereichs: unter der Leiste am unteren Rand (z-index 40), blendet aus */
 .app-opener.op-area{z-index:39;transition:opacity .22s ease;} .app-opener.op-area.out{transform:none;opacity:0;pointer-events:none;}
+.app-opener.op-area .op-sy{animation-delay:0s,.3s;}
 .app-opener.op-area .op-fl{width:25px;height:38px;font-size:1.25rem;}
 .app-opener .op-ball{position:relative;width:64px;height:64px;} .app-opener .op-ball svg{display:block;width:100%;height:100%;animation:op-rot 1.6s linear infinite;}
 .app-opener .op-ball::after{content:"";position:absolute;left:12%;right:12%;bottom:-14px;height:7px;border-radius:50%;background:rgba(0,0,0,.28);filter:blur(2px);}
