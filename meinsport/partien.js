@@ -108,11 +108,13 @@ export function days(h, list, max, empty) {
 
 // Das nächste Spiel gross, in den Farben beider Teams
 const leftText = (at) => { const m = Math.ceil((at - Date.now()) / 60000); return m <= 0 ? 'Beginnt gleich' : m < 60 ? `in ${m} Min.` : m < 24 * 60 ? `in ${Math.floor(m / 60)} Std. ${m % 60} Min.` : ''; };
+// Gleich flach wie die Live-Box (.msx-live): Farben beider Teams, Uhrzeit in der Mitte, darunter eine Zeile
 export function nextBox(h, g) {
-  const kt = h.kitsOf(g), rk = (home) => h.rankOf(g, home), when = h.whenText(g.at), left = leftText(g.at), tv = h.tvText(g);
-  const half = (home) => `<span class="mp-half" style="${home ? kt.h : kt.a}">${h.crest(home ? g.hl : g.al, 'xl', home ? g.hab : g.aab)}<b>${h.esc(home ? g.h : g.a)}</b><small>${rk(home) ? `${h.esc(rk(home).rank)}. Platz` : ''}</small></span>`;
-  return `<a class="mp-next" href="${h.esc(g.href)}" style="${kt.both}" aria-label="${h.esc(`${when}: ${g.h} gegen ${g.a}, ${g.lg}`)}">${half(true)}${half(false)}
-    <span class="mp-when"><b class="num">${h.esc(when)}</b><small>${[left, g.lg].filter(Boolean).map(h.esc).join(', ')}</small>${tv ? `<small>${h.esc(tv)}</small>` : ''}</span></a>`;
+  const kt = h.kitsOf(g), rh = h.rankOf(g, true), ra = h.rankOf(g, false), when = h.whenText(g.at), time = h.hhmm(g.at), left = leftText(g.at), tv = h.tvText(g);
+  const side = (home) => `<span class="ml-t" style="${home ? kt.h : kt.a}">${h.crest(home ? g.hl : g.al, '', home ? g.hab : g.aab)}<b>${h.esc(home ? g.h : g.a)}</b></span>`;
+  const facts = [left && `<b>${h.esc(left)}</b>`, h.esc(g.lg), tv && h.esc(tv), rh && ra && `Plätze <b class="num">${h.esc(rh.rank)}. und ${h.esc(ra.rank)}.</b>`].filter(Boolean);
+  return `<a class="msx-live mp-next" href="${h.esc(g.href)}" aria-label="${h.esc(`${when}: ${g.h} gegen ${g.a}, ${g.lg}`)}">
+    <span class="ml-b" style="${kt.both}">${side(true)}<span class="ml-m"><strong class="num">${h.esc(time)}</strong><small>${h.esc(when.replace(time, '').trim())}</small></span>${side(false)}</span><span class="ml-d"><span class="ml-f">${facts.map((x) => `<span>${x}</span>`).join('')}</span></span></a>`;
 }
 
 // Kalender: ein Monat, pro Spieltag die Wappen deiner Teams; st = { month, day }
