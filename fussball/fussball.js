@@ -278,11 +278,11 @@ function lgBlock(lg, all, list, total) {
   return `<section class="fb-group${on ? '' : ' shut'}"><button type="button" class="fb-fold" data-act="fb-fold" data-id="${esc(lg.id)}" aria-expanded="${on}"><span class="fb-lg" style="--c:${esc(lg.color)}">${esc(lg.short)}</span><span class="nm"><b>${esc(lg.name)}</b>${on && tv ? `<small>${esc(tv)}</small>` : ''}</span><em>${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}</em><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>${on ? `${rows}${TABLE_LEAGUES.has(lg.id) ? `<button type="button" class="fb-fold-t" data-act="fb-table" data-id="${esc(lg.id)}" aria-haspopup="dialog">Tabelle</button>` : ''}` : ''}</section>`;
 }
 
-// Live-Tafel zuoberst: alle laufenden Spiele (unabhängig vom gewählten Tag) als Kacheln, in der Reihenfolge der Ligen.
+// Live-Tafel zuoberst: die laufenden Spiele des gewählten Tages als Kacheln, in der Reihenfolge der Ligen.
 // In den Ligen darunter stehen sie nicht nochmals
 const isLive = (m) => m.st === 'live' || m.st === 'ht';
 const livesNow = () => { const at = new Map(orderedLeagues().map((l, i) => [l.id, i]));
-  return data.matches.filter((m) => isLive(m) && (!mineOnly || isFav(m))).sort((a, b) => (at.get(a.l) ?? 99) - (at.get(b.l) ?? 99) || a.utc.localeCompare(b.utc) || a.h.localeCompare(b.h)); };
+  return data.matches.filter((m) => isLive(m) && (mineOnly ? isFav(m) : zDate(new Date(m.utc)) === sel)).sort((a, b) => (at.get(a.l) ?? 99) - (at.get(b.l) ?? 99) || a.utc.localeCompare(b.utc) || a.h.localeCompare(b.h)); };
 // Neues Tor seit der letzten Anzeige: Die Kachel trägt eine Minute lang die Farbe des Teams
 const lastScore = new Map(), newGoal = new Map(), GOAL_MS = 60e3;
 function goalSide(m) {
@@ -309,7 +309,7 @@ function liveHtml(up = []) {
     <div class="fb-tiles">${tiles}</div></section>`;
 }
 
-// Konferenz: die letzten Tore aller laufenden Spiele, neustes zuoberst (Zeit = Anpfiff + Minute, nach der Pause 15 Minuten mehr)
+// Konferenz (rechte Spalte am Laptop): die letzten Tore aller laufenden Spiele, neustes zuoberst (Zeit = Anpfiff + Minute, nach der Pause 15 Minuten mehr)
 function tickerHtml(lives) {
   const rows = [];
   for (const m of lives) {
@@ -612,7 +612,7 @@ function render() {
   const blocks = () => (groups.some((g) => g.id === 'pl') ? '' : ligaEntry()) + groups.map((g) => { const rest = g.list.filter((m) => !up.includes(m) && !isLive(m)); return rest.length || g.id === 'pl' ? lgBlock(g, g.list, rest, ms.length) : ''; }).join('') + (groups.length ? '' : emptyDayHtml(keys, byDay));
   const keep = new Map([...list.querySelectorAll('[data-keep-scroll]')].map((x) => [x.dataset.keepScroll, x.scrollLeft]));
   const board = team || mineOnly || lgOnly ? '' : liveHtml(up);
-  const body = team ? myTeamHtml(team) : mineOnly ? mineHtml() : lgOnly ? (lgOnly === 'pl' ? ligaEntry() : '') + plain() : heroHtml(up) + board + (board && ms.some((m) => !up.includes(m) && !isLive(m)) ? '<div class="fb-live-head"><b>Weitere Spiele</b></div>' : '') + blocks() + (DASH.matches ? '' : tickerHtml(livesNow()));
+  const body = team ? myTeamHtml(team) : mineOnly ? mineHtml() : lgOnly ? (lgOnly === 'pl' ? ligaEntry() : '') + plain() : heroHtml(up) + board + (board && ms.some((m) => !up.includes(m) && !isLive(m)) ? '<div class="fb-live-head"><b>Weitere Spiele</b></div>' : '') + blocks();
   const bad = data.leagues.filter((lg) => lg.status !== 'ok' && lg.status !== 'nokey');
   list.innerHTML = `${staleNote ? `<p class="notice fb-stale">${esc(staleNote)}</p>` : ''}${body}${bad.length ? `<p class="fb-quiet">Zurzeit keine neuen Daten: ${esc(bad.map((lg) => lg.name).join(', '))}.</p>` : ''}`;
   for (const x of list.querySelectorAll('[data-keep-scroll]')) x.scrollLeft = keep.get(x.dataset.keepScroll) || 0;
