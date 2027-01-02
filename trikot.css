@@ -9,7 +9,7 @@
   /* dunkler Ton des Hauptteams: gleiche Helligkeit für alle Teams, nur der Farbton wechselt (ältere Browser: Mischung) */
   --frame:#000;--bg:color-mix(in srgb, var(--mn, #121212) 20%, #0e0e0e);--card:color-mix(in srgb, var(--mn, #121212) 20%, #262626);--card-2:color-mix(in srgb, var(--mn, #121212) 20%, #363636);--line:color-mix(in srgb, var(--mn, #121212) 20%, #424242);
   --panel:var(--bg);--deep:var(--bg);--deep-c:var(--card);--sbr:0px;--text:#fff;--dim:#c2c2c2;--faint:#b2b2b2;
-  --blue:#fff;--blue-hi:#fff;--violet:#fff;--violet-hi:#fff;--on-color:#121212;--coral:#ff8092;--coral-text:#ff8092;--green:#5fd694;--gold:#f2c14e;--orange:#e8935f;
+  --blue:#fff;--blue-hi:#fff;--violet:#fff;--violet-hi:#fff;--on-color:#121212;--on-coral:#121212;--coral:#ff8092;--coral-text:#ff8092;--green:#5fd694;--gold:#f2c14e;--orange:#e8935f;
   --ink:#fff;--ink-x:#121212;--lift:30%;
   --font:'Saira', system-ui, -apple-system, sans-serif;--mono:'Saira', system-ui, sans-serif;--cond:'Saira Condensed', 'Saira', system-ui, sans-serif;
 }
@@ -19,12 +19,12 @@
 @media (prefers-color-scheme: light){
   :root[data-look="trikot"]:not([data-theme="dark"]){
     --frame:color-mix(in srgb, var(--mt, #fff) 20%, #e8e8e8);--bg:color-mix(in srgb, var(--mt, #fff) 7%, #fff);--panel:color-mix(in srgb, var(--mt, #fff) 7%, #fff);--card:color-mix(in srgb, var(--mt, #fff) 11%, #fafafa);--card-2:color-mix(in srgb, var(--mt, #fff) 13%, #f0f0f0);--line:color-mix(in srgb, var(--mt, #fff) 20%, #ececec);--text:#121212;--dim:#505050;--faint:#565656;
-    --blue:#121212;--blue-hi:#121212;--violet:#121212;--violet-hi:#121212;--on-color:#fff;--coral:#b80f28;--coral-text:#b80f28;--green:#0b6b34;--gold:#775400;--orange:#833a0c;
+    --blue:#121212;--blue-hi:#121212;--violet:#121212;--violet-hi:#121212;--on-color:#fff;--on-coral:#fff;--coral:#b80f28;--coral-text:#b80f28;--green:#0b6b34;--gold:#775400;--orange:#833a0c;
     --ink:#121212;--ink-x:#fff;--lift:0%;--deep:#141414;--deep-c:#141414;--sbr:32px;}
 }
 :root[data-look="trikot"][data-theme="light"]{
   --frame:color-mix(in srgb, var(--mt, #fff) 20%, #e8e8e8);--bg:color-mix(in srgb, var(--mt, #fff) 7%, #fff);--panel:color-mix(in srgb, var(--mt, #fff) 7%, #fff);--card:color-mix(in srgb, var(--mt, #fff) 11%, #fafafa);--card-2:color-mix(in srgb, var(--mt, #fff) 13%, #f0f0f0);--line:color-mix(in srgb, var(--mt, #fff) 20%, #ececec);--text:#121212;--dim:#505050;--faint:#565656;
-  --blue:#121212;--blue-hi:#121212;--violet:#121212;--violet-hi:#121212;--on-color:#fff;--coral:#b80f28;--coral-text:#b80f28;--green:#0b6b34;--gold:#775400;--orange:#833a0c;
+  --blue:#121212;--blue-hi:#121212;--violet:#121212;--violet-hi:#121212;--on-color:#fff;--on-coral:#fff;--coral:#b80f28;--coral-text:#b80f28;--green:#0b6b34;--gold:#775400;--orange:#833a0c;
   --ink:#121212;--ink-x:#fff;--lift:0%;--deep:#141414;--deep-c:#141414;--sbr:32px;}
 
 :root[data-look="trikot"]{

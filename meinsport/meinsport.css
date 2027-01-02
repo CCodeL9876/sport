@@ -1,9 +1,8 @@
 /* Mein Sport: gemeinsame Startseite für Basketball und Fussball. Fläche und Schrift kommen aus style.css (Euroleague-Töne),
    Orange steht für Basketball, Grün für Fussball. Handy: eine Spalte, breit: Live links, Teams und Tag rechts. */
-:root{--bk:#F2975A;--fb:#5BD08A;--live:var(--coral);}
-@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){--bk:#B24F0E;--fb:#1B6E3E;} }
-:root[data-theme="light"]{--bk:#B24F0E;--fb:#1B6E3E;}
-:root[data-theme="dark"]{--bk:#F2975A;--fb:#5BD08A;}
+:root{--bk:#FF9C52;--fb:#C3A8FF;--live:var(--coral);--blue:#EDE6F7;--blue-hi:#D9CCEC;--violet:#EDE6F7;--violet-hi:#D9CCEC;--on-color:#1B1423;}
+@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){--bk:#943C00;--fb:#5826AC;--blue:#2B1B3D;--blue-hi:#3F2A58;--violet:#2B1B3D;--violet-hi:#3F2A58;--on-color:#fff;} }
+:root[data-theme="light"]{--bk:#943C00;--fb:#5826AC;--blue:#2B1B3D;--blue-hi:#3F2A58;--violet:#2B1B3D;--violet-hi:#3F2A58;--on-color:#fff;}
 body{padding:0;background:var(--bg);}
 body::before{background:var(--bg);}
 body:not(.unlocked) .ms, body:not(.unlocked) .ms-tabs{display:none;}
@@ -68,9 +67,6 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 
 
 /* ---------- Startseite: Matchplakat oben, darunter Kacheln (Variante D + F) ---------- */
-:root{--ch:#5B7CFA;}
-@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){--ch:#3149C9;} }
-:root[data-theme="light"]{--ch:#3149C9;}
 .ms-main.msx{grid-template-columns:minmax(0,1fr);max-width:820px;margin:0 auto;}
 /* Plakat: das wichtigste Spiel deiner Teams in der Vereinsfarbe; mehrere zum Wischen */
 .msx-heroes-wrap{display:flex;flex-direction:column;gap:8px;}
@@ -117,7 +113,7 @@ img.ms-logo[src$="/img/bca.png"]{background:#fff;border-radius:50%;padding:1px;b
 .ml-b{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;min-height:90px;padding:10px 8px;background:linear-gradient(90deg,var(--k1) 50%,var(--k2) 50%);box-shadow:inset 0 0 0 1px #8884;text-align:center;}
 .ml-t{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;color:var(--kb);} .ml-t b{max-width:100%;font-size:0.94rem;font-weight:700;line-height:1.12;overflow-wrap:break-word;}
 .ml-t .ms-logo{width:42px;height:42px;padding:6px;box-sizing:border-box;border-radius:50%;background:#fff;color:#14152e;}
-.ml-m{display:grid;gap:2px;min-width:96px;padding:7px 11px 8px;border-radius:15px;background:#101128;color:#fff;} .ml-m strong{font-size:1.55rem;font-weight:700;line-height:1.08;} .ml-m small{font-size:0.78rem;font-weight:600;line-height:1.25;color:#ffb3b6;}
+.ml-m{display:grid;gap:2px;min-width:96px;padding:7px 11px 8px;border-radius:15px;background:#1B1029;color:#fff;} .ml-m strong{font-size:1.55rem;font-weight:700;line-height:1.08;} .ml-m small{font-size:0.78rem;font-weight:600;line-height:1.25;color:#ffb3b6;}
 .ml-m .new{animation:ml-new 1s ease 2;} @keyframes ml-new{40%{transform:scale(1.18);color:#ffb3b6;}}
 .ml-d{display:flex;flex-direction:column;gap:6px;padding:10px 14px 11px;} .ml-f{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:0.8rem;color:var(--dim);} .ml-f b{color:var(--text);font-weight:600;}
 @media (prefers-reduced-motion: reduce){ .ml-m .new{animation:none;} }

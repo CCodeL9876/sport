@@ -188,8 +188,8 @@ function leadersView() {
 // ---------- Kacheln auf der Hauptseite (wie auf der EuroLeague-Seite): klappen Tabelle bzw. Bestenlisten darunter auf ----------
 const openTile = { table: false, leaders: false };
 const TILE_SVG = {
-  table: '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M34 18h52v22c0 18-12 30-26 30S34 58 34 40z" fill="#8FA6FF"/><path d="M34 26H18c0 16 8 24 18 26M86 26h16c0 16-8 24-18 26" fill="none" stroke="#8FA6FF" stroke-width="8" stroke-linecap="round"/><rect x="52" y="68" width="16" height="18" fill="#7D96FF"/><rect x="36" y="86" width="48" height="14" rx="5" fill="#A9BBFF"/></svg>',
-  leaders: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="18" y="62" width="20" height="38" rx="6" fill="#FF9AA0"/><rect x="50" y="40" width="20" height="60" rx="6" fill="#FFB4B8"/><rect x="82" y="18" width="20" height="82" rx="6" fill="#FF9AA0"/></svg>',
+  table: '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M34 18h52v22c0 18-12 30-26 30S34 58 34 40z" fill="currentColor" opacity=".8"/><path d="M34 26H18c0 16 8 24 18 26M86 26h16c0 16-8 24-18 26" fill="none" stroke="currentColor" opacity=".8" stroke-width="8" stroke-linecap="round"/><rect x="52" y="68" width="16" height="18" fill="currentColor" opacity=".65"/><rect x="36" y="86" width="48" height="14" rx="5" fill="currentColor" opacity=".95"/></svg>',
+  leaders: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="18" y="62" width="20" height="38" rx="6" fill="currentColor" opacity=".7"/><rect x="50" y="40" width="20" height="60" rx="6" fill="currentColor" opacity=".9"/><rect x="82" y="18" width="20" height="82" rx="6" fill="currentColor" opacity=".7"/></svg>',
 };
 function tilesHtml() {
   const rec = (r) => `${r.w}–${r.l}`;

@@ -10,7 +10,7 @@
   .mtabs, .fb-tabs, .ms-tabs{display:none;}
   .toast{bottom:24px;}
   .app, .fb, .rg, .ms{max-width:1440px;min-height:calc(100vh - 56px);margin:0 auto;padding:0;background:var(--bg);border-radius:26px;overflow:clip;}
-  .rg, .ms, .fb{box-shadow:0 30px 60px rgba(38,39,70,0.22);}
+  .rg, .ms, .fb{box-shadow:0 30px 60px rgba(27,20,35,0.22);}
 
   /* ---------- Kopf ---------- */
   .lt-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:14px var(--lt-pad) 0;background:var(--panel);}
@@ -48,7 +48,7 @@
   .app[data-tab="teams"] .teams{grid-template-columns:repeat(auto-fill, minmax(200px,1fr));}
 
   /* ---------- Fussball ---------- */
-  body.lt-fb{--lt-acc:#1F7A45;}
+  body.lt-fb{--lt-acc:var(--pitch);}
   .fb{display:grid;grid-template-columns:var(--lt-l) minmax(0,1fr) var(--lt-r);grid-template-rows:auto auto auto 1fr auto;column-gap:var(--lt-gap);padding:0 var(--lt-pad);}
   .fb > .lt-head{grid-area:1 / 1 / auto / -1;margin:0 calc(-1 * var(--lt-pad)) var(--lt-gap);}
   .fb-dash{display:contents;}
