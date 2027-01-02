@@ -12,7 +12,7 @@ import { previewHtml } from './vorschau.js';
 import { chanceHtml, courseHtml, elevenHtml, pickTeam } from './saison.js';
 import { leagueHtml, entryHtml, entryText } from './liga.js';
 import { teamHtml } from './team.js';
-import { playerPage, careerCards } from './spieler.js';
+import { playerPage, careerCards, movesOf, clubOf, feeOf } from './spieler.js';
 import { lineupView } from './aufstellung.js';
 import { teamPage, crest, dayKey, hhmm, whenText, stripHtml, teamInfo, centerTeam, swipeTeams, addSeason, ADD_ICON } from '../meinsport/partien.js';
 
@@ -370,9 +370,11 @@ function clubLogo(name) {
 function careerTab(p, d) {
   const w = plCache.get(`car:${d.p.code}`)?.d, bb = page.pid ? playerCache.get(page.pid) : null;
   if (!w) return '<section class="rp-card"><p class="rp-note">Lade Karriere …</p></section>';
-  const transfers = bb?.transfers?.length ? careerHtml({ career: [], transfers: bb.transfers }) : '';
-  return careerCards({ d, career: w.career?.length ? w.career : bb?.career || [], height: w.height || bb?.height, place: w.place, land: natInfo(d.p.cc), logoOf: clubLogo }) + (transfers ? `<section class="rp-card">${transfers}</section>` : '')
-    + `<p class="rp-src">Quellen: Premier League, Wikipedia${transfers ? ', Big Balls' : ''}. Vereine: nur Ligaspiele.</p>`;
+  const career = w.career?.length ? w.career : bb?.career || [], moves = bb?.transfers || [];
+  const transfers = moves.length && !career.length ? careerHtml({ career: [], transfers: moves }) : ''; // eigene Liste nur ohne Stationen
+  const fees = [...movesOf(career, moves).values()].some((m) => m.fee);
+  return careerCards({ d, career, transfers: moves, height: w.height || bb?.height, place: w.place, land: natInfo(d.p.cc), logoOf: clubLogo }) + (transfers ? `<section class="rp-card">${transfers}</section>` : '')
+    + `<p class="rp-src">Quellen: Premier League, Wikipedia${transfers || fees ? ', Big Balls' : ''}. Vereine: nur Ligaspiele.${fees ? ' Ablösesummen, soweit bekannt.' : ''}</p>`;
 }
 function pageHtml() {
   if (page.t === 'lg') return leagueBody();
@@ -1048,11 +1050,12 @@ const dash = (v) => (v == null ? '–' : esc(v));
 // Transfers und Karriere (Blatt und Spielerseite)
 function careerHtml(d0) {
   const d = { ...d0, career: d0.career || [] };
-  const fee = (t) => (t.fee ? `${t.fee >= 1e6 ? `${Math.round(t.fee / 1e5) / 10} Mio.` : `${Math.round(t.fee / 1e3)}'`} €` : /loan|leih/i.test(t.type) ? 'Leihe' : /free|ablösefrei/i.test(t.type) ? 'ablösefrei' : '');
-  const transfers = (d.transfers || []).map((t) => `<div class="fb-ps-st"><span class="nm">${esc(t.from)} → ${esc(t.to)}${fee(t) ? ` <small>${esc(fee(t))}</small>` : ''}</span><span class="yrs">${esc(String(t.date).slice(0, 4))}</span></div>`).join('');
+  const moves = movesOf(d.career, d.transfers), list = d.career.some((c) => c.kind === 'club') ? [] : (d.transfers || []).filter((t) => !/back|return|end of/i.test(t.type));
+  const fee = (t) => (/loan|leih/i.test(t.type) ? 'Leihe' : feeOf(t));
+  const transfers = list.map((t) => `<div class="fb-ps-st"><span class="nm">${esc(t.from)} → ${esc(t.to)}${fee(t) ? ` <small>${esc(fee(t))}</small>` : ''}</span><span class="yrs">${esc(String(t.date).slice(0, 4))}</span></div>`).join('');
   const clubs = d.career.filter((c) => c.kind !== 'youth'), youth = d.career.filter((c) => c.kind === 'youth');
   const yrs = (c) => (c.to == null ? `seit ${c.from}` : c.to > c.from ? `${c.from}–${c.to}` : String(c.from));
-  const career = clubs.map((c, i) => `<div class="fb-ps-st${c.to == null && c.kind === 'club' && i === 0 ? ' now' : ''}"><span class="nm">${esc(c.team)}${c.loan ? ' <small>Leihe</small>' : ''}${c.kind === 'nat' ? ' <small>Nationalteam</small>' : ''}</span>
+  const career = clubs.map((c, i) => `<div class="fb-ps-st${c.to == null && c.kind === 'club' && i === 0 ? ' now' : ''}"><span class="nm">${esc(clubOf(c))}${c.loan ? ` <small>Leihe${moves.get(c)?.from ? ` von ${esc(clubOf({ team: moves.get(c).from }))}` : ''}</small>` : moves.get(c)?.fee ? ` <small>${esc(moves.get(c).fee)}</small>` : ''}${c.kind === 'nat' ? ' <small>Nationalteam</small>' : ''}</span>
     ${c.gp != null ? `<span class="cg">${esc(c.gp)} Sp.${c.g != null ? ` · ${esc(c.g)} T.` : ''}</span>` : ''}<span class="yrs">${yrs(c)}</span></div>`).join('');
   return `${transfers ? `<div class="fb-ps-sec"><h4>Transfers</h4><div class="fb-ps-career">${transfers}</div></div>` : ''}${career ? `<div class="fb-ps-sec"><h4>Karriere</h4><div class="fb-ps-career">${career}</div>${youth.length ? `<p class="fb-ps-youth">Jugend: ${esc(youth.map((c) => c.team).join(', '))}</p>` : ''}</div>` : ''}`;
 }

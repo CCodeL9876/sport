@@ -36,14 +36,46 @@ function gamesTab(d, fixture) {
 // Reiter «Profil»: Steckbrief, Summen, Stationen mit Balken für Spiele und Tore, Nationalteam, Jugend. Angaben ohne Wert bleiben weg
 const english = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })();
 const SCHUETZE = [['pen', 'Elfmeter'], ['fk', 'Freistösse'], ['ck', 'Ecken']];
+// Transfers den Stationen zuordnen: Map Station → { fee: '44,5 Mio. €' | 'ablösefrei' | '', from: Verein, der ausleiht }.
+// Die Quellen schreiben Vereine verschieden («Roma»/«AS Roma», «Bayern Munich»/«Bayern München»); was nicht sicher passt, bleibt weg
+const RESERVE = /^(b|c|ii|iii|2|3|u\d{2}|atletic|castilla)$/;
+const words = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\(loan\)/g, '').split(/[^a-z0-9]+/).filter((w) => w && !/^(fc|afc|cf|sc|sv|ac|as|ss|rc|club|de|1)$/.test(w));
+function fit(a, b) { // 3 gleich, 2 ein Name steckt im andern, 1 ähnlich, 0 verschieden
+  const x = words(a), y = words(b), [s, l] = x.length <= y.length ? [x, y] : [y, x];
+  if (!s.length || x.filter((w) => RESERVE.test(w)).join() !== y.filter((w) => RESERVE.test(w)).join()) return 0;
+  const near = (w) => l.some((v) => v === w || (w.length > 5 && v.slice(0, 6) === w.slice(0, 6)));
+  return s.join() === l.join() ? 3 : s.every((w) => l.includes(w)) ? 2 : s.some(near) ? 1 : 0;
+}
+const money = (v) => (v >= 1e6 ? `${comma(v / 1e6, 1).replace(/,0$/, '')} Mio. €` : `${String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '’')} €`);
+const isLoan = (t) => /loan|leih/i.test(t.type), isBack = (t) => /back|return|end of/i.test(t.type);
+export const feeOf = (t) => (Number(t.fee) > 0 ? money(Number(t.fee)) : isLoan(t) ? '' : /free|ablösefrei/i.test(t.type) ? 'ablösefrei' : '');
+export function movesOf(career, transfers) {
+  const out = new Map(), clubs = career.filter((c) => c.kind === 'club');
+  for (const c of clubs.filter((x) => x.loan)) {
+    const t = (transfers || []).find((x) => isLoan(x) && !isBack(x) && fit(x.to, c.team) && Math.abs(Number(String(x.date).slice(0, 4)) - c.from) <= 1);
+    const own = clubs.filter((x) => !x.loan && x.from <= c.from && (x.to ?? 9999) >= (c.to ?? 9999));
+    const owner = (t && own.find((x) => fit(t.from, x.team) > 1)) || own.sort((a, b) => (a.from === c.from) - (b.from === c.from) || b.from - a.from)[0]; // im gleichen Jahr gekommen = eher der neue Verein
+    out.set(c, { fee: '', from: owner?.team || t?.from || '' });
+  }
+  for (const t of transfers || []) {
+    const fee = isLoan(t) || isBack(t) ? '' : feeOf(t), y = Number(String(t.date).slice(0, 4));
+    if (!fee) continue;
+    const best = clubs.filter((c) => !c.loan && !out.has(c)).map((c) => ({ c, f: fit(t.to, c.team), gap: Math.abs(y - c.from) })).filter((x) => x.f && x.gap <= (x.f > 1 ? 1 : 0)).sort((a, b) => b.f - a.f || a.gap - b.gap)[0];
+    if (best) out.set(best.c, { fee, from: '' });
+  }
+  return out;
+}
+export const clubOf = (c) => String(c.team).replace(/\s*\(loan\)\s*$/i, '');
 const initials = (n) => { const w = String(n).replace(/[^\p{L}\s-]/gu, '').split(/[\s-]+/).filter((x) => x && !/^(FC|AFC|SV|SC|CF|TSV)$/i.test(x)); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
-export function careerCards({ d, career, height, place, land, logoOf }) {
+export function careerCards({ d, career: raw, transfers, height, place, land, logoOf }) {
+  const career = raw.map((c) => ({ ...c, team: clubOf(c) })), moves = movesOf(career, transfers);
   const { p } = d, club = d.team?.n || '';
   const order = SCHUETZE.filter(([k]) => p[k] > 0 && p[k] <= 3).map(([k, t]) => `${t}: ${p[k]}. Schütze`).join(', ');
   const facts = [['Geboren', longDate(p.birth)], ['Geburtsort', place], ['Nationalität', land?.name], ['Grösse', height ? `${comma(height / 100)} m` : ''], ['Rückennummer', p.no || ''], ['Im Verein seit', longDate(p.join)], ['Standards', order, 1]].filter((x) => x[1]);
   const sheet = facts.length ? card('Steckbrief', `<dl class="pr-facts">${facts.map(([k, v, w]) => `<div${w ? ' class="w"' : ''}><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`) : '';
   const of = (k) => career.filter((c) => c.kind === k), sum = (l, k) => l.reduce((a, c) => a + (c[k] || 0), 0), clubs = of('club'), nat = of('nat'), youth = of('youth'), most = Math.max(1, ...[...clubs, ...nat].map((c) => c.gp || 0));
-  const years = (c) => `${c.loan ? 'Leihe, ' : ''}${c.to == null ? `seit ${c.from}` : c.to > c.from ? `${c.from} bis ${c.to}` : c.from}`;
+  const years = (c) => `${c.to == null ? `seit ${c.from}` : c.to > c.from ? `${c.from} bis ${c.to}` : c.from}${moves.get(c)?.from ? `, ausgeliehen von ${moves.get(c).from}` : ''}`;
+  const tag = (c) => { const fee = moves.get(c)?.fee; return c.loan ? '<em>Leihe</em>' : fee ? `<em>${/\d/.test(fee) ? '<span class="sr-only">Ablösesumme </span>' : ''}${esc(fee)}</em>` : ''; };
   const bar = (v, t, cls) => `<div class="pr-bar ${cls}"><i style="width:${(v / most * 100).toFixed(1)}%"></i><span>${t}</span></div>`;
   const badge = (c) => {
     if (c.kind === 'nat') return isHome(c) ? `<span class="pr-crest flag" aria-hidden="true">${land.em}</span>` : `<span class="pr-crest" aria-hidden="true">${esc(initials(c.team))}</span>`;
@@ -52,7 +84,7 @@ export function careerCards({ d, career, height, place, land, logoOf }) {
   };
   const iso = String(p.cc || '').toUpperCase();
   const isHome = (c) => land && (c.team === land.name || (/^[A-Z]{2}$/.test(iso) && english?.of(iso) === c.team) || { 'GB-ENG': 'England', 'GB-SCT': 'Scotland', 'GB-WLS': 'Wales', 'GB-NIR': 'Northern Ireland' }[iso] === c.team);
-  const st = (c) => `<li>${badge(c)}<div><h4>${esc(c.kind === 'nat' && isHome(c) ? land.name : c.team)}</h4><p>${esc(years(c))}</p>${c.gp != null ? bar(c.gp, count(c.gp, 'Spiel', 'Spiele'), '') : ''}${c.g != null && p.pos !== 1 ? bar(c.g, count(c.g, 'Tor', 'Tore'), 'g') : ''}</div></li>`;
+  const st = (c) => `<li>${badge(c)}<div><h4>${esc(c.kind === 'nat' && isHome(c) ? land.name : c.team)}${tag(c)}</h4><p>${esc(years(c))}</p>${c.gp != null ? bar(c.gp, count(c.gp, 'Spiel', 'Spiele'), '') : ''}${c.g != null && p.pos !== 1 ? bar(c.g, count(c.g, 'Tor', 'Tore'), 'g') : ''}</div></li>`;
   const list = (title, l) => (l.length ? card(title, `<ol class="pr-way">${l.map(st).join('')}</ol>`) : '');
   const caps = sum(nat, 'gp'), tiles = [[sum(clubs, 'gp'), 'Ligaspiele', 'im Verein'], ...(p.pos === 1 ? [] : [[sum(clubs, 'g'), 'Ligatore', 'im Verein']]), ...(caps ? [[caps, 'Länderspiele', p.pos === 1 ? '' : count(sum(nat, 'g'), 'Tor', 'Tore')]] : [])];
   return sheet + (career.length ? `<div class="rp-tiles" style="grid-template-columns:repeat(${tiles.length},1fr)">${tiles.map((t) => tile(...t)).join('')}</div>${list('Vereine', clubs)}${list('Nationalteam', nat)}${list('Jugend', youth)}` : card('Karriere', note('Zur Karriere gibt es keine Angaben.')));
