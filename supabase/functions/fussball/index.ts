@@ -727,16 +727,19 @@ const SR_LINEUP = { efl: 'sr:competition:18', bl1: 'sr:competition:35', laliga: 
 const ISO3 = Object.fromEntries('AFG AF ALB AL DZA DZ AND AD AGO AO ATG AG ARG AR ARM AM AUS AU AUT AT AZE AZ BHS BS BHR BH BGD BD BRB BB BLR BY BEL BE BLZ BZ BEN BJ BTN BT BOL BO BIH BA BWA BW BRA BR BRN BN BGR BG BFA BF BDI BI CPV CV KHM KH CMR CM CAN CA CAF CF TCD TD CHL CL CHN CN COL CO COM KM COG CG COD CD CRI CR CIV CI HRV HR CUB CU CUW CW CYP CY CZE CZ DNK DK DJI DJ DMA DM DOM DO ECU EC EGY EG SLV SV GNQ GQ ERI ER EST EE SWZ SZ ETH ET FRO FO FJI FJ FIN FI FRA FR GUF GF GAB GA GMB GM GEO GE DEU DE GER DE GHA GH GIB GI GRC GR GRD GD GLP GP GUM GU GTM GT GIN GN GNB GW GUY GY HTI HT HND HN HKG HK HUN HU ISL IS IND IN IDN ID IRN IR IRQ IQ IRL IE ISR IL ITA IT JAM JM JPN JP JOR JO KAZ KZ KEN KE PRK KP KOR KR XKX XK KOS XK KWT KW KGZ KG LAO LA LVA LV LBN LB LSO LS LBR LR LBY LY LIE LI LTU LT LUX LU MAC MO MDG MG MWI MW MYS MY MDV MV MLI ML MLT MT MTQ MQ MRT MR MUS MU MEX MX MDA MD MCO MC MNG MN MNE ME MSR MS MAR MA MOZ MZ MMR MM NAM NA NPL NP NLD NL NCL NC NZL NZ NIC NI NER NE NGA NG MKD MK NOR NO OMN OM PAK PK PSE PS PAN PA PNG PG PRY PY PER PE PHL PH POL PL PRT PT PRI PR QAT QA REU RE ROU RO RUS RU RWA RW KNA KN LCA LC VCT VC WSM WS SMR SM STP ST SAU SA SEN SN SRB RS SYC SC SLE SL SGP SG SVK SK SVN SI SLB SB SOM SO ZAF ZA SSD SS ESP ES LKA LK SDN SD SUR SR SWE SE CHE CH SUI CH SYR SY TWN TW TJK TJ TZA TZ THA TH TLS TL TGO TG TON TO TTO TT TUN TN TUR TR TKM TM UGA UG UKR UA ARE AE GBR GB USA US URY UY UZB UZ VUT VU VEN VE VNM VN YEM YE ZMB ZM ZWE ZW NED NL POR PT CRO HR DEN DK GRE GR BUL BG ALG DZ RSA ZA KSA SA UAE AE CHI CL URU UY PAR PY CRC CR HON HN GUA GT SLO SI LAT LV'.match(/\S+ \S+/g).map((x) => x.split(' ')));
 const UK = { ENG: 'gb-eng', SCO: 'gb-sct', WAL: 'gb-wls', NIR: 'gb-nir' };
 const natCode = (p) => { const c = String(p?.country_code || '').toUpperCase(); return UK[c] || ISO3[c] || ''; };
+const LU_NONE = { available: false, message: 'Die Aufstellung ist gerade nicht verfügbar.' };
 async function bbLineup(m, now) {
+  if (!m.id.startsWith('bb-')) return LU_NONE;
   const uuid = m.id.replace(/^bb-/, '');
   const ck = `bblu:${uuid}`;
   const hit = await cacheGet(ck);
   // Ältere gespeicherte Aufstellungen ohne Rückennummern der Ersatzspieler: einmal neu laden
   const noNos = hit?.data?.available && !hit.data.home?.benchNo;
-  if (hit && !noNos && (hit.data.final || now - hit.at < (hit.data.available ? 3 * 3600 : 15 * 60) * 1000)) return hit.data;
+  if (hit && !noNos && ((hit.data.final && hit.data.available) || now - hit.at < (hit.data.available ? 3 * 3600 : 15 * 60) * 1000)) return hit.data;
   if (Date.parse(m.utc) - now > 90 * 60 * 1000) return { available: false, message: 'Die Aufstellung erscheint etwa eine Stunde vor Anpfiff.' };
   if (!(await bbAllowed())) return hit?.data || { available: false };
-  const d = await bbGet(`stored/matches/${uuid}/lineups`);
+  const d = await bbGet(`stored/matches/${uuid}/lineups`).catch(() => null);
+  if (!d) return hit?.data || LU_NONE;
   const ORDER = { G: 0, D: 1, M: 2, F: 3 }, POS = { G: 'TW', D: 'V', M: 'M', F: 'ST' };
   const team = (list) => {
     const pl = Array.isArray(list) ? list : [];
@@ -748,8 +751,18 @@ async function bbLineup(m, now) {
       bench: bench.map((p) => String(p.name || '')), benchIds: bench.map((p) => `bb:${p.player_id}`), benchNo: bench.map((p) => p.jersey_number ?? '') };
   };
   const data = { available: (d?.data?.home || []).some((p) => p.starter), home: team(d?.data?.home), away: team(d?.data?.away), final: m.st === 'ft', src: 'bb' };
+  if (!data.available) { data.final = false; data.message = m.st === 'pre' ? 'Die Aufstellung ist noch nicht da. Sie folgt meist kurz vor Anpfiff.' : LU_NONE.message; }
   await cacheSet(ck, data);
   return data;
+}
+// Gespeicherter Sportradar-Stand einer Aufstellung: 'hit' = zeigen, 'bb' = Ersatz von Big Balls, 'load' = Sportradar fragen.
+// Ein gemerkter Fehler sperrt nur Sportradar für 15 Min., nie den Ersatz
+export function srLineupStep(hit, utc, now, renew = false) {
+  const d = hit?.data;
+  if (!d) return 'load';
+  if (d.available && Date.parse(utc) < now) return 'hit';
+  const fresh = (d.n || 0) >= 8 || (!renew && (d.final || now - hit.at < (d.available ? 3 * 3600 : 15 * 60) * 1000));
+  return !fresh ? 'load' : d.available ? 'hit' : 'bb';
 }
 async function fbDetail(id, kind, now = Date.now(), overview = null) {
   const ov = overview || await fbOverview(now);
@@ -788,7 +801,7 @@ async function fbDetail(id, kind, now = Date.now(), overview = null) {
   }
   // Aufstellung: erst ab 90 Min. vor Anpfiff sinnvoll; nach Spielende dauerhaft. Sportradar, wo vorhanden, sonst Big Balls
   const sr = await srMatchFor(m, now).catch(() => null);
-  if (!sr) return m.id.startsWith('bb-') ? bbLineup(m, now) : { available: false };
+  if (!sr) return bbLineup(m, now);
   const ck = `srlu:${sr.id}`;
   const hit = await cacheGet(ck);
   // Ältere gespeicherte Aufstellungen ohne Spieler-IDs, Rückennummern oder Nationalität: einmal neu laden
@@ -804,15 +817,14 @@ async function fbDetail(id, kind, now = Date.now(), overview = null) {
   }
   const noIds = hit?.data?.available && (!hit.data.home?.start?.[0]?.id || !hit.data.home?.benchNo || !hit.data.home?.benchCc) && (hit.data.n || 0) < 2;
   // Fertige Aufstellung (ab Anpfiff ändert sie sich nicht mehr) nie neu holen; sonst höchstens 8 Sportradar-Abfragen pro Spiel
-  if (hit?.data?.available && Date.parse(m.utc) < now) return hit.data;
-  if (hit && (hit.data.n || 0) >= 8) return hit.data.available ? hit.data : bbLineup(m, now);
-  if (hit && !noIds && (hit.data.final || now - hit.at < (hit.data.available ? 3 * 3600 : 15 * 60) * 1000)) return hit.data;
+  const step = srLineupStep(hit, m.utc, now, noIds);
+  if (step !== 'load') return step === 'hit' ? hit.data : bbLineup(m, now);
   if (Date.parse(m.utc) - now > 90 * 60 * 1000) return { available: false, message: 'Die Aufstellung erscheint etwa eine Stunde vor Anpfiff.' };
-  if (!(await srAllowed())) return hit?.data || bbLineup(m, now);
+  if (!(await srAllowed())) return hit?.data?.available ? hit.data : bbLineup(m, now);
   const d = await srGet(`sport_events/${srUrn(sr.id)}/lineups`).catch(() => null);
   // Fehler: den alten Stand (oder «nicht verfügbar») 15 Min. merken, statt jede Minute erneut zu fragen
   const n = (hit?.data?.n || 0) + 1;
-  if (!d) { await cacheSet(ck, { ...(hit?.data || { available: false, message: 'Die Aufstellung ist gerade nicht verfügbar.' }), n }); return hit?.data?.available ? hit.data : bbLineup(m, now); }
+  if (!d) { await cacheSet(ck, { ...(hit?.data || LU_NONE), n }); return hit?.data?.available ? hit.data : bbLineup(m, now); }
   const flip = (n) => String(n || '').replace(/^(.+), (.+)$/, '$2 $1');
   const POS = { goalkeeper: 'TW', right_back: 'RV', left_back: 'LV', central_defender: 'IV', defensive_midfielder: 'DM', central_midfielder: 'ZM', right_winger: 'RA', left_winger: 'LA',
     attacking_midfielder: 'OM', striker: 'ST', right_midfielder: 'RM', left_midfielder: 'LM', midfielder: 'M', defender: 'V', forward: 'ST' };
@@ -831,7 +843,7 @@ async function fbDetail(id, kind, now = Date.now(), overview = null) {
     if (ph.ok) data.imgv = 1; else { data.pt = now; data.raw = comps.flatMap((c) => (c.players || []).filter((p) => p.starter)).map((p) => ({ id: p.id, name: p.name, date_of_birth: p.date_of_birth })); }
   }
   await cacheSet(ck, data);
-  return data;
+  return data.available ? data : bbLineup(m, now);
 }
 
 // ---------- Spielerprofil: Sportradar (Steckbrief, Saisonwerte, letzte Spiele) + Wikipedia (Karriere, Foto) ----------
@@ -2771,7 +2783,7 @@ async function goalGet(path, q = {}) {
   throw new Error(last);
 }
 const goalList = (d) => (Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : Array.isArray(d?.response) ? d.response : []);
-const FN_VERSION = '2027-01-01e';
+const FN_VERSION = '2027-01-02a';
 async function handle(req) {
   const cors = corsFor(req);
   const headers = { ...cors, 'Content-Type': 'application/json' };

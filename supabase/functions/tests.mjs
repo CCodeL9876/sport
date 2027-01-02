@@ -2,7 +2,7 @@
 // Auf dem Mac ohne Installation:
 //   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m supabase/functions/tests.mjs
 // oder mit Deno: deno run supabase/functions/tests.mjs
-import { fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists, lineupCodes, cmOf, pushOff } from './fussball/index.ts';
+import { srLineupStep, fplSame, elDetect, elMessage, mapOldb, parseFootballCareer, goalCurrentRows, goalStatMap, tableGap, teamScore, pickMatch, dedupeGoals, parseFd, fplSummary, fplTeamOf, fplPlayerOf, fplCompare, xPoints, plCourse, plDuels, plLists, lineupCodes, cmOf, pushOff } from './fussball/index.ts';
 import { buildPayload, gameExcitement, parseCollege, mergeLatestGames, pinWeak } from './euroleague/index.ts';
 
 const out = globalThis.print || console.log;
@@ -12,6 +12,15 @@ const eq = (name, got, want) => {
   if (ok) passed++; else { failed++; out(`FEHLER ${name}\n  erhalten: ${JSON.stringify(got)}\n  erwartet: ${JSON.stringify(want)}`); }
 };
 
+// --- Fussball: Aufstellung, Sportradar mit Ersatz ---
+{
+  const now = Date.parse('2027-01-02T14:30:00Z'), ko = '2027-01-02T15:00:00Z', old = '2027-01-02T12:30:00Z', h = (min, d) => ({ at: now - min * 60e3, data: d });
+  eq('Aufstellung: nichts gespeichert', srLineupStep(null, ko, now), 'load');
+  eq('Aufstellung: gemerkter Fehler nimmt den Ersatz', [srLineupStep(h(2, { available: false, n: 1 }), ko, now), srLineupStep(h(2, { available: false, n: 3 }), old, now)], ['bb', 'bb']);
+  eq('Aufstellung: nach 15 Min. erneut fragen', srLineupStep(h(16, { available: false, n: 3 }), ko, now), 'load');
+  eq('Aufstellung: nach 8 Versuchen nur noch Ersatz', srLineupStep(h(60, { available: false, n: 8 }), ko, now), 'bb');
+  eq('Aufstellung: vorhanden', [srLineupStep(h(10, { available: true }), ko, now), srLineupStep(h(600, { available: true }), old, now), srLineupStep(h(10, { available: true }), ko, now, true)], ['hit', 'hit', 'load']);
+}
 // --- Fussball: Listen der Ligaseite ---
 {
   const P = (code, x) => ({ code, n: `P${code}`, t: 1, st: 'a', news: '', ch: null, g: 0, a: 0, min: 900, ...x });
